@@ -1,0 +1,214 @@
+const GROUP_TRIGGER_LABELS = {
+  semua: 'Semua Notifikasi (Bukti Transfer & Eskalasi)',
+  bukti_transfer: 'Bukti Transfer & Pembayaran Masuk',
+  eskalasi_admin: 'Eskalasi Chat Pelanggan ke Admin (Takeover)',
+  pesanan: 'Pesanan & Order Baru',
+  komplain: 'Komplain & Kendala Pelanggan'
+};
+
+function formatGroupTriggerBadge(k) {
+  const c = String(k || 'semua').trim().toLowerCase();
+  return GROUP_TRIGGER_LABELS[c] || c;
+}
+
+function getTargetTriggers(it) {
+  if (!it || typeof it !== 'object') return ['semua'];
+  if (Array.isArray(it.triggers) && it.triggers.length) return it.triggers;
+  if (typeof it.trigger === 'string' && it.trigger.trim()) return [it.trigger.trim()];
+  return ['semua'];
+}
+
+function populateGroupSettingsForm(cfg, force = false) {
+  if (!cfg || typeof cfg !== 'object') return;
+  const a = document.activeElement;
+  const t = document.getElementById('tab-groups');
+  if (!force && t && a && t.contains(a)) return;
+  const el = document.getElementById('allowGroupReplyCheckbox');
+  if (el) el.checked = Number(cfg.allow_group_reply) === 1 || cfg.allow_group_reply === true;
+  const px = document.getElementById('groupTriggerPrefixInput');
+  if (px) px.value = cfg.group_trigger_prefix !== undefined ? String(cfg.group_trigger_prefix || '') : '!bot, /ai';
+}
+
+async function saveGroupReplySettings() {
+  const el = document.getElementById('allowGroupReplyCheckbox');
+  const px = document.getElementById('groupTriggerPrefixInput');
+  try {
+    await apiFetch('/api/config', {
+      method: 'POST',
+      body: JSON.stringify({
+        bot_id: window.AppState.ACTIVE_BOT_ID,
+        allow_group_reply: el && el.checked ? 1 : 0,
+        group_trigger_prefix: px ? px.value.trim() : ''
+      })
+    });
+    alert('Pengaturan balasan grup tersimpan.');
+    if (typeof window.pollState === 'function') await window.pollState(true);
+  } catch (e) {
+    alert('Gagal simpan: ' + e.message);
+  }
+}
+
+function getGroupSelectEls() {
+  const card = document.getElementById('groupForwardCard') || document.getElementById('tab-groups');
+  const sels = card ? Array.from(card.querySelectorAll('select')) : [];
+  return {
+    sel: document.getElementById('groupForwardSelect') || sels[0] || null,
+    trig: document.getElementById('groupForwardTriggerInput') || sels[1] || null,
+    manual: document.getElementById('groupForwardManualJidInput') || null
+  };
+}
+
+function populateWaGroupsSelect() {
+  const { sel } = getGroupSelectEls();
+  if (!sel) return;
+  const cur = sel.value;
+  const gs = Array.isArray(window.AppState?.waGroupsCache) ? window.AppState.waGroupsCache : [];
+  sel.innerHTML =
+    '<option value="">-- Pilih Grup WhatsApp (' + gs.length + ' grup) --</option>' +
+    gs.map((g) => {
+      const jid = String(g.id || g.jid || g.group_jid || '').trim();
+      if (!jid) return '';
+      const sub = String(g.subject || g.name || g.group_name || jid).trim();
+      return '<option value="' + escapeHtml(jid) + '">' + escapeHtml(sub) + ' (' + escapeHtml(jid) + ')</option>';
+    }).join('');
+  if (cur && Array.from(sel.options).some((o) => o.value === cur)) sel.value = cur;
+}
+
+async function refreshWaGroups(silent = false) {
+  const botId = window.AppState.ACTIVE_BOT_ID;
+  const { sel } = getGroupSelectEls();
+  if (sel && !(window.AppState.waGroupsCache || []).length) {
+    sel.innerHTML = '<option value="">Memuat daftar grup WhatsApp...</option>';
+  }
+  try {
+    let r;
+    try {
+      r = await apiFetch('/api/groups/sync', {
+        method: 'POST',
+        body: JSON.stringify({ bot_id: botId })
+      });
+    } catch (_) {
+      r = await apiFetch('/api/accounts/' + encodeURIComponent(botId) + '/groups');
+    }
+    const gs = Array.isArray(r) ? r : Array.isArray(r?.groups) ? r.groups : [];
+    window.AppState.waGroupsCache = gs;
+    populateWaGroupsSelect();
+    if (!silent) {
+      alert(gs.length > 0
+        ? 'Daftar grup diperbarui (' + gs.length + ' grup).'
+        : 'Belum ada grup ditemukan dari sesi WA akun ini. Pastikan WhatsApp sudah terhubung atau masukkan ID Grup secara manual.');
+    }
+  } catch (e) {
+    populateWaGroupsSelect();
+    if (!silent) alert('Gagal memuat grup: ' + e.message);
+  }
+}
+
+function ensureWaGroupsLoaded() {
+  populateWaGroupsSelect();
+  renderGroupForwardTargets();
+  if (!Array.isArray(window.AppState.waGroupsCache) || !window.AppState.waGroupsCache.length) {
+    refreshWaGroups(true);
+  }
+}
+
+function renderGroupForwardTargets() {
+  const c = document.getElementById('groupForwardTargetsList');
+  if (!c) return;
+  const t = Array.isArray(window.AppState?.groupForwardTargets) ? window.AppState.groupForwardTargets : [];
+  if (!t.length) {
+    c.innerHTML = '<div style="font-size:0.85rem;color:#64748b;">Belum ada grup tujuan penerusan notifikasi.</div>';
+    return;
+  }
+  c.innerHTML = t.map((it, i) => {
+    const tr = getTargetTriggers(it)
+      .map((k) => '<span class="sync-pill ok">' + escapeHtml(formatGroupTriggerBadge(k)) + '</span>')
+      .join(' ');
+    const chk = it.enabled !== false ? 'checked' : '';
+    return '<div class="rule-item" style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;">' +
+      '<div><strong>' + escapeHtml(it.group_name || it.group_jid) + '</strong>' +
+      '<div style="font-size:0.78rem;color:#64748b;">ID: <code>' + escapeHtml(it.group_jid) + '</code></div>' +
+      '<div style="margin-top:6px;display:flex;gap:6px;flex-wrap:wrap;align-items:center;"><span style="font-size:0.78rem;color:#475569;">Pemicu:</span> ' + tr + '</div></div>' +
+      '<div style="display:flex;gap:8px;align-items:center;">' +
+      '<label class="switch-wrap"><input type="checkbox" ' + chk + ' onchange="toggleGroupForwardTargetEnabled(' + i + ',this.checked)" /><span>Aktif</span></label>' +
+      '<button type="button" class="danger sm" onclick="removeGroupForwardTarget(' + i + ')">🗑️ Hapus</button></div></div>';
+  }).join('');
+}
+
+async function saveGroupForwardTargets(silent = false) {
+  try {
+    const list = Array.isArray(window.AppState?.groupForwardTargets) ? window.AppState.groupForwardTargets : [];
+    await apiFetch('/api/config', {
+      method: 'POST',
+      body: JSON.stringify({
+        bot_id: window.AppState.ACTIVE_BOT_ID,
+        group_forward_targets: list
+      })
+    });
+    if (!silent) alert('Target grup penerusan notifikasi berhasil disimpan.');
+    if (typeof window.pollState === 'function') await window.pollState(true);
+  } catch (e) {
+    alert('Gagal menyimpan pengaturan grup: ' + e.message);
+  }
+}
+
+async function addGroupForwardTarget(ev) {
+  if (ev && typeof ev.preventDefault === 'function') ev.preventDefault();
+  const { sel, trig, manual } = getGroupSelectEls();
+  let jid = sel ? String(sel.value || '').trim() : '';
+  const manualVal = manual ? String(manual.value || '').trim() : '';
+  if (!jid && manualVal) {
+    jid = manualVal.includes('@') ? manualVal : manualVal + '@g.us';
+  }
+  if (!jid) {
+    alert('Pilih grup WhatsApp tujuan dari daftar atau masukkan ID Grup (@g.us) terlebih dahulu.');
+    return;
+  }
+  const gObj = (window.AppState.waGroupsCache || []).find((g) => (g.id || g.jid || g.group_jid) === jid);
+  const rawOpt = sel && sel.selectedIndex >= 0 ? (sel.options[sel.selectedIndex]?.textContent || '') : '';
+  const parsedName = rawOpt.replace(/\s*\([^)]*@g\.us[^)]*\)\s*$/i, '').trim();
+  const nm = gObj?.subject || gObj?.name || gObj?.group_name || (sel && sel.value === jid && parsedName ? parsedName : jid);
+  const tr = String(trig ? trig.value : 'semua').trim() || 'semua';
+
+  if (!Array.isArray(window.AppState.groupForwardTargets)) window.AppState.groupForwardTargets = [];
+  const idx = window.AppState.groupForwardTargets.findIndex((x) => x.group_jid === jid);
+  const obj = { group_jid: jid, group_name: nm, trigger: tr, triggers: [tr], enabled: true };
+  if (idx >= 0) window.AppState.groupForwardTargets[idx] = obj;
+  else window.AppState.groupForwardTargets.push(obj);
+
+  if (manual) manual.value = '';
+  renderGroupForwardTargets();
+  if (typeof window.renderFeatureSidebar === 'function') window.renderFeatureSidebar();
+  await saveGroupForwardTargets(false);
+}
+
+async function toggleGroupForwardTargetEnabled(i, v) {
+  if (window.AppState.groupForwardTargets[i]) {
+    window.AppState.groupForwardTargets[i].enabled = Boolean(v);
+    await saveGroupForwardTargets(true);
+  }
+}
+
+async function removeGroupForwardTarget(i) {
+  if (!Array.isArray(window.AppState.groupForwardTargets)) return;
+  window.AppState.groupForwardTargets.splice(i, 1);
+  renderGroupForwardTargets();
+  if (typeof window.renderFeatureSidebar === 'function') window.renderFeatureSidebar();
+  await saveGroupForwardTargets(true);
+}
+
+Object.assign(window, {
+  populateGroupSettingsForm,
+  saveGroupReplySettings,
+  populateWaGroupsSelect,
+  refreshWaGroups,
+  ensureWaGroupsLoaded,
+  renderGroupForwardTargets,
+  addGroupForwardTarget,
+  addGroupTarget: addGroupForwardTarget,
+  toggleGroupForwardTargetEnabled,
+  removeGroupForwardTarget,
+  removeGroupTarget: removeGroupForwardTarget,
+  saveGroupForwardTargets,
+  saveGroupTargets: saveGroupForwardTargets
+});

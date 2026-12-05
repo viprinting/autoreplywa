@@ -1,0 +1,8 @@
+{
+  "rewrites": [
+    {
+      "source": "/:username((?!dashboard-config\\.js|favicon\\.ico|robots\\.txt|sitemap\\.xml)[^/.]+)",
+      "destination": "/index.html"
+    }
+  ]
+}

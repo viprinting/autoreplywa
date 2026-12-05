@@ -1,0 +1,996 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>WhatsApp AI &amp; Multi-Account Dashboard</title>
+  <link rel="stylesheet" href="css/dashboard.css" />
+  <!-- PRE-PAINT AUTH GATE (ANTI-FLICKER) -->
+  <style>
+    html.auth-gate-pending .server-bar,
+    html.auth-gate-pending .container {
+      display: none !important;
+    }
+    html.auth-gate-pending #hostedAuthScreen {
+      display: flex !important;
+    }
+  </style>
+  <script>
+    (function () {
+      try {
+        var host = String(window.location.hostname || "").toLowerCase();
+        var params = new URLSearchParams(window.location.search);
+        var isHosted = host === "autoreplywa.vercel.app" || host.endsWith(".autoreplywa.vercel.app") || params.get("force_auth") === "1";
+        if (!isHosted) return;
+        if (sessionStorage.getItem("wa_hosted_master_all_accounts_v1") === "1") return;
+        var clean = function (v) { return String(v || "").trim().toLowerCase().replace(/[^a-z0-9._-]/g, ""); };
+        var reserved = { css: 1, js: 1, api: 1, uploads: 1, "chat-media": 1, "index.html": 1, "dashboard-config.js": 1, "favicon.ico": 1 };
+        var qUser = clean(params.get("u") || params.get("user") || params.get("username") || "");
+        var urlUser = (qUser && !reserved[qUser]) ? qUser : "";
+        if (!urlUser) {
+          var p = String(window.location.pathname || "").replace(/^\/+|\/+$/g, "");
+          if (p && p.indexOf("/") === -1) {
+            var slug = clean(p);
+            if (slug && !reserved[slug] && slug.indexOf(".html") === -1) urlUser = slug;
+          }
+        }
+        var rawSess = localStorage.getItem("wa_hosted_auth_session_v1");
+        var sess = rawSess ? JSON.parse(rawSess) : null;
+        var valid = Boolean(urlUser && sess && sess.username && clean(sess.username) === urlUser);
+        if (!valid) {
+          document.documentElement.classList.add("auth-gate-pending");
+          window.__INITIAL_AUTH_URL_USER__ = urlUser;
+        }
+      } catch (_) {}
+    })();
+  </script>
+  <!-- END PRE-PAINT AUTH GATE -->
+</head>
+<body>
+
+  
+  <!-- HALAMAN SIGN UP & LOGIN KHUSUS autoreplywa.vercel.app -->
+  <div id="hostedAuthScreen" class="hosted-auth-screen hidden">
+    <div class="hosted-auth-card">
+      <div class="hosted-auth-brand">
+        <div class="hosted-auth-logo">🖨️💬</div>
+        <h2 style="margin: 0; font-size: 1.25rem;">WhatsApp Auto-Reply Percetakan</h2>
+        <p id="hostedAuthDomainNotice" style="font-size: 0.84rem; color: #475569; margin: 6px 0 0;">
+          Silakan Sign Up atau Login untuk mengelola bot WhatsApp percetakan Anda.
+        </p>
+      </div>
+
+      <div class="hosted-auth-tabs">
+        <button type="button" id="authTabSignupBtn" class="hosted-auth-tab active" onclick="switchAuthMode('signup')">📝 Sign Up Baru</button>
+        <button type="button" id="authTabLoginBtn" class="hosted-auth-tab" onclick="switchAuthMode('login')">🔐 Login Akun</button>
+      </div>
+
+      <div id="hostedAuthAlert" class="info-banner hidden" style="margin-bottom: 12px;"></div>
+
+      <!-- FORM SIGN UP -->
+      <form id="authSignupForm" onsubmit="handleHostedSignup(event)">
+        <div class="form-group">
+          <label for="signupPrintingNameInput">Nama Percetakan</label>
+          <input type="text" id="signupPrintingNameInput" placeholder="Contoh: Muflih Print" required />
+        </div>
+        <div class="form-group">
+          <label for="signupUsernameInput">Username (akan tampil di URL domain)</label>
+          <input type="text" id="signupUsernameInput" placeholder="Contoh: muflihprint (huruf kecil/angka)" required />
+        </div>
+        <div class="form-group">
+          <label for="signupPasswordInput">Password</label>
+          <input type="password" id="signupPasswordInput" placeholder="Minimal 6 karakter" required />
+        </div>
+        <div class="form-group">
+          <label for="signupConfirmPasswordInput">Konfirmasi Password</label>
+          <input type="password" id="signupConfirmPasswordInput" placeholder="Ulangi password" required />
+        </div>
+        <button type="submit" id="btnSubmitSignup" class="success" style="width: 100%; margin-top: 4px;">
+          🚀 Daftar &amp; Langsung Masuk
+        </button>
+      </form>
+
+      <!-- FORM LOGIN -->
+      <form id="authLoginForm" class="hidden" onsubmit="handleHostedLogin(event)">
+        <div class="form-group">
+          <label for="loginUsernameInput">Username</label>
+          <input type="text" id="loginUsernameInput" placeholder="Masukkan username percetakan" required />
+        </div>
+        <div class="form-group">
+          <label for="loginPasswordInput">Password</label>
+          <input type="password" id="loginPasswordInput" placeholder="Masukkan password" required />
+        </div>
+        <button type="submit" id="btnSubmitLogin" style="width: 100%; margin-top: 4px;">
+          🔓 Masuk ke Dashboard
+        </button>
+      </form>
+    </div>
+  </div>
+  <!-- INLINE AUTH TAB SYNC -->
+  <script>
+    (function () {
+      if (!document.documentElement.classList.contains("auth-gate-pending")) return;
+      var u = window.__INITIAL_AUTH_URL_USER__ || "";
+      if (u) {
+        var lForm = document.getElementById("authLoginForm");
+        var sForm = document.getElementById("authSignupForm");
+        var tLogin = document.getElementById("authTabLoginBtn");
+        var tSignup = document.getElementById("authTabSignupBtn");
+        var lInp = document.getElementById("loginUsernameInput");
+        if (lForm) lForm.classList.remove("hidden");
+        if (sForm) sForm.classList.add("hidden");
+        if (tLogin) tLogin.classList.add("active");
+        if (tSignup) tSignup.classList.remove("active");
+        if (lInp && !lInp.value) lInp.value = u;
+      }
+    })();
+  </script>
+<!-- BAR KONEKSI SERVER & API SECRET -->
+  <div class="server-bar">
+    <div style="font-size: 0.84rem;">
+      <strong>🖥️ Koneksi Server Laptop:</strong>
+      <span id="serverConnBadge" style="color: #fbbf24; margin-left: 6px;">Menghubungkan...</span>
+    </div>
+    <div style="display: flex; gap: 6px; align-items: center; flex-wrap: wrap;">
+      <span id="topBarStorePill" class="sync-pill ai hidden">🏪 Toko</span>
+      <span id="multiAccountSummaryPill" class="sync-pill ok">1 Akun WA</span>
+      <button type="button" id="btnChangeApiSecret" class="secondary sm" onclick="changeServerApiSecret()">🔑 Ubah API Secret</button>
+      <button type="button" class="secondary sm" onclick="syncServerUrlFromSupabase().then(() => pollState(true))">🔄 Segarkan Koneksi</button>
+      <button type="button" id="btnLogoutStoreTop" class="danger sm hidden" onclick="logoutHostedUser()" title="Keluar dari akun toko saat ini">🚪 Logout Toko</button>
+    </div>
+  </div>
+
+  <div class="container">
+    <!-- HEADER AKUN & SAKLAR UTAMA -->
+    <div class="card account-header-card">
+      <div>
+        <div style="display: flex; align-items: center; gap: 8px; flex-wrap: wrap;">
+          <h1 id="activeAccountHeaderTitle" style="margin: 0; font-size: 1.2rem;">WhatsApp Bot &amp; Broadcast</h1>
+          <span id="accountStatusPill" class="sync-pill danger">⚪ Terputus</span>
+          <span id="adminAssistActiveBadge" class="sync-pill ai hidden">🛡️ Admin Assist Aktif</span>
+          <span id="contactCountPill" class="sync-pill">0 Kontak</span>
+        </div>
+        <div id="activeAccountHeaderSub" style="font-size: 0.82rem; color: #64748b; margin-top: 4px;">
+          ● Memuat status akun dari server SQLite laptop...
+        </div>
+        <div id="accountQuickList" style="display: flex; gap: 6px; flex-wrap: wrap; margin-top: 8px;"></div>
+      </div>
+
+      <div class="account-controls">
+        <select id="accountSelect" onchange="switchAccount(this.value)" title="Pilih Akun WhatsApp"></select>
+        <button type="button" class="secondary sm" onclick="addNewAccount()">➕ Akun Baru</button>
+        <button type="button" id="btnLogoutAccount" class="warn sm" onclick="logoutActiveAccount()" title="Putuskan tautan WhatsApp akun ini &amp; hapus sesi login">🚪 Logout WA</button>
+        <button type="button" id="btnDeleteAccount" class="danger sm hidden" onclick="deleteActiveAccount()">🗑️ Hapus Akun</button>
+        <label class="switch-wrap" title="Aktifkan atau nonaktifkan balasan otomatis bot untuk akun ini">
+          <input type="checkbox" id="toggleActive" onchange="toggleBotEnabled(this.checked)" />
+          <span>Bot Aktif</span>
+        </label>
+      </div>
+    </div>
+
+    <!-- PANEL QR CODE (MUNCUL SAAT BELUM TERHUBUNG, TIDAK MENYEMBUNYIKAN DASHBOARD) -->
+    <div id="qrSection" class="card qr-box">
+      <h2 id="qrAccountHeading" style="margin-top: 0; font-size: 1.05rem;">Hubungkan WhatsApp</h2>
+      <img id="qrImage" src="" alt="QR Code WhatsApp" style="display: none;" />
+      <p id="statusText" style="font-size: 0.88rem; color: #475569; margin: 8px 0 12px;">
+        Menunggu QR Code dari Server Laptop...
+      </p>
+      <div style="display: flex; justify-content: center; gap: 8px; flex-wrap: wrap;">
+        <button type="button" class="secondary sm" onclick="restartAccountSession()">🔄 Refresh / Minta QR Baru</button>
+        <button type="button" class="secondary sm" onclick="pollState(true)">📡 Cek Status Sekarang</button>
+      </div>
+    </div>
+
+    <!-- DASHBOARD UTAMA (SELALU TAMPIL AGAR BISA DIEDIT SEBELUM SCAN QR) -->
+    <div id="dashboardSection">
+      <!-- NAVIGASI TAB UTAMA -->
+      <div class="tab-nav" role="tablist">
+        <button type="button" class="tab-btn active" data-tab="tab-chat" onclick="switchTab('tab-chat')">💬 Chat &amp; Antrean</button>
+        <button type="button" class="tab-btn" data-tab="tab-rules" onclick="switchTab('tab-rules')">⚡ Auto-Reply</button>
+        <button type="button" class="tab-btn" data-tab="tab-groups" onclick="switchTab('tab-groups')">👥 Grup</button>
+        <button type="button" class="tab-btn" data-tab="tab-ai" onclick="switchTab('tab-ai')">🤖 AI &amp; Prompt</button>
+        <button type="button" class="tab-btn" data-tab="tab-store" onclick="switchTab('tab-store')">🏪 Data Toko &amp; Jam Kerja</button>
+        <button type="button" class="tab-btn" data-tab="tab-broadcast" onclick="switchTab('tab-broadcast')">📢 Broadcast</button>
+        <button type="button" class="tab-btn" data-tab="tab-profile" onclick="switchTab('tab-profile')">👤 User Profile</button>
+      </div>
+
+      <div class="dashboard-grid">
+        <!-- SIDEBAR SUB-FITUR PER TAB -->
+        <aside class="feature-sidebar">
+          <div class="feature-sidebar-title">Navigasi Fitur</div>
+          <div id="featureSidebarList"></div>
+        </aside>
+
+        <!-- KONTEN TAB -->
+        <main>
+          <!-- TAB 1: RIWAYAT CHAT, ANTREAN ADMIN, & BUKTI TRANSFER -->
+          <section id="tab-chat" class="tab-content active">
+            <!-- Antrean Admin / Takeover -->
+            <div id="adminQueueCard" class="card hidden">
+              <div class="card-header">
+                <h3>🙋 Antrean Bantuan Admin (Human Takeover)</h3>
+                <div style="display: flex; gap: 6px; align-items: center; flex-wrap: wrap;">
+                  <span class="sync-pill ai">Bot dijeda sementara untuk pelanggan di antrean</span>
+                  <button type="button" id="btnReleaseAllQueue" class="secondary sm hidden" onclick="releaseAllAdminTakeovers()">✅ Aktifkan Semua Bot</button>
+                </div>
+              </div>
+              <div id="adminQueueList">
+                <div style="font-size: 0.85rem; color: #64748b;">Tidak ada pelanggan yang menunggu balasan admin.</div>
+              </div>
+            </div>
+
+            <!-- Bukti Transfer Tertahan / Pending -->
+            <div id="heldTransfersCard" class="card hidden">
+              <div class="card-header">
+                <h3>🧾 Verifikasi Bukti Transfer Masuk</h3>
+                <span class="sync-pill ok">Otomatis terdeteksi dari chat pelanggan</span>
+              </div>
+              <div id="heldTransfersList">
+                <div style="font-size: 0.85rem; color: #64748b;">Belum ada bukti transfer yang menunggu verifikasi.</div>
+              </div>
+            </div>
+
+            <!-- Riwayat Chat Pelanggan -->
+            <div id="chatHistoryCard" class="card">
+              <div class="card-header">
+                <h3>💬 Riwayat Percakapan WhatsApp</h3>
+                <div style="display: flex; gap: 6px; align-items: center; flex-wrap: wrap;">
+                  <span id="chatSyncStatusBadge" class="sync-pill">Siap</span>
+                  <button type="button" class="secondary sm" onclick="triggerChatHistorySync()">🔄 Sync Riwayat WA</button>
+                </div>
+              </div>
+
+              <div class="form-grid" style="margin-bottom: 12px;">
+                <div>
+                  <input type="text" id="chatSearchInput" placeholder="Cari nomor, nama pelanggan, atau isi pesan..." oninput="renderGroupedWhatsAppView()" />
+                </div>
+                <div>
+                  <select id="chatFilterSelect" onchange="renderGroupedWhatsAppView()">
+                    <option value="all">Semua Percakapan</option>
+                    <option value="waiting_admin">Butuh Balasan Admin / Takeover</option>
+                    <option value="in">Pesan Masuk Pelanggan</option>
+                    <option value="out">Balasan Bot / Admin</option>
+                  </select>
+                </div>
+              </div>
+
+              <div id="groupedChatList">
+                <div style="font-size: 0.85rem; color: #64748b;">Belum ada riwayat chat untuk akun ini.</div>
+              </div>
+            </div>
+          </section>
+
+          <!-- TAB 2: ATURAN AUTO-REPLY & PENERUSAN GRUP -->
+          <section id="tab-rules" class="tab-content hidden">
+            <!-- Form Tambah / Edit Aturan -->
+            <div id="ruleFormCard" class="card hidden">
+              <div class="card-header">
+                <h3 id="ruleFormTitle">➕ Tambah / Edit Aturan Auto-Reply</h3>
+                <div style="display: flex; gap: 6px; flex-wrap: wrap;">
+                  <button type="button" class="secondary sm" onclick="openCopyAutoReplyModal()">📋 Salin Antar Bot</button>
+                  <button type="button" class="secondary sm" onclick="exportRulesJson()">📤 Export JSON</button>
+                  <button type="button" class="secondary sm" onclick="document.getElementById('importRulesFile').click()">📥 Import JSON</button>
+                  <input type="file" id="importRulesFile" accept=".json" class="hidden" onchange="importRulesJson(event)" />
+                </div>
+              </div>
+
+              <input type="hidden" id="ruleEditId" value="" />
+
+              <div class="form-grid">
+                <div class="form-group">
+                  <label for="ruleExactKeywordsInput">Kata Kunci Sama Persis / Exact (pisah koma)</label>
+                  <input type="text" id="ruleExactKeywordsInput" placeholder="contoh: 1, 1., norek, bca" />
+                </div>
+                <div class="form-group">
+                  <label for="ruleContainsKeywordsInput">Kata Kunci Mengandung Kata / Contains (pisah koma)</label>
+                  <input type="text" id="ruleContainsKeywordsInput" placeholder="contoh: harga, daftar harga, katalog, lokasi" />
+                </div>
+                <div class="form-group">
+                  <label for="ruleTargetRoleSelect">Target Pengirim</label>
+                  <select id="ruleTargetRoleSelect">
+                    <option value="all">Semua (Pelanggan &amp; Admin)</option>
+                    <option value="customer">Khusus Pelanggan</option>
+                    <option value="admin">Khusus Admin</option>
+                  </select>
+                </div>
+                <div class="form-group">
+                  <label for="rulePriorityInput">Urutan Prioritas (Angka kecil didahulukan)</label>
+                  <input type="number" id="rulePriorityInput" value="10" min="0" max="999" />
+                </div>
+              </div>
+
+              <div class="form-group">
+                <label class="switch-wrap">
+                  <input type="checkbox" id="ruleIsDefaultCheckbox" />
+                  <span>⭐ Jadikan Balasan Default / Fallback (aktif jika pesan tidak cocok dengan kata kunci mana pun)</span>
+                </label>
+              </div>
+
+              <div class="form-group">
+                <label for="replyInput">Balasan Utama</label>
+                <textarea id="replyInput" placeholder="Tulis balasan otomatis... Gunakan variabel toko di bawah agar sinkron otomatis."></textarea>
+                <div id="ruleReplyLivePreview" class="live-preview-box hidden"></div>
+              </div>
+
+              <div class="form-grid">
+                <div class="form-group">
+                  <label for="followupKeywordsInput">Kata Kunci Follow-Up (Opsional, pisahkan koma)</label>
+                  <input type="text" id="followupKeywordsInput" placeholder="contoh: ya, lanjut, mau, pesan" />
+                </div>
+                <div class="form-group">
+                  <label for="ruleMediaUrlInput">URL Gambar / Brosur Lampiran (Opsional)</label>
+                  <input type="text" id="ruleMediaUrlInput" placeholder="https://... atau path /uploads/..." />
+                </div>
+                <div class="form-group">
+                  <label for="ruleMediaFileInput">Atau Unggah File Gambar / PDF</label>
+                  <input type="file" id="ruleMediaFileInput" accept="image/*,application/pdf" onchange="handleMediaUpload(event, 'ruleMediaUrlInput')" />
+                </div>
+              </div>
+
+              <div class="form-group">
+                <label for="followupReplyInput">Balasan Lanjutan / Follow-Up (Opsional)</label>
+                <textarea id="followupReplyInput" placeholder="Pesan lanjutan jika pelanggan membalas kata kunci follow-up..."></textarea>
+                <div id="followupReplyLivePreview" class="live-preview-box hidden"></div>
+                <label class="switch-wrap" style="margin-top: 8px;">
+                  <input type="checkbox" id="ruleFollowupPauseCheckbox" checked />
+                  <span>Jeda Bot &amp; Teruskan ke Admin saat kata kunci Follow-Up cocok</span>
+                </label>
+              </div>
+
+              <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px; margin-top: 8px;">
+                <div style="display: flex; gap: 14px; flex-wrap: wrap;">
+                  <label class="switch-wrap">
+                    <input type="checkbox" id="ruleActiveCheckbox" checked />
+                    <span>Aturan Aktif</span>
+                  </label>
+                  <label class="switch-wrap">
+                    <input type="checkbox" id="ruleHandoverAdminCheckbox" />
+                    <span>Jeda Bot &amp; Teruskan ke Antrean Admin setelah membalas</span>
+                  </label>
+                </div>
+
+                <div style="display: flex; gap: 8px;">
+                  <button type="button" class="secondary" onclick="resetRuleForm()">Batal / Reset</button>
+                  <button type="button" class="success" onclick="saveRule()">💾 Simpan Aturan</button>
+                </div>
+              </div>
+            </div>
+
+            <!-- Daftar Aturan Auto-Reply -->
+            <div id="rulesListCard" class="card">
+              <div class="card-header">
+                <h3>⚡ Daftar Aturan Auto-Reply</h3>
+                <div style="display: flex; gap: 8px; align-items: center; flex-wrap: wrap;">
+                  <button type="button" class="secondary sm" onclick="openCopyAutoReplyModal()" title="Salin semua aturan &amp; pengaturan auto-reply dari bot utama ke bot lain">📋 Salin dari Bot Utama</button>
+                  <input type="text" id="rulesSearchInput" placeholder="Filter kata kunci atau isi balasan..." style="max-width: 260px;" oninput="renderRulesList()" />
+                </div>
+              </div>
+              <div id="rulesListContainer">
+                <div style="font-size: 0.85rem; color: #64748b;">Belum ada aturan auto-reply tersimpan.</div>
+              </div>
+            </div>
+
+            
+          </section>
+
+          <section id="tab-groups" class="tab-content hidden">
+<div id="groupReplySettingsCard" class="card"><div class="card-header"><h3>🤖 Pengaturan Balasan Bot di Grup WhatsApp</h3><button type="button" class="success sm" onclick="saveGroupReplySettings()">💾 Simpan Pengaturan</button></div>
+<div class="info-banner">Atur apakah bot diizinkan merespons pesan di grup WhatsApp serta prefix pemicu yang wajib diketik anggota grup.</div>
+<div class="form-grid"><div class="form-group"><label class="switch-wrap" style="margin-top:8px;"><input type="checkbox" id="allowGroupReplyCheckbox" /><span>Izinkan Bot Membalas di Grup WhatsApp</span></label></div>
+<div class="form-group"><label for="groupTriggerPrefixInput">Prefix Pemicu di Grup (pisahkan koma)</label><input type="text" id="groupTriggerPrefixInput" placeholder="contoh: !bot, /ai" /></div></div></div>
+<div id="groupForwardCard" class="card hidden"><div class="card-header"><h3>📣 Teruskan Notifikasi / Bukti Transfer ke Grup WhatsApp</h3><button type="button" class="secondary sm" onclick="refreshWaGroups()">🔄 Muat Daftar Grup</button></div>
+<div class="form-grid"><div class="form-group"><label for="groupForwardSelect">Pilih Grup WhatsApp Tujuan</label><select id="groupForwardSelect"><option value="">-- Pilih Grup WhatsApp --</option></select></div>
+<div class="form-group"><label for="groupForwardTriggerInput">Kategori / Kata Kunci Pemicu</label><select id="groupForwardTriggerInput"><option value="semua">Semua Notifikasi (Bukti Transfer &amp; Eskalasi Admin)</option><option value="bukti_transfer">Bukti Transfer &amp; Pembayaran Masuk</option><option value="eskalasi_admin">Eskalasi Chat Pelanggan ke Admin (Takeover)</option><option value="pesanan">Pesanan &amp; Order Baru</option><option value="komplain">Komplain &amp; Kendala Pelanggan</option></select></div></div>
+<div class="form-group" style="margin-top:8px;margin-bottom:10px;"><label for="groupForwardManualJidInput">Atau Masukkan ID Grup Manual (opsional jika grup belum muncul di dropdown)</label><input type="text" id="groupForwardManualJidInput" placeholder="Contoh: 120363421730994663@g.us" /></div>
+<div style="display:flex;gap:8px;margin-bottom:12px;flex-wrap:wrap;"><button type="button" class="secondary" onclick="addGroupForwardTarget()">➕ Tambah Target Grup</button><button type="button" class="success" onclick="saveGroupForwardTargets()">💾 Simpan Pengaturan Grup</button></div>
+<div id="groupForwardTargetsList"></div></div></section>
+          <!-- TAB 3: KONFIGURASI AI & PROMPT -->
+          <section id="tab-ai" class="tab-content hidden">
+            <div id="aiConfigCard" class="card">
+              <div class="card-header">
+                <h3>🤖 Konfigurasi Asisten AI</h3>
+                <div style="display: flex; gap: 6px; flex-wrap: wrap;">
+                  <button type="button" id="btnSaveAiTop" class="success sm" onclick="saveAiSettings()">💾 Simpan</button>
+                  <button type="button" class="secondary sm" onclick="testAiSandbox()">🧪 Uji Coba AI</button>
+                  <button type="button" class="secondary sm" onclick="exportAiConfigJson()">📤 Export AI</button>
+                  <button type="button" class="secondary sm" onclick="document.getElementById('importAiFile').click()">📥 Import AI</button>
+                  <input type="file" id="importAiFile" accept=".json" class="hidden" onchange="importAiConfigJson(event)" />
+                </div>
+              </div>
+
+              <div id="aiConnectedStoreBanner" class="info-banner"></div>
+
+              <div class="form-grid">
+                <div class="form-group">
+                  <label class="switch-wrap" style="margin-top: 22px;">
+                    <input type="checkbox" id="aiEnabledCheckbox" />
+                    <span>Aktifkan Balasan Cerdas AI</span>
+                  </label>
+                </div>
+                <div class="form-group">
+                  <label for="aiModeSelect">Mode Respon AI</label>
+                  <select id="aiModeSelect">
+                    <option value="auto">Auto (Balas Otomatis Semua Chat Masuk)</option>
+                    <option value="manual">Manual / Fallback (Hanya jika tidak cocok Auto-Reply)</option>
+                  </select>
+                </div>
+                <div class="form-group">
+                  <label for="aiModelInput">Nama Model AI</label>
+                  <input type="text" id="aiModelInput" list="aiModelSuggestions" placeholder="contoh: gemini-2.5-flash atau openai/gpt-oss-120b" />
+                  <datalist id="aiModelSuggestions">
+                    <option value="gemini-2.5-flash"></option>
+                    <option value="gemini-2.0-flash"></option>
+                    <option value="openai/gpt-oss-120b"></option>
+                    <option value="llama-3.3-70b-versatile"></option>
+                    <option value="openai/gpt-4o-mini"></option>
+                  </datalist>
+                </div>
+              </div>
+
+              <div class="form-grid">
+                <div class="form-group">
+                  <label for="geminiApiKeyInput">Gemini API Key (Opsional, kosongkan untuk .env)</label>
+                  <input type="password" id="geminiApiKeyInput" placeholder="AIza..." />
+                </div>
+                <div class="form-group">
+                  <label for="groqApiKeyInput">Groq API Key (Opsional, kosongkan untuk .env)</label>
+                  <input type="password" id="groqApiKeyInput" placeholder="gsk_..." />
+                </div>
+                <div class="form-group">
+                  <label for="openrouterApiKeyInput">OpenRouter API Key (Opsional, kosongkan untuk .env)</label>
+                  <input type="password" id="openrouterApiKeyInput" placeholder="sk-or-..." />
+                </div>
+              </div>
+
+              <div class="form-grid">
+                <div class="form-group">
+                  <label for="adminAssistPolicySelect">Kebijakan Mode Admin Assist</label>
+                  <select id="adminAssistPolicySelect">
+                    <option value="off">Off (Bot membalas normal)</option>
+                    <option value="rules_only">Rules Only (Hanya auto-reply saat admin aktif)</option>
+                    <option value="ai_and_rules">AI &amp; Rules (Tetap bantu jawab semua)</option>
+                  </select>
+                </div>
+                <div class="form-group">
+                  <label for="botRoleNameInput">Peran Bot (Role Name)</label><select id="botRoleNameInput" onchange="handleBotRoleSelectChange(this)"><option value="Customer Service">Customer Service</option><option value="Admin Toko &amp; Kasir">Admin Toko &amp; Kasir</option><option value="Admin Desain &amp; Produksi">Admin Desain &amp; Produksi</option><option value="Sales &amp; Konsultan Produk">Sales &amp; Konsultan Produk</option><option value="Sekretaris &amp; Asisten Admin">Sekretaris &amp; Asisten Admin</option><option value="Support &amp; Komplain">Support &amp; Komplain</option><option value="__custom__">✏️ Ketik Peran Kustom...</option></select></div>
+                <div class="form-group">
+                  <label for="adminNumbersInput">Nomor WA Admin (pisahkan koma)</label>
+                  <div style="display: flex; gap: 6px; align-items: center;">
+                    <input type="text" id="adminNumbersInput" placeholder="6281574009621, 62812..." style="flex: 1;" />
+                    <button
+                      type="button"
+                      class="secondary sm"
+                      onclick="openWaContactPicker('admin')"
+                      title="Pilih nomor admin dari daftar seluruh kontak WhatsApp"
+                    >
+                      📇 Pilih Kontak
+                    </button>
+                  </div>
+                </div>
+              </div>
+
+              
+            </div>
+
+            <div id="aiPromptCard" class="hidden col-span-full w-full h-auto card" style="grid-column:1/-1!important;width:100%!important;max-width:100%!important;height:auto!important;min-height:0!important;display:block!important;margin-bottom:16px!important;">
+              <div class="card-header">
+                <h3>📚 System Prompt &amp; Knowledge Base Usaha</h3>
+                <button type="button" class="secondary sm" onclick="applyRoleDefaultPrompts(true)" title="Isi otomatis template System Prompt &amp; Knowledge Base sesuai Peran Bot yang dipilih">✨ Isi Default Sesuai Peran</button>
+              </div>
+
+              <div class="form-group">
+                <label for="aiSystemPromptInput">System Prompt Utama (Gaya Bahasa &amp; Peran CS)</label>
+                <textarea class="w-full" id="aiSystemPromptInput"  placeholder="Contoh: Kamu adalah admin CS ramah dari {{store_name}}..." rows="18" style="display:block;width:100%;max-width:100%;box-sizing:border-box;min-height:460px;height:460px;display:block;width:100%;max-width:100%;box-sizing:border-box;width:100%;"></textarea>
+              </div>
+
+              <div class="form-group">
+                <label for="aiBusinessKnowledgeInput">Knowledge Base Produk, Harga, SOP &amp; Promo</label>
+                <textarea class="w-full" id="aiBusinessKnowledgeInput"  placeholder="Masukkan detail layanan, syarat DP, estimasi pengerjaan, daftar harga, dan info rekening..." rows="18" style="display:block;width:100%;max-width:100%;box-sizing:border-box;min-height:460px;height:460px;display:block;width:100%;max-width:100%;box-sizing:border-box;width:100%;"></textarea>
+              </div>
+
+              <div class="col-span-full w-full h-auto col-span-full w-full form-grid" style="grid-column:1/-1!important;width:100%!important;max-width:100%!important;height:auto!important;min-height:0!important;display:block!important;margin-bottom:16px!important;grid-column:1/-1;width:100%;">
+                <div class="col-span-full w-full h-auto form-group" style="grid-column:1/-1!important;width:100%!important;max-width:100%!important;height:auto!important;min-height:0!important;display:block!important;margin-bottom:16px!important;">
+                  <label for="aiRuntimePromptInput">Instruksi Tambahan Runtime / Kondisi Khusus</label>
+                  <textarea class="w-full" id="aiRuntimePromptInput"  placeholder="Instruksi tambahan saat pelanggan bertanya di luar topik atau minta negosiasi..." rows="14" style="display:block;width:100%;max-width:100%;box-sizing:border-box;min-height:340px;height:340px;display:block;width:100%;max-width:100%;box-sizing:border-box;width:100%;"></textarea>
+                </div>
+                <div class="col-span-full w-full form-group" style="grid-column:1/-1;width:100%;">
+                  <div style="grid-column:1/-1!important;width:100%!important;margin-top:18px!important;clear:both!important;position:relative!important;display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:6px;"><label for="aiAdminPromptInput" style="margin:0;">Instruksi Khusus Mode Admin / Sekretaris</label><button type="button" class="secondary sm" onclick="insertAdminTaskMenuTemplate()">📋 Sisipkan Daftar Poin Tugas ke Prompt</button></div><div class="admin-prompt-split"><div id="adminTaskOptionsBox" class="info-banner" style="margin-bottom:8px;line-height:1.55;"><strong>📌 Daftar Opsi Tugas AI untuk Admin (Format Poin):</strong><ol style="margin:6px 0 0 20px;padding:0;">
+                  <li>Keuangan, Kasir &amp; Utang/Piutang</li>
+                  <li>Produk, Harga &amp; Kalkulasi Pesanan</li>
+                  <li>Stok Inventaris &amp; Sinkronisasi Data</li>
+                  <li>Kontrol Bot &amp; Jeda Pelanggan</li>
+                  <li>Kelola Nomor Admin &amp; Dikecualikan</li>
+                  <li>Grup: Bukti Transfer &amp; Auto-Forward</li>
+                  <li>Teruskan Pesan, Tarik Chat &amp; Alarm</li>
+                  <li>Pengaturan Data Toko &amp; Jam Operasional</li>
+                  <li>Kelola Aturan Auto-Reply &amp; Knowledge Base</li>
+                </ol></div>
+                  <textarea class="w-full" id="aiAdminPromptInput"  placeholder="Instruksi khusus saat admin mengirim perintah ke bot..." rows="9" style="width:100%;min-height:220px;height:100%;"></textarea></div>
+                </div>
+              </div>
+
+              <div style="text-align: right;">
+                <button type="button" class="success" onclick="saveAiSettings()">💾 Simpan Pengaturan AI</button>
+              </div>
+            </div>
+          </section>
+
+          <!-- TAB 4: DATA TOKO, JAM OPERASIONAL, PENGECUALIAN, & FOOTER -->
+          <section id="tab-store" class="tab-content hidden">
+            <div id="storeProfileCard" class="card">
+              <div class="card-header">
+                <h3 id="storeTabHeading">🏪 Data Toko / Usaha</h3>
+                <span id="storeAccountBadge" class="sync-pill ok">Akun: bot_utama</span>
+              </div>
+
+              <div class="info-banner">
+                Setiap perubahan pada <strong>Data Toko</strong> di bawah ini otomatis terhubung ke variabel
+                <code>{{store_name}}</code>, <code>{{store_address}}</code>, <code>{{store_maps}}</code>,
+                <code>{{store_whatsapp}}</code>, <code>{{store_website}}</code>, dan <code>{{admin_name}}</code>
+                pada Auto-Reply, AI Prompt, Pesan Luar Jam Kerja, dan Broadcast.
+              </div>
+
+              <div class="form-grid">
+                <div class="form-group">
+                  <label for="storeNameInput">Nama Toko / Usaha (<code>{{store_name}}</code>)</label>
+                  <input type="text" id="storeNameInput" placeholder="Contoh: Muflih Print" oninput="refreshAllStoreLivePreviews()" />
+                </div>
+                <div class="form-group">
+                  <label for="storeAdminNameInput">Nama Admin / CS (<code>{{admin_name}}</code>)</label>
+                  <input type="text" id="storeAdminNameInput" placeholder="Contoh: Admin Muflih Print" oninput="refreshAllStoreLivePreviews()" />
+                </div>
+                <div class="form-group">
+                  <label for="storeWhatsappInput">Nomor WhatsApp Toko (<code>{{store_whatsapp}}</code>)</label>
+                  <input type="text" id="storeWhatsappInput" placeholder="Contoh: 6281574009621" oninput="refreshAllStoreLivePreviews()" />
+                </div>
+                <div class="form-group">
+                  <label for="storeWebsiteInput">Website / Katalog Online (<code>{{store_website}}</code>)</label>
+                  <input type="text" id="storeWebsiteInput" placeholder="Contoh: https://muflihprint.vercel.app" oninput="refreshAllStoreLivePreviews()" />
+                </div>
+              </div>
+
+              <div class="form-grid">
+                <div class="form-group">
+                  <label for="storeAddressInput">Alamat Lengkap Toko (<code>{{store_address}}</code>)</label>
+                  <input type="text" id="storeAddressInput" placeholder="Alamat lengkap toko..." oninput="refreshAllStoreLivePreviews()" />
+                </div>
+                <div class="form-group">
+                  <label for="storeMapsUrlInput">Link Google Maps (<code>{{store_maps}}</code>)</label>
+                  <input type="text" id="storeMapsUrlInput" placeholder="https://maps.google.com/..." oninput="refreshAllStoreLivePreviews()" />
+                </div>
+                <div class="form-group">
+                  <label for="storeHoursTextInput">Teks Jam Buka (<code>{{store_hours}}</code>)</label>
+                  <input type="text" id="storeHoursTextInput" placeholder="Senin - Sabtu, 08:00 - 18:00 WITA (Minggu Tutup)" oninput="refreshAllStoreLivePreviews()" />
+                </div>
+              </div>
+
+              <div class="form-grid">
+                <div class="form-group">
+                  <label for="storeBankNameInput">Bank Utama Toko</label>
+                  <input type="text" id="storeBankNameInput" placeholder="Contoh: BCA / BRI / Mandiri" />
+                </div>
+                <div class="form-group">
+                  <label for="storeAccountNumberInput">Nomor Rekening Utama</label>
+                  <input type="text" id="storeAccountNumberInput" placeholder="Contoh: 1234567890" />
+                </div>
+                <div class="form-group">
+                  <label for="storeAccountHolderInput">Atas Nama Rekening</label>
+                  <input type="text" id="storeAccountHolderInput" placeholder="Contoh: Maulvi Dzibyan Syaib" />
+                </div>
+              </div>
+
+              <div style="text-align: right;">
+                <button type="button" class="success" onclick="saveStoreProfile()">💾 Simpan Data Toko</button>
+              </div>
+            </div>
+
+            <!-- Jam Operasional & Balasan Luar Jam Kerja -->
+            <div id="offHoursCard" class="card hidden">
+              <div class="card-header">
+                <h3>⏰ Pengaturan Luar Jam Kerja</h3>
+              </div>
+
+              <div class="form-grid">
+                <div class="form-group">
+                  <label class="switch-wrap" style="margin-top: 22px;">
+                    <input type="checkbox" id="offHoursEnabledCheckbox" />
+                    <span>Aktifkan Balasan Otomatis Luar Jam Kerja</span>
+                  </label>
+                </div>
+                <div class="form-group">
+                  <label for="offHoursEndInput">Jam Buka Operasional</label>
+                  <input type="time" id="offHoursEndInput" value="08:00" />
+                </div>
+                <div class="form-group">
+                  <label for="offHoursStartInput">Jam Tutup Operasional</label>
+                  <input type="time" id="offHoursStartInput" value="18:00" />
+                </div>
+                <div class="form-group">
+                  <label for="offHoursCooldownInput">Jeda Balasan Ulang (Menit)</label>
+                  <input type="number" id="offHoursCooldownInput" value="60" min="5" max="1440" />
+                </div>
+              </div>
+
+              <div class="form-group">
+                <label class="switch-wrap" style="margin-bottom: 8px;">
+                  <input type="checkbox" id="offHoursCloseSundayCheckbox" checked />
+                  <span>Tutup Hari Minggu (Hari Libur Mingguan)</span>
+                </label>
+              </div>
+
+              <div class="form-group">
+                <label for="offHoursReplyInput">Pesan Otomatis Saat Toko Tutup / Luar Jam Kerja</label>
+                <textarea id="offHoursReplyInput" placeholder="Halo Kak, terima kasih telah menghubungi {{store_name}}. Saat ini di luar jam operasional ({{store_hours}})..."></textarea>
+                <div id="offHoursReplyLivePreview" class="live-preview-box hidden"></div>
+              </div>
+
+              <div style="text-align: right;">
+                <button type="button" class="success" onclick="saveOffHoursSettings()">💾 Simpan Jam Operasional</button>
+              </div>
+            </div>
+
+            <!-- Nomor Dikecualikan -->
+            <div id="excludedNumbersCard" class="card hidden">
+              <div class="card-header">
+                <h3>🚫 Nomor WhatsApp yang Dikecualikan dari Bot</h3>
+                <div style="display: flex; gap: 6px; flex-wrap: wrap;">
+                  <button
+                    type="button"
+                    class="secondary sm"
+                    onclick="syncDeviceContacts()"
+                    title="Tarik dan sinkronkan seluruh kontak yang tersimpan di perangkat WhatsApp"
+                  >
+                    🔄 Sync Kontak Perangkat
+                  </button>
+                  <button
+                    type="button"
+                    class="secondary sm"
+                    onclick="openWaContactPicker('excluded')"
+                    title="Pilih nomor yang dikecualikan dari daftar seluruh kontak WhatsApp"
+                  >
+                    📇 Pilih dari Kontak WA
+                  </button>
+                </div>
+              </div>
+
+              <textarea id="excludedNumbersInput" class="hidden" oninput="renderExcludedNumbersPreview()"></textarea>
+              <div id="excludedNumbersVisualList" class="excluded-contacts-grid"></div>
+
+              <div style="text-align: right; margin-top: 10px;">
+                <button type="button" class="success" onclick="saveExcludedNumbers()">💾 Simpan Nomor Dikecualikan</button>
+              </div>
+            </div>
+
+            <!-- Footer Pesan Bot -->
+            <div id="botFooterCard" class="card hidden">
+              <div class="card-header">
+                <h3>✍️ Footer Otomatis Pesan Bot</h3>
+              </div>
+              <div class="form-group">
+                <label class="switch-wrap">
+                  <input type="checkbox" id="botFooterEnabledCheckbox" />
+                  <span>Sertakan Footer di Akhir Balasan Otomatis</span>
+                </label>
+              </div>
+              <div class="form-group">
+                <label for="botFooterTextInput">Teks Footer</label>
+                <textarea id="botFooterTextInput" rows="2" placeholder="— {{store_name}} | Katalog: {{store_website}}"></textarea>
+                <div id="botFooterLivePreview" class="live-preview-box hidden"></div>
+              </div>
+              <div style="text-align: right;">
+                <button type="button" class="success" onclick="saveBotFooter()">💾 Simpan Footer Bot</button>
+              </div>
+            </div>
+            <div id="pricingStatusAlert" class="info-banner hidden" style="background:#fef2f2;color:#b91c1c;"></div>
+            <div id="storePricingCard" class="card hidden">
+              <div class="card-header"><h3>🏷️ Penyesuaian Harga Katalog &amp; Promo (Tanpa Ubah Database)</h3><button type="button" class="secondary sm" onclick="loadPricingConfig(true)">🔄 Sinkron Katalog</button></div>
+              <div class="info-banner">Penyesuaian di bawah ini <strong>hanya berlaku pada tampilan &amp; perhitungan bot/katalog akun ini</strong> dan <strong>tidak mengubah data harga di database Supabase</strong>.</div>
+              <div class="form-grid">
+                <div class="form-group"><label for="prRuleName">Nama Aturan</label><input type="text" id="prRuleName" placeholder="Contoh: Potongan Katalog Vi Printing" /></div>
+                <div class="form-group"><label for="prRuleTargetType">Target Produk</label><select id="prRuleTargetType" onchange="togglePricingTargetInput()"><option value="all">Semua Produk</option><option value="category" selected>Kategori Tertentu</option><option value="product">Produk Tertentu</option></select></div>
+                <div id="prRuleTargetValueWrap" class="form-group"><label for="prRuleTargetValue">Nama Kategori / Produk (pisah koma)</label><input type="text" id="prRuleTargetValue" placeholder="contoh: undangan, premium" /></div>
+                <div class="form-group"><label for="prRuleAdjustType">Jenis Penyesuaian</label><select id="prRuleAdjustType"><option value="subtract">Kurangi Nominal (-Rp)</option><option value="add">Tambah Nominal (+Rp)</option><option value="percent_discount">Diskon Persen (%)</option><option value="percent_markup">Markup Persen (%)</option><option value="set_price">Set Harga Tetap (Rp)</option></select></div>
+                <div class="form-group"><label for="prRuleAmount">Nilai Nominal / Persen</label><input type="number" id="prRuleAmount" placeholder="contoh: 500" min="0" /></div>
+                <div class="form-group"><label for="prRuleApplyTo">Berlaku Pada</label><select id="prRuleApplyTo"><option value="both">Harga Normal &amp; Promo</option><option value="normal_only">Harga Normal Saja</option><option value="promo_only">Harga Promo Saja</option></select></div>
+              </div>
+              <div style="text-align:right;margin-bottom:12px;"><button type="button" class="success" onclick="savePricingRuleItem()">➕ Tambah &amp; Simpan Aturan</button></div>
+              <div id="prRulesListBox"></div>
+            </div>
+          
+            <div id="pricingProductOverrideCard" data-feature-group="storePricingCard" class="card hidden">
+              <div class="card-header"><h3>🎯 Pengaturan Harga &amp; Promo Khusus per Produk (Lokal)</h3></div>
+              <div class="form-grid">
+                <div class="form-group"><label for="prOvProductSelect">Pilih Produk</label><select id="prOvProductSelect" onchange="selectProductForOverride(this.value)"><option value="">-- Pilih Produk Katalog --</option></select></div>
+                <div class="form-group"><label for="prOvCustomPrice">Harga Normal Tampil (Kosongkan = Ikuti Aturan)</label><input type="number" id="prOvCustomPrice" placeholder="Opsional, contoh: 1500" min="0" /></div>
+                <div class="form-group"><label for="prOvPromoMode">Status Promo Lokal</label><select id="prOvPromoMode" onchange="toggleOvPromoFields()"><option value="inherit">Ikuti Database &amp; Aturan</option><option value="override">Atur Promo Khusus Lokal</option><option value="disable">Nonaktifkan Promo</option></select></div>
+              </div>
+              <div id="prOvDbInfo" style="font-size:0.82rem;color:#475569;margin-bottom:10px;">Pilih produk untuk melihat harga asli database.</div>
+              <div id="prOvPromoFieldsBox" class="form-grid hidden">
+                <div class="form-group"><label for="prOvPromoPrice">Harga Promo Lokal (Rp)</label><input type="number" id="prOvPromoPrice" min="0" /></div>
+                <div class="form-group"><label for="prOvMinPromo">Min. Pemesanan Promo</label><input type="number" id="prOvMinPromo" value="1" min="1" /></div>
+                <div class="form-group"><label for="prOvMaxPromo">Maks. Pemesanan Promo (Opsional)</label><input type="number" id="prOvMaxPromo" min="1" /></div>
+                <div class="form-group"><label for="prOvPromoTerms">S&amp;K Promo Lokal</label><input type="text" id="prOvPromoTerms" placeholder="contoh: Berlaku kelipatan 100 pcs" /></div>
+              </div>
+              <div style="text-align:right;margin-bottom:12px;"><button type="button" class="success" onclick="saveProductOverrideItem()">💾 Simpan Pengaturan Produk</button></div>
+              <div id="prOverridesListBox"></div>
+            </div>
+
+            <div id="pricingPreviewCard" data-feature-group="storePricingCard" class="card hidden">
+              <div class="card-header"><h3>📊 Perbandingan Harga Database vs Katalog Tampil</h3></div>
+              <div class="form-grid" style="margin-bottom:10px;">
+                <div><input type="text" id="prSearchInput" placeholder="Cari nama atau kategori produk..." oninput="renderPricingTab()" /></div>
+                <div><select id="prFilterSelect" onchange="renderPricingTab()"><option value="all">Semua Produk</option><option value="adjusted">Hanya yang Disesuaikan</option><option value="promo">Hanya Produk Promo</option><option value="override">Hanya Override Khusus</option></select></div>
+              </div>
+              <div style="overflow-x:auto;"><table style="width:100%;border-collapse:collapse;font-size:0.84rem;"><thead><tr style="background:#f8fafc;text-align:left;border-bottom:2px solid #e2e8f0;"><th style="padding:8px;">Produk</th><th style="padding:8px;">Harga DB</th><th style="padding:8px;">Harga Tampil</th><th style="padding:8px;">Promo Tampil</th><th style="padding:8px;">Aksi</th></tr></thead><tbody id="prComparisonTbody"></tbody></table></div>
+            </div>
+          </section>
+
+          <!-- TAB 5: BROADCAST WHATSAPP -->
+          <section id="tab-broadcast" class="tab-content hidden">
+            <div id="broadcastFormCard" class="card">
+              <div class="card-header">
+                <h3>📢 Buat Kampanye Broadcast WhatsApp</h3>
+              </div>
+
+              <div class="form-grid">
+                <div class="form-group">
+                  <label for="bcTitleInput">Judul Kampanye</label>
+                  <input type="text" id="bcTitleInput" placeholder="Contoh: Promo Cetak Undangan Akhir Tahun" />
+                </div>
+                <div class="form-group">
+                  <label for="bcTargetSelect">Target Penerima</label>
+                  <select id="bcTargetSelect" onchange="toggleBcManualNumbers()">
+                    <option value="all_contacts">Semua Kontak Tersimpan</option>
+                    <option value="recent_30d">Pelanggan Aktif 30 Hari Terakhir</option>
+                    <option value="manual_numbers">Input Daftar Nomor Manual</option>
+                  </select>
+                </div>
+                <div class="form-group">
+                  <label for="bcMinDelaySecInput">Jeda Minimum Antar Pesan (Detik)</label>
+                  <input type="number" id="bcMinDelaySecInput" value="15" min="5" max="300" />
+                </div>
+                <div class="form-group">
+                  <label for="bcMaxDelaySecInput">Jeda Maksimum Antar Pesan (Detik)</label>
+                  <input type="number" id="bcMaxDelaySecInput" value="35" min="5" max="600" />
+                </div>
+              </div>
+
+              <div class="form-grid">
+                <div class="form-group">
+                  <label for="bcBatchSizeInput">Ukuran Batch (Pesan per Sesi)</label>
+                  <input type="number" id="bcBatchSizeInput" value="15" min="1" max="100" />
+                </div>
+                <div class="form-group">
+                  <label for="bcBatchPauseMinInput">Jeda Antar Batch (Menit)</label>
+                  <input type="number" id="bcBatchPauseMinInput" value="5" min="1" max="120" />
+                </div>
+                <div class="form-group">
+                  <label class="switch-wrap" style="margin-top: 22px;">
+                    <input type="checkbox" id="bcSafeHoursCheckbox" checked />
+                    <span>Kirim Hanya di Jam Aman (08:00 - 21:00)</span>
+                  </label>
+                </div>
+              </div>
+
+              <div id="bcManualNumbersWrapper" class="form-group hidden">
+                <label for="bcManualNumbersInput">Daftar Nomor Tujuan (satu nomor per baris atau pisah koma)</label>
+                <textarea id="bcManualNumbersInput" rows="3" placeholder="6281234567890&#10;081574009621"></textarea>
+              </div>
+
+              <div class="form-group">
+                <label for="bcMessageInput">Isi Pesan Broadcast (mendukung <code>{{name}}</code> dan variabel toko)</label>
+                <textarea id="bcMessageInput" rows="4" placeholder="Halo Kak {{name}}, ada info terbaru dari {{store_name}}..."></textarea>
+              </div>
+
+              <div class="form-grid">
+                <div class="form-group">
+                  <label for="bcMediaUrlInput">URL Gambar Promo (Opsional)</label>
+                  <input type="text" id="bcMediaUrlInput" placeholder="https://... atau /uploads/..." />
+                </div>
+                <div class="form-group">
+                  <label for="bcMediaFileInput">Atau Unggah Poster / Gambar</label>
+                  <input type="file" id="bcMediaFileInput" accept="image/*" onchange="handleMediaUpload(event, 'bcMediaUrlInput')" />
+                </div>
+              </div>
+
+              <div style="text-align: right;">
+                <button type="button" class="success" onclick="createBroadcastCampaign()">🚀 Mulai Kirim Broadcast</button>
+              </div>
+            </div>
+
+            <div id="broadcastListCard" class="card hidden">
+              <div class="card-header">
+                <h3>📋 Riwayat &amp; Status Broadcast</h3>
+              </div>
+              <div id="broadcastListContainer">
+                <div style="font-size: 0.85rem; color: #64748b;">Belum ada riwayat broadcast.</div>
+              </div>
+            </div>
+          </section>
+
+          <!-- TAB 7: USER PROFILE -->
+          <section id="tab-profile" class="tab-content hidden">
+            <div id="profileAccountCard" class="card">
+              <div class="card-header">
+                <h3>👤 Profil Percetakan &amp; Username</h3>
+                <div class="header-actions-group">
+                  <span id="profileUsernameBadge" class="sync-pill ok">@username</span>
+                  <button type="button" class="danger sm" onclick="logoutHostedUser()">🚪 Logout Akun</button>
+                </div>
+              </div>
+
+              <div class="info-banner">
+                URL Dashboard Anda: <strong id="profileDomainUrlText">https://autoreplywa.vercel.app/</strong><br />
+                Perubahan username otomatis memperbarui alamat URL dan menjaga daftar akun WhatsApp yang terhubung.
+              </div>
+
+              <div class="form-grid">
+                <div class="form-group">
+                  <label for="profilePrintingNameInput">Nama Percetakan</label>
+                  <input type="text" id="profilePrintingNameInput" placeholder="Nama percetakan Anda" />
+                </div>
+                <div class="form-group">
+                  <label for="profileUsernameInput">Username Login &amp; URL Domain</label>
+                  <input type="text" id="profileUsernameInput" placeholder="username (huruf kecil/angka)" />
+                </div>
+              </div>
+
+              <div class="form-actions-right">
+                <button type="button" class="success" onclick="saveUserProfileChanges()">💾 Simpan Perubahan Profil</button>
+              </div>
+            </div>
+
+            <div id="profilePasswordCard" class="card hidden">
+              <div class="card-header">
+                <h3>🔑 Ubah Password Login</h3>
+              </div>
+
+              <div class="form-grid">
+                <div class="form-group">
+                  <label for="profileOldPasswordInput">Password Lama</label>
+                  <input type="password" id="profileOldPasswordInput" placeholder="Masukkan password saat ini" />
+                </div>
+                <div class="form-group">
+                  <label for="profileNewPasswordInput">Password Baru</label>
+                  <input type="password" id="profileNewPasswordInput" placeholder="Minimal 6 karakter" />
+                </div>
+                <div class="form-group">
+                  <label for="profileConfirmPasswordInput">Konfirmasi Password Baru</label>
+                  <input type="password" id="profileConfirmPasswordInput" placeholder="Ulangi password baru" />
+                </div>
+              </div>
+
+              <div class="form-actions-right">
+                <button type="button" class="success" onclick="saveUserPasswordChange()">🔐 Perbarui Password</button>
+              </div>
+            </div>
+
+            
+            <div id="profileBotSupabaseCard" class="card hidden">
+              <div class="card-header">
+                <h3>🗄️ Konfigurasi Supabase Akun WA Aktif</h3>
+                <span id="profileActiveBotSbBadge" class="sync-pill ok">-</span>
+              </div>
+              <div class="info-banner">
+                Pengaturan ini berlaku <strong>khusus untuk akun WA yang sedang dipilih</strong> (terpisah untuk setiap akun WA).
+              </div>
+              <div class="form-grid">
+                <div class="form-group">
+                  <label for="botSpecificSbUrlInput">Supabase Project URL (Akun WA Ini)</label>
+                  <input type="url" id="botSpecificSbUrlInput" placeholder="https://project-akun-wa.supabase.co" />
+                </div>
+                <div class="form-group">
+                  <label for="botSpecificSbAnonInput">Supabase Anon Key (Akun WA Ini)</label>
+                  <input type="password" id="botSpecificSbAnonInput" placeholder="Masukkan Anon Key milik akun WA ini" />
+                </div>
+                <div class="form-group">
+                  <label for="botSpecificSbServiceInput">Supabase Service Role Key (Opsional)</label>
+                  <input type="password" id="botSpecificSbServiceInput" placeholder="Opsional untuk sinkronisasi backend" />
+                </div>
+              </div>
+              <div class="form-actions-right">
+                <button type="button" class="success" onclick="saveBotSpecificSupabaseConfig()">💾 Simpan Supabase Akun WA Ini</button>
+              </div>
+            </div>
+
+            <div id="profileBotsCard" class="card hidden">
+              <div class="card-header">
+                <h3>📱 Akun WhatsApp Terdaftar pada Profil Ini</h3>
+              </div>
+              <div id="profileRegisteredBotsList" style="margin-bottom: 12px;"></div>
+              <div class="form-grid">
+                <div class="form-group">
+                  <label for="profileLinkBotIdInput">Tautkan ID Akun WA yang Sudah Ada di Server (Opsional)</label>
+                  <div class="input-with-btn">
+                    <input type="text" id="profileLinkBotIdInput" placeholder="Contoh: bot_vi_printing" />
+                    <button type="button" class="secondary sm" onclick="linkExistingBotToCurrentUser()">🔗 Tautkan Akun</button>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </section>
+        </main>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL PEMILIH KONTAK WHATSAPP -->
+  <div
+    id="waContactPickerModal"
+    class="wa-modal-backdrop hidden"
+    onclick="if (event.target === this) closeWaContactPicker();"
+  >
+    <div class="wa-modal-dialog" role="dialog" aria-modal="true" aria-labelledby="waContactPickerTitle">
+      <div class="wa-modal-header">
+        <div>
+          <h3 id="waContactPickerTitle" style="margin: 0; font-size: 1.02rem;">📇 Daftar Kontak WhatsApp</h3>
+          <div id="waContactPickerSubtitle" style="font-size: 0.8rem; color: #64748b; margin-top: 2px;">
+            Pilih kontak untuk ditambahkan ke daftar nomor
+          </div>
+        </div>
+        <button type="button" class="secondary sm" onclick="closeWaContactPicker()">✕ Tutup</button>
+      </div>
+
+      <div class="wa-modal-toolbar">
+        <input
+          type="text"
+          id="waContactPickerSearch"
+          placeholder="🔍 Cari nama kontak atau nomor WA (contoh: 0812 / Andi)..."
+          oninput="renderWaContactPickerList()"
+        />
+        <button type="button" id="btnSyncDeviceContactsModal" class="secondary sm" onclick="syncDeviceContacts(true)">
+          🔄 Sync Perangkat
+        </button>
+      </div>
+
+      <div class="wa-modal-bulk-bar">
+        <span id="waContactPickerCountInfo" style="font-size: 0.8rem; color: #475569;">Memuat kontak...</span>
+        <div style="display: flex; gap: 6px; flex-wrap: wrap;">
+          <button type="button" class="secondary sm" onclick="toggleSelectAllFilteredContacts(true)">
+            ☑️ Pilih Semua (Filter)
+          </button>
+          <button type="button" class="secondary sm" onclick="toggleSelectAllFilteredContacts(false)">
+            ⬜ Bersihkan Pilihan
+          </button>
+        </div>
+      </div>
+
+      <div id="waContactPickerList" class="wa-modal-list">
+        <div style="padding: 16px; text-align: center; color: #64748b; font-size: 0.85rem;">
+          Memuat daftar kontak WhatsApp...
+        </div>
+      </div>
+
+      <div class="wa-modal-footer">
+        <span id="waContactPickerSelectedBadge" class="sync-pill ai">0 kontak dipilih</span>
+        <div style="display: flex; gap: 8px;">
+          <button type="button" class="secondary sm" onclick="closeWaContactPicker()">Batal</button>
+          <button type="button" class="success sm" onclick="applySelectedWaContacts()">
+            ✅ Tambahkan ke Daftar
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODUL JAVASCRIPT TERPISAH (URUTAN SESUAI KETERGANTUNGAN STATE) -->
+  <script src="dashboard-config.js"></script>
+  <script src="js/state.js"></script>
+  <script src="js/api.js"></script>
+  <script src="js/storeVars.js"></script>
+  <script src="js/navigation.js"></script>
+  <script src="js/tabChat.js"></script>
+  <script src="js/tabRules.js"></script>
+  <script src="js/tabGroups.js"></script>
+  <script src="js/tabAi.js"></script>
+  <script src="js/tabPricing.js"></script>
+  <script src="js/tabStore.js"></script>
+  <script src="js/tabBroadcast.js"></script>
+  <script src="js/accountActions.js"></script>
+  <script src="js/contactPicker.js"></script>
+  <script src="js/authProfile.js"></script>
+  <script src="js/app.js"></script>
+  <script src="chat-sync-modal.js"></script>
+  <script src="copy-rules-modal.js"></script>
+</body>
+</html>
