@@ -1,11 +1,6 @@
-﻿node_modules/
-.env
-*.db
-*.db-shm
-*.db-wal
-*.sqlite
-*.sqlite3
-auth_info*/
-baileys_auth*/
-sessions/
+﻿*.bak
+*.bak*
+uploads/
+chat-media/
 .DS_Store
+Thumbs.db
