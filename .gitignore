@@ -1,0 +1,6 @@
+﻿*.bak
+*.bak*
+uploads/
+chat-media/
+.DS_Store
+Thumbs.db

@@ -1,4 +1,4 @@
-function renderAccountSelector(accounts,currentCfg){
+﻿function renderAccountSelector(accounts,currentCfg){
   const state=window.AppState,safeCfg=(currentCfg&&typeof currentCfg==='object')?currentCfg:{};
   state.accountsCache=Array.isArray(accounts)&&accounts.length>0?accounts:[{id:safeCfg.id||state.ACTIVE_BOT_ID,name:safeCfg.account_name||safeCfg.name||(state.ACTIVE_BOT_ID==='bot_utama'?'Akun Utama':state.ACTIVE_BOT_ID),status:safeCfg.status||'disconnected',waiting_count:0}];
   if(!state.accountsCache.some(a=>a.id===state.ACTIVE_BOT_ID)){state.ACTIVE_BOT_ID=state.accountsCache[0].id;try{localStorage.setItem(window.ACTIVE_BOT_KEY,state.ACTIVE_BOT_ID);}catch(_){}}
@@ -43,3 +43,18 @@ async function switchAccount(newBotId){const cleanId=String(newBotId||'').trim()
 Object.assign(window,{renderAccountSelector,focusFeatureCard,switchTab,renderFeatureSidebar,switchAccount});
 (function(){const q=String.fromCharCode(39),Q=String.fromCharCode(34),defMap={'tab-chat':'chatHistoryCard','tab-rules':'rulesListCard','tab-groups':'groupReplySettingsCard','tab-ai':'aiConfigCard','tab-store':'storeProfileCard','tab-broadcast':'broadcastFormCard',
       'tab-profile': 'profileAccountCard'};function syncTabFeatureCards(targetId,explicitTab){const a=window.AppState=window.AppState||{};if(!a.activeFeatureByTab)a.activeFeatureByTab={};const tEl=targetId?document.getElementById(targetId):null,tabId=explicitTab||(tEl&&tEl.closest('.tab-content')?tEl.closest('.tab-content').id:'')||a.ACTIVE_TAB||localStorage.getItem(window.ACTIVE_TAB_KEY)||'tab-chat';a.ACTIVE_TAB=tabId;const tabEl=document.getElementById(tabId);if(!tabEl)return;const cards=Array.from(tabEl.querySelectorAll(':scope > .card'));if(!cards.length)return;let id=targetId||a.activeFeatureByTab[tabId]||defMap[tabId]||cards[0].id;const el=document.getElementById(id);if(el&&el.getAttribute('data-feature-group'))id=el.getAttribute('data-feature-group');if(!document.getElementById(id))id=defMap[tabId]||cards[0].id;a.activeFeatureByTab[tabId]=id;cards.forEach(c=>c.classList.toggle('hidden',c.id!==id&&c.getAttribute('data-feature-group')!==id));document.querySelectorAll('#featureSidebarList .sidebar-feature-btn').forEach(b=>{const oc=b.getAttribute('onclick')||'';b.classList.toggle('active',oc.includes(q+id+q)||oc.includes(Q+id+Q));});}const pRender=window.renderFeatureSidebar,pSwitch=window.switchTab;window.focusFeatureCard=function(t,tab){const tEl=document.getElementById(t),rTab=tab||(tEl&&tEl.closest('.tab-content')?tEl.closest('.tab-content').id:'')||window.AppState?.ACTIVE_TAB||localStorage.getItem(window.ACTIVE_TAB_KEY);if(rTab&&window.AppState?.ACTIVE_TAB!==rTab&&pSwitch)pSwitch(rTab);syncTabFeatureCards(t,rTab);if(t==='groupForwardCard'&&typeof window.ensureWaGroupsLoaded==='function')window.ensureWaGroupsLoaded();const tabEl=document.getElementById(rTab);if(tEl&&tEl.getAttribute('data-feature-group'))tEl.scrollIntoView({behavior:'smooth',block:'start'});else if(tabEl){const y=Math.max(0,tabEl.getBoundingClientRect().top+window.scrollY-72);if(window.scrollY>y+10)window.scrollTo({top:y,behavior:'smooth'});}};window.renderFeatureSidebar=function(tab){if(pRender)pRender.apply(this,arguments);syncTabFeatureCards(null,tab||window.AppState?.ACTIVE_TAB||localStorage.getItem(window.ACTIVE_TAB_KEY));};window.switchTab=function(tab){if(pSwitch)pSwitch.apply(this,arguments);syncTabFeatureCards(null,tab);};window.syncTabFeatureCards=syncTabFeatureCards;window.syncStoreFeatureCards=t=>syncTabFeatureCards(t,'tab-store');document.addEventListener('DOMContentLoaded',()=>syncTabFeatureCards(null,localStorage.getItem(window.ACTIVE_TAB_KEY)||'tab-chat'));})();
+
+/* === MASTER_NAV_PROFILE_HOOK_V1 === */
+(function () {
+  const origSwitchTab = window.switchTab;
+  if (typeof origSwitchTab === "function" && !window.__MASTER_NAV_HOOKED__) {
+    window.__MASTER_NAV_HOOKED__ = true;
+    window.switchTab = function wrappedSwitchTab(tabId) {
+      const res = origSwitchTab.apply(this, arguments);
+      if (tabId === "tab-profile" && typeof window.renderUserProfileTab === "function") {
+        window.renderUserProfileTab(false);
+      }
+      return res;
+    };
+  }
+})();

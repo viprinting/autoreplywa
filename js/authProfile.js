@@ -1,4 +1,4 @@
-// ============================================================================
+﻿// ============================================================================
 // HOSTED AUTH (SIGN UP / LOGIN), CTRL+F MASTER VIEW & BOT UTAMA PER TOKO
 // ============================================================================
 (function () {
@@ -1344,5 +1344,327 @@
     linkExistingBotToCurrentUser,
     unlinkBotFromCurrentUser,
     applyAuthGateUi
+  });
+})();
+/* === MASTER_SELECTED_ACCOUNT_PROFILE_V1 === */
+(function () {
+  if (window.__MASTER_PROFILE_PATCH_V1__) return;
+  window.__MASTER_PROFILE_PATCH_V1__ = true;
+
+  let cachedHostedUsers = [];
+  let lastUsersFetchAt = 0;
+
+  function isMasterMode() {
+    try {
+      return sessionStorage.getItem("wa_hosted_master_all_accounts_v1") === "1";
+    } catch (_) {
+      return false;
+    }
+  }
+
+  function getSupabaseCredsForLookup() {
+    const state = window.AppState || {};
+    const cfg = window.DASHBOARD_CONFIG || {};
+    const url = String(
+      cfg.supabaseUrl ||
+      state.DEFAULT_SUPABASE_URL ||
+      localStorage.getItem("wa_supabase_url") ||
+      ""
+    ).trim().replace(/\/+$/, "");
+    const key = String(
+      cfg.supabaseAnonKey ||
+      state.DEFAULT_SUPABASE_ANON_KEY ||
+      localStorage.getItem("wa_supabase_anon_key") ||
+      ""
+    ).trim();
+    return { url, key };
+  }
+
+  function normalizeBotIdsList(raw) {
+    if (Array.isArray(raw)) return raw.map((x) => String(x || "").trim()).filter(Boolean);
+    if (typeof raw === "string") {
+      const trimmed = raw.trim();
+      if (!trimmed) return [];
+      try {
+        const parsed = JSON.parse(trimmed);
+        if (Array.isArray(parsed)) return parsed.map((x) => String(x || "").trim()).filter(Boolean);
+      } catch (_) {}
+      return trimmed.split(",").map((x) => x.trim()).filter(Boolean);
+    }
+    return [];
+  }
+
+  async function fetchAllHostedUsersForMaster(force) {
+    const now = Date.now();
+    if (!force && cachedHostedUsers.length > 0 && now - lastUsersFetchAt < 15000) {
+      return cachedHostedUsers;
+    }
+    const { url, key } = getSupabaseCredsForLookup();
+    if (!url || !key) return cachedHostedUsers;
+
+    try {
+      const resp = await fetch(`${url}/rest/v1/wa_hosted_users?select=*`, {
+        headers: {
+          apikey: key,
+          Authorization: `Bearer ${key}`
+        }
+      });
+      if (resp.ok) {
+        const rows = await resp.json();
+        if (Array.isArray(rows)) {
+          cachedHostedUsers = rows;
+          lastUsersFetchAt = now;
+        }
+      }
+    } catch (_) {}
+    return cachedHostedUsers;
+  }
+
+  function setInputIfAllowed(id, val, force) {
+    const el = document.getElementById(id);
+    if (!el) return;
+    if (!force && window.FormEditGuard) {
+      if (document.activeElement === el) return;
+    }
+    const nextVal = val == null ? "" : String(val);
+    if (el.value !== nextVal) {
+      el.value = nextVal;
+    }
+    if (force && window.FormEditGuard) {
+      window.FormEditGuard.recordField(el);
+    }
+  }
+
+  async function renderMasterSelectedUserProfile(force) {
+    if (!isMasterMode()) return;
+
+    const profileTabBtn = document.querySelector('.tab-btn[data-tab="tab-profile"]');
+    if (profileTabBtn) {
+      profileTabBtn.classList.remove("hidden");
+      profileTabBtn.style.display = "";
+    }
+
+    const activeBotId = String((window.AppState && window.AppState.ACTIVE_BOT_ID) || "bot_utama").trim();
+    const accounts = Array.isArray(window.AppState?.accountsCache) ? window.AppState.accountsCache : [];
+    const activeAcc = accounts.find((a) => a.id === activeBotId) || {};
+    const botCfg = (window.AppState && window.AppState.latestBotConfig) || {};
+
+    const users = await fetchAllHostedUsersForMaster(Boolean(force));
+    let matchedUser = users.find((u) => normalizeBotIdsList(u.bot_ids).includes(activeBotId)) || null;
+    if (!matchedUser && activeBotId === "bot_utama") {
+      matchedUser = users.find((u) => String(u.username || "").toLowerCase() === "muflihprint") || null;
+    }
+
+    window.__MASTER_SELECTED_PROFILE_USER__ = matchedUser;
+
+    const topPill = document.getElementById("topBarStorePill");
+    if (topPill) {
+      topPill.classList.remove("hidden");
+      const labelName = matchedUser?.printing_name || botCfg.store_name || activeAcc.name || activeBotId;
+      topPill.textContent = `👑 Master: ${labelName}`;
+    }
+
+    const badgeEl = document.getElementById("profileUsernameBadge");
+    const urlTextEl = document.getElementById("profileDomainUrlText");
+    const sbBadgeEl = document.getElementById("profileActiveBotSbBadge");
+    const botsListEl = document.getElementById("profileRegisteredBotsList");
+
+    if (sbBadgeEl) {
+      sbBadgeEl.textContent = `${activeAcc.name || activeBotId} (${activeBotId})`;
+    }
+
+    if (matchedUser) {
+      const uname = String(matchedUser.username || "").trim();
+      if (badgeEl) badgeEl.textContent = uname ? `@${uname}` : `@${activeBotId}`;
+      if (urlTextEl) {
+        urlTextEl.textContent = uname
+          ? `https://autoreplywa.vercel.app/${uname}`
+          : "https://autoreplywa.vercel.app/";
+      }
+      setInputIfAllowed("profilePrintingNameInput", matchedUser.printing_name || "", Boolean(force));
+      setInputIfAllowed("profileUsernameInput", uname, Boolean(force));
+    } else {
+      if (badgeEl) badgeEl.textContent = `Belum tertaut (${activeBotId})`;
+      if (urlTextEl) urlTextEl.textContent = "https://autoreplywa.vercel.app/ (Belum ada profil khusus untuk akun WA ini)";
+      setInputIfAllowed("profilePrintingNameInput", botCfg.store_name || activeAcc.name || "", Boolean(force));
+      setInputIfAllowed("profileUsernameInput", "", Boolean(force));
+    }
+
+    setInputIfAllowed("botSpecificSbUrlInput", botCfg.supabase_url || "", Boolean(force));
+    setInputIfAllowed("botSpecificSbAnonInput", botCfg.supabase_anon_key || "", Boolean(force));
+    setInputIfAllowed("botSpecificSbServiceInput", botCfg.supabase_service_key || "", Boolean(force));
+
+    if (botsListEl) {
+      const linkedIds = matchedUser ? normalizeBotIdsList(matchedUser.bot_ids) : [activeBotId];
+      const uniqueIds = Array.from(new Set([...linkedIds, activeBotId]));
+      botsListEl.innerHTML = uniqueIds
+        .map((bid) => {
+          const accObj = accounts.find((a) => a.id === bid);
+          const bName = accObj ? (accObj.name || accObj.account_name || bid) : bid;
+          const isCurrent = bid === activeBotId;
+          return `
+            <div style="display:flex;justify-content:space-between;align-items:center;padding:8px 10px;border:1px solid ${isCurrent ? "#2563eb" : "#e2e8f0"};border-radius:8px;margin-bottom:6px;background:${isCurrent ? "#eff6ff" : "#fff"};">
+              <div>
+                <strong>${bName}</strong> <code style="font-size:0.78rem;">${bid}</code>
+                ${isCurrent ? '<span class="sync-pill ok" style="margin-left:6px;">Aktif Dipilih</span>' : ""}
+              </div>
+              ${!isCurrent ? `<button type="button" class="secondary sm" onclick="switchAccount('${bid}')">Pilih Akun</button>` : ""}
+            </div>
+          `;
+        })
+        .join("");
+    }
+
+    if (window.FormEditGuard && !force) {
+      window.FormEditGuard.restoreProtectedFields();
+    }
+  }
+
+  const origSaveProfile = window.saveUserProfileChanges;
+  window.saveUserProfileChanges = async function masterAwareSaveUserProfileChanges() {
+    if (!isMasterMode()) {
+      if (typeof origSaveProfile === "function") return origSaveProfile.apply(this, arguments);
+      return;
+    }
+
+    const { url, key } = getSupabaseCredsForLookup();
+    if (!url || !key) {
+      alert("Konfigurasi Supabase utama belum tersedia.");
+      return;
+    }
+
+    const activeBotId = String((window.AppState && window.AppState.ACTIVE_BOT_ID) || "bot_utama").trim();
+    const printingName = String(document.getElementById("profilePrintingNameInput")?.value || "").trim();
+    const username = String(document.getElementById("profileUsernameInput")?.value || "")
+      .trim()
+      .toLowerCase()
+      .replace(/[^a-z0-9._-]/g, "");
+
+    if (!printingName || !username) {
+      alert("Nama Percetakan dan Username wajib diisi.");
+      return;
+    }
+
+    const currentUser = window.__MASTER_SELECTED_PROFILE_USER__;
+
+    try {
+      if (currentUser && currentUser.id) {
+        const existingBots = normalizeBotIdsList(currentUser.bot_ids);
+        if (!existingBots.includes(activeBotId)) existingBots.push(activeBotId);
+
+        const resp = await fetch(`${url}/rest/v1/wa_hosted_users?id=eq.${encodeURIComponent(currentUser.id)}`, {
+          method: "PATCH",
+          headers: {
+            "Content-Type": "application/json",
+            apikey: key,
+            Authorization: `Bearer ${key}`,
+            Prefer: "return=representation"
+          },
+          body: JSON.stringify({
+            printing_name: printingName,
+            username,
+            bot_ids: existingBots
+          })
+        });
+        if (!resp.ok) throw new Error(await resp.text());
+      } else {
+        const resp = await fetch(`${url}/rest/v1/wa_hosted_users`, {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+            apikey: key,
+            Authorization: `Bearer ${key}`,
+            Prefer: "return=representation"
+          },
+          body: JSON.stringify({
+            printing_name: printingName,
+            username,
+            password_hash: "123456",
+            bot_ids: [activeBotId]
+          })
+        });
+        if (!resp.ok) throw new Error(await resp.text());
+      }
+
+      if (window.FormEditGuard) {
+        window.FormEditGuard.clearDirty(activeBotId, "#tab-profile");
+      }
+      await renderMasterSelectedUserProfile(true);
+      alert(`Profil akun WA "${activeBotId}" (@${username}) berhasil disimpan.`);
+    } catch (err) {
+      alert(`Gagal menyimpan profil di Mode Master: ${err.message}`);
+    }
+  };
+
+  const origSavePassword = window.saveUserPasswordChange;
+  window.saveUserPasswordChange = async function masterAwareSaveUserPasswordChange() {
+    if (!isMasterMode()) {
+      if (typeof origSavePassword === "function") return origSavePassword.apply(this, arguments);
+      return;
+    }
+
+    const currentUser = window.__MASTER_SELECTED_PROFILE_USER__;
+    if (!currentUser || !currentUser.id) {
+      alert("Simpan Nama Percetakan & Username terlebih dahulu sebelum mengatur password.");
+      return;
+    }
+
+    const newPass = String(document.getElementById("profileNewPasswordInput")?.value || "");
+    const confirmPass = String(document.getElementById("profileConfirmPasswordInput")?.value || "");
+    if (newPass.length < 6) {
+      alert("Password baru minimal 6 karakter.");
+      return;
+    }
+    if (newPass !== confirmPass) {
+      alert("Konfirmasi password baru tidak cocok.");
+      return;
+    }
+
+    const { url, key } = getSupabaseCredsForLookup();
+    try {
+      const resp = await fetch(`${url}/rest/v1/wa_hosted_users?id=eq.${encodeURIComponent(currentUser.id)}`, {
+        method: "PATCH",
+        headers: {
+          "Content-Type": "application/json",
+          apikey: key,
+          Authorization: `Bearer ${key}`
+        },
+        body: JSON.stringify({ password_hash: newPass })
+      });
+      if (!resp.ok) throw new Error(await resp.text());
+
+      ["profileOldPasswordInput", "profileNewPasswordInput", "profileConfirmPasswordInput"].forEach((id) => {
+        const el = document.getElementById(id);
+        if (el) el.value = "";
+      });
+      if (window.FormEditGuard) {
+        window.FormEditGuard.clearDirty(null, "#profilePasswordCard");
+      }
+      alert(`Password untuk @${currentUser.username} berhasil diperbarui.`);
+    } catch (err) {
+      alert(`Gagal memperbarui password: ${err.message}`);
+    }
+  };
+
+  const origRenderProfileTab = window.renderUserProfileTab;
+  window.renderUserProfileTab = async function wrappedRenderUserProfileTab(force) {
+    if (isMasterMode()) {
+      return renderMasterSelectedUserProfile(Boolean(force));
+    }
+    if (typeof origRenderProfileTab === "function") {
+      const res = await origRenderProfileTab.apply(this, arguments);
+      if (window.FormEditGuard && !force) {
+        window.FormEditGuard.restoreProtectedFields();
+      }
+      return res;
+    }
+  };
+
+  window.renderMasterSelectedUserProfile = renderMasterSelectedUserProfile;
+
+  document.addEventListener("DOMContentLoaded", () => {
+    if (isMasterMode()) {
+      setTimeout(() => renderMasterSelectedUserProfile(true), 500);
+    }
   });
 })();

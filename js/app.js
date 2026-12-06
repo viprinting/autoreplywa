@@ -1,4 +1,4 @@
-// ============================================================================
+﻿// ============================================================================
 // POLLING STATE UTAMA & INISIALISASI DASHBOARD
 // ============================================================================
 function updateQrAndConnectionUi(cfg, statePayload) {
@@ -203,3 +203,42 @@ document.addEventListener('DOMContentLoaded', async () => {
     pollState(false);
   }, 5000);
 });
+/* === APP_POLL_GUARD_V1 === */
+(function () {
+  if (window.__APP_POLL_GUARD_INSTALLED__) return;
+  window.__APP_POLL_GUARD_INSTALLED__ = true;
+
+  const origPollState = window.pollState;
+  if (typeof origPollState === "function") {
+    window.pollState = async function guardedPollState(forcePopulate) {
+      const guard = window.FormEditGuard;
+      if (forcePopulate === true && guard) {
+        guard.clearDirty();
+      } else if (guard && document.activeElement && guard.isProtectedField(document.activeElement)) {
+        guard.recordField(document.activeElement);
+      }
+
+      const result = await origPollState.apply(this, arguments);
+
+      if (guard && forcePopulate !== true) {
+        guard.restoreProtectedFields();
+        setTimeout(() => guard.restoreProtectedFields(), 40);
+      }
+      return result;
+    };
+  }
+
+  const origSwitchAccount = window.switchAccount;
+  if (typeof origSwitchAccount === "function") {
+    window.switchAccount = async function guardedSwitchAccount(botId) {
+      if (window.FormEditGuard) {
+        window.FormEditGuard.clearDirty();
+      }
+      const res = await origSwitchAccount.apply(this, arguments);
+      if (typeof window.renderMasterSelectedUserProfile === "function") {
+        await window.renderMasterSelectedUserProfile(true);
+      }
+      return res;
+    };
+  }
+})();
