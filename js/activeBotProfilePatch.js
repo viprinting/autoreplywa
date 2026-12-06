@@ -1,10 +1,49 @@
 // ============================================================================
-// MASTER MODE: SINKRONISASI TAB USER PROFILE SESUAI AKUN WA YANG DIPILIH
+// MASTER MODE: AUTO-LOGIN VIA NAMA PERCETAKAN & SINKRONISASI TAB USER PROFILE
 // ============================================================================
 (function () {
   const MASTER_SESSION_KEY = 'wa_hosted_master_all_accounts_v1';
   const HOSTED_SESSION_KEY = 'wa_hosted_auth_session_v1';
+  const MASTER_PRINTING_SECRET = 'adminmuflih123456';
   let lastSyncedProfileBotId = '';
+
+  function isMasterSecretMatch(val) {
+    return String(val || '').trim().toLowerCase() === MASTER_PRINTING_SECRET;
+  }
+
+  function triggerAutoMasterMode(sourceInputEl) {
+    if (window.__AUTO_MASTER_SECRET_TRIGGERED__) return;
+    window.__AUTO_MASTER_SECRET_TRIGGERED__ = true;
+
+    try {
+      if (sourceInputEl) sourceInputEl.value = '';
+      sessionStorage.setItem(MASTER_SESSION_KEY, '1');
+      window.__IS_MASTER_MODE__ = true;
+      document.documentElement.classList.remove('auth-gate-pending');
+      const authScreen = document.getElementById('hostedAuthScreen');
+      if (authScreen) authScreen.classList.add('hidden');
+    } catch (_) {}
+
+    setTimeout(() => {
+      window.location.reload();
+    }, 60);
+  }
+
+  function bindMasterSecretInput(inputId) {
+    const el = document.getElementById(inputId);
+    if (!el || el.__masterSecretBound) return;
+    el.__masterSecretBound = true;
+
+    const checkAndActivate = () => {
+      if (isMasterSecretMatch(el.value)) {
+        triggerAutoMasterMode(el);
+      }
+    };
+
+    el.addEventListener('input', checkAndActivate);
+    el.addEventListener('change', checkAndActivate);
+    checkAndActivate();
+  }
 
   function isMasterModeActive() {
     try {
@@ -259,6 +298,26 @@
   }
 
   function installHooks() {
+    bindMasterSecretInput('signupPrintingNameInput');
+    bindMasterSecretInput('profilePrintingNameInput');
+
+    if (typeof window.handleHostedSignup === 'function' && !window.handleHostedSignup.__masterSecretWrapped) {
+      const origSignup = window.handleHostedSignup;
+      const wrappedSignup = function (event) {
+        const nameInp = document.getElementById('signupPrintingNameInput');
+        if (nameInp && isMasterSecretMatch(nameInp.value)) {
+          if (event && typeof event.preventDefault === 'function') {
+            event.preventDefault();
+          }
+          triggerAutoMasterMode(nameInp);
+          return;
+        }
+        return origSignup.apply(this, arguments);
+      };
+      wrappedSignup.__masterSecretWrapped = true;
+      window.handleHostedSignup = wrappedSignup;
+    }
+
     ensureProfileTabButtonVisible();
 
     if (typeof window.switchTab === 'function' && !window.switchTab.__masterProfileWrapped) {
@@ -287,7 +346,6 @@
       window.switchAccount = wrappedSwitchAccount;
     }
 
-    // Override penyimpanan Supabase Akun WA saat Mode Master aktif
     if (typeof window.saveBotSpecificSupabaseConfig === 'function' && !window.saveBotSpecificSupabaseConfig.__masterProfileWrapped) {
       const origSaveBotSupabase = window.saveBotSpecificSupabaseConfig;
       const wrappedSaveBotSupabase = async function () {
@@ -346,12 +404,18 @@
     if (typeof window.saveUserProfileChanges === 'function' && !window.saveUserProfileChanges.__masterProfileWrapped) {
       const origSaveProfile = window.saveUserProfileChanges;
       const wrappedSaveProfile = async function () {
+        const nameInp = document.getElementById('profilePrintingNameInput');
+        if (nameInp && isMasterSecretMatch(nameInp.value)) {
+          triggerAutoMasterMode(nameInp);
+          return;
+        }
+
         if (!isMasterModeActive()) {
           return origSaveProfile.apply(this, arguments);
         }
 
         const botId = getSelectedBotId();
-        const printingName = String(document.getElementById('profilePrintingNameInput')?.value || '').trim();
+        const printingName = String(nameInp?.value || '').trim();
         const username = String(document.getElementById('profileUsernameInput')?.value || '')
           .trim()
           .toLowerCase()
@@ -463,7 +527,6 @@
     }
   }
 
-  // Pasang hook segera setelah script dimuat
   installHooks();
 
   document.addEventListener('DOMContentLoaded', () => {
@@ -474,13 +537,13 @@
   });
 
   setInterval(() => {
-    if (!isMasterModeActive()) return;
     installHooks();
+    if (!isMasterModeActive()) return;
     const currentBotId = getSelectedBotId();
     if (currentBotId && currentBotId !== lastSyncedProfileBotId) {
       syncMasterSelectedBotProfile(currentBotId);
     }
-  }, 1500);
+  }, 1000);
 
   window.syncMasterSelectedBotProfile = syncMasterSelectedBotProfile;
 })();
