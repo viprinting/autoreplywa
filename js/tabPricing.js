@@ -123,6 +123,27 @@ function renderPricingTab() {
     rulesBox.innerHTML = rules.length ? rules.map((r, i) => '<div class="queue-item" style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:6px;"><div><strong>' + escapeHtml(r.name) + '</strong><div style="font-size:0.8rem;color:#64748b;">Target: ' + escapeHtml(r.targetType + (r.targetValue ? ' (' + r.targetValue + ')' : '')) + ' | ' + (modeLbl[r.adjustType] || r.adjustType) + ': <strong>' + Number(r.amount).toLocaleString('id-ID') + '</strong> (' + escapeHtml(r.applyTo || 'both') + ')</div></div><div style="display:flex;gap:6px;"><button type="button" class="secondary sm" onclick="togglePricingRuleItem(' + i + ')">' + (r.enabled !== false ? '✅ Aktif' : '⏸️ Nonaktif') + '</button><button type="button" class="danger sm" onclick="deletePricingRuleItem(' + i + ')">🗑️</button></div></div>').join('') : '<div style="font-size:0.84rem;color:#64748b;">Belum ada aturan penyesuaian harga global/kategori.</div>';
   }
   const ovSel = document.getElementById('prOvProductSelect');
+  if (Array.isArray(s.pricingProductsCache)) {
+    s.pricingProductsCache = s.pricingProductsCache.map((p) => {
+      const dbP = Number(p.dbPrice ?? p.db_price ?? p.base_price ?? p.harga ?? p.price ?? 0);
+      const dispP = Number(p.price ?? p.display_price ?? dbP);
+      const dbPr = Number(p.dbPromoPrice ?? p.db_promo_price ?? p.harga_promo ?? 0);
+      const dispPr = Number(p.promoPrice ?? p.display_promo_price ?? dbPr);
+      return {
+        ...p,
+        name: p.name || p.nama || '',
+        category: p.category || p.kategori || '',
+        dbPrice: dbP,
+        price: dispP,
+        dbPromoPrice: dbPr,
+        promoPrice: dispPr,
+        isPromo: Boolean(p.isPromo ?? p.display_is_promo ?? p.is_promo),
+        minPromoOrder: Number(p.minPromoOrder ?? p.min_promo ?? p.min_pemesanan_promo ?? 1) || 1,
+        maxPromoOrder: p.maxPromoOrder ?? p.max_promo ?? p.max_pemesanan_promo ?? null,
+        hasProductOverride: Boolean(p.hasProductOverride ?? p.has_override)
+      };
+    });
+  }
   if (ovSel) { const cur = ovSel.value; ovSel.innerHTML = '<option value="">-- Pilih Produk Katalog --</option>' + s.pricingProductsCache.map((p) => '<option value="' + escapeHtml(String(p.id || p.name)) + '">' + escapeHtml(p.name + ' [' + p.category + '] — DB: ' + fmtRpPrice(p.dbPrice)) + '</option>').join(''); if (cur) ovSel.value = cur; }
   const ovBox = document.getElementById('prOverridesListBox'), ovMap = s.pricingConfigCache.productOverrides || {}, ovKeys = Object.keys(ovMap);
   if (ovBox) { ovBox.innerHTML = ovKeys.length ? ovKeys.map((k) => { const ov = ovMap[k]; const p = s.pricingProductsCache.find((x) => String(x.id || x.name) === k); return '<div class="queue-item" style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:6px;"><div><strong>' + escapeHtml(p ? p.name : k) + '</strong><div style="font-size:0.8rem;color:#64748b;">' + (ov.customPrice !== null && ov.customPrice !== undefined ? 'Harga Khusus: ' + fmtRpPrice(ov.customPrice) + ' | ' : '') + 'Promo: ' + escapeHtml(ov.promoMode || 'inherit') + (ov.promoMode === 'override' ? ' (' + fmtRpPrice(ov.promoPrice) + ')' : '') + '</div></div><button type="button" class="danger sm" onclick="deleteProductOverrideItem(\'' + escapeHtml(k) + '\')">🗑️ Hapus</button></div>'; }).join('') : '<div style="font-size:0.84rem;color:#64748b;">Belum ada pengaturan khusus per produk.</div>'; }
