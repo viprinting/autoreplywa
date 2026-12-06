@@ -64,6 +64,18 @@
     return { url, key };
   }
 
+  function parseBotIdsList(rawList) {
+    if (Array.isArray(rawList)) return rawList.map(String).filter(Boolean);
+    if (typeof rawList === 'string' && rawList.trim()) {
+      try {
+        const parsed = JSON.parse(rawList);
+        if (Array.isArray(parsed)) return parsed.map(String).filter(Boolean);
+      } catch (_) {}
+      return rawList.split(',').map((s) => s.trim()).filter(Boolean);
+    }
+    return [];
+  }
+
   async function findHostedUserByBotId(botId) {
     const { url, key } = getSupabaseCreds();
     if (!url || !key || !botId) return null;
@@ -82,15 +94,8 @@
         if (!Array.isArray(rows)) continue;
 
         const matched = rows.find((u) => {
-          let list = u.bot_ids || u.bots || [];
-          if (typeof list === 'string') {
-            try {
-              list = JSON.parse(list);
-            } catch (_) {
-              list = list.split(',').map((s) => s.trim()).filter(Boolean);
-            }
-          }
-          return Array.isArray(list) && list.map(String).includes(String(botId));
+          const list = parseBotIdsList(u.bot_ids || u.bots);
+          return list.includes(String(botId));
         });
 
         if (matched) {
@@ -176,18 +181,7 @@
         ? window.AppState.accountsCache
         : [];
 
-    let botIds = [];
-    if (matchedUser) {
-      let rawList = matchedUser.bot_ids || matchedUser.bots || [];
-      if (typeof rawList === 'string') {
-        try {
-          rawList = JSON.parse(rawList);
-        } catch (_) {
-          rawList = rawList.split(',').map((s) => s.trim()).filter(Boolean);
-        }
-      }
-      if (Array.isArray(rawList)) botIds = rawList.map(String);
-    }
+    let botIds = matchedUser ? parseBotIdsList(matchedUser.bot_ids || matchedUser.bots) : [];
     if (!botIds.includes(String(botId))) {
       botIds.unshift(String(botId));
     }
@@ -255,7 +249,6 @@
     renderMasterRegisteredBots(botId, acc, matchedUser);
     await loadBotSupabaseFields(botId, acc);
 
-    // Saat tab-profile aktif di Mode Master, tampilkan kartu Supabase Akun WA secara langsung agar mudah diedit
     const tabProfileEl = document.getElementById('tab-profile');
     const sbCardEl = document.getElementById('profileBotSupabaseCard');
     if (tabProfileEl && !tabProfileEl.classList.contains('hidden') && sbCardEl) {
@@ -292,6 +285,62 @@
       };
       wrappedSwitchAccount.__masterProfileWrapped = true;
       window.switchAccount = wrappedSwitchAccount;
+    }
+
+    // Override penyimpanan Supabase Akun WA saat Mode Master aktif
+    if (typeof window.saveBotSpecificSupabaseConfig === 'function' && !window.saveBotSpecificSupabaseConfig.__masterProfileWrapped) {
+      const origSaveBotSupabase = window.saveBotSpecificSupabaseConfig;
+      const wrappedSaveBotSupabase = async function () {
+        if (!isMasterModeActive()) {
+          return origSaveBotSupabase.apply(this, arguments);
+        }
+
+        const botId = getSelectedBotId();
+        if (!botId || botId === '__unassigned__') {
+          alert('Pilih atau buat akun WA terlebih dahulu sebelum mengatur Supabase.');
+          return;
+        }
+
+        const sbUrl = String(document.getElementById('botSpecificSbUrlInput')?.value || '')
+          .trim()
+          .replace(/\/+$/, '');
+        const sbAnon = String(document.getElementById('botSpecificSbAnonInput')?.value || '').trim();
+        const sbSvc = String(document.getElementById('botSpecificSbServiceInput')?.value || '').trim();
+
+        const matched = window.__MASTER_MATCHED_HOSTED_USER__;
+        const storeBotIds = matched && matched.user ? parseBotIdsList(matched.user.bot_ids || matched.user.bots) : [];
+        const mainBotId = storeBotIds.length > 0 ? storeBotIds[0] : (botId === 'bot_utama' ? 'bot_utama' : '');
+        const isStoreMainBot = Boolean(mainBotId) && mainBotId === botId;
+
+        try {
+          if (typeof window.apiFetch !== 'function') {
+            throw new Error('Fungsi apiFetch tidak tersedia.');
+          }
+
+          await window.apiFetch('/api/bot-config', {
+            method: 'POST',
+            body: JSON.stringify({
+              bot_id: botId,
+              main_bot_id: mainBotId,
+              is_store_main_bot: isStoreMainBot,
+              store_bot_ids: storeBotIds,
+              supabase_url: sbUrl,
+              supabase_anon_key: sbAnon,
+              supabase_service_role_key: sbSvc
+            })
+          });
+
+          await loadBotSupabaseFields(botId, getSelectedAccountInfo(botId));
+          if (typeof window.pollState === 'function') {
+            await window.pollState(true);
+          }
+          alert(`✅ Konfigurasi Supabase untuk akun WA "${botId}" berhasil disimpan.`);
+        } catch (err) {
+          alert(`Gagal menyimpan konfigurasi Supabase akun WA: ${err.message}`);
+        }
+      };
+      wrappedSaveBotSupabase.__masterProfileWrapped = true;
+      window.saveBotSpecificSupabaseConfig = wrappedSaveBotSupabase;
     }
 
     if (typeof window.saveUserProfileChanges === 'function' && !window.saveUserProfileChanges.__masterProfileWrapped) {
@@ -347,13 +396,60 @@
             await window.pollState(true);
           }
           await syncMasterSelectedBotProfile(botId);
-          alert(`Profil untuk akun WA "${botId}" berhasil disimpan.`);
+          alert(`✅ Profil untuk akun WA "${botId}" berhasil disimpan.`);
         } catch (err) {
           alert(`Gagal menyimpan profil akun WA: ${err.message}`);
         }
       };
       wrappedSaveProfile.__masterProfileWrapped = true;
       window.saveUserProfileChanges = wrappedSaveProfile;
+    }
+
+    if (typeof window.linkExistingBotToCurrentUser === 'function' && !window.linkExistingBotToCurrentUser.__masterProfileWrapped) {
+      const origLinkBot = window.linkExistingBotToCurrentUser;
+      const wrappedLinkBot = async function () {
+        if (!isMasterModeActive()) {
+          return origLinkBot.apply(this, arguments);
+        }
+
+        const matched = window.__MASTER_MATCHED_HOSTED_USER__;
+        const newBotId = String(document.getElementById('profileLinkBotIdInput')?.value || '').trim();
+        if (!newBotId) {
+          alert('Masukkan ID akun WA yang ingin ditautkan.');
+          return;
+        }
+        if (!matched || !matched.user) {
+          alert('Akun WA saat ini belum tertaut ke profil username toko di Supabase. Buat akun toko terlebih dahulu atau pilih akun WA yang sudah tertaut ke profil toko.');
+          return;
+        }
+
+        const { url, key } = getSupabaseCreds();
+        const currentList = parseBotIdsList(matched.user.bot_ids || matched.user.bots);
+        if (!currentList.includes(newBotId)) {
+          currentList.push(newBotId);
+        }
+
+        try {
+          await fetch(`${url}/rest/v1/${matched.table}?id=eq.${encodeURIComponent(matched.user.id)}`, {
+            method: 'PATCH',
+            headers: {
+              'Content-Type': 'application/json',
+              apikey: key,
+              Authorization: `Bearer ${key}`,
+              Prefer: 'return=minimal'
+            },
+            body: JSON.stringify({ bot_ids: currentList })
+          });
+          const inp = document.getElementById('profileLinkBotIdInput');
+          if (inp) inp.value = '';
+          await syncMasterSelectedBotProfile(getSelectedBotId());
+          alert(`✅ Akun WA "${newBotId}" berhasil ditautkan ke @${matched.user.username}.`);
+        } catch (err) {
+          alert(`Gagal menautkan akun WA: ${err.message}`);
+        }
+      };
+      wrappedLinkBot.__masterProfileWrapped = true;
+      window.linkExistingBotToCurrentUser = wrappedLinkBot;
     }
 
     const selectEl = document.getElementById('accountSelect');
@@ -366,6 +462,9 @@
       });
     }
   }
+
+  // Pasang hook segera setelah script dimuat
+  installHooks();
 
   document.addEventListener('DOMContentLoaded', () => {
     installHooks();
