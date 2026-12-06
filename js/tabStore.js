@@ -75,7 +75,7 @@ function populateStoreForm(cfg, force = false) {
   setVal('botFooterTextInput', cfg.bot_footer_text ?? cfg.footer_text ?? '');
 
   refreshAllStoreLivePreviews();
-  if (typeof window.loadPricingConfig === 'function' && (!window.AppState.pricingConfigCache || force)) window.loadPricingConfig(false);
+  if (typeof window.loadPricingConfig === 'function' && (!window.AppState.pricingConfigCache || window.AppState.pricingConfigBotId !== window.AppState.ACTIVE_BOT_ID || force)) window.loadPricingConfig(false);
 }
 
 async function saveStoreProfile() {

@@ -6,6 +6,8 @@ function getPricingState() {
   return s;
 }
 async function loadPricingConfig(forceRefresh = false) {
+  const _targetBot = window.AppState?.ACTIVE_BOT_ID || 'bot_utama';
+  if (window.AppState) window.AppState.pricingConfigBotId = _targetBot;
   const s = getPricingState();
   try {
     const qStr = forceRefresh ? '&refresh=1' : '';
