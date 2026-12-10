@@ -1,6 +1,9 @@
 const GROUP_TRIGGER_LABELS = {
-  semua: 'Semua Notifikasi (Bukti Transfer & Eskalasi)',
+  semua: 'Semua Notifikasi (Bukti Transfer, Nota & Eskalasi Admin)',
   bukti_transfer: 'Bukti Transfer & Pembayaran Masuk',
+  nota_pembelian_operasional: 'Nota Pembelian & Pengeluaran Operasional',
+  nota_pembelian: 'Nota Pembelian Barang / Stok',
+  nota_operasional: 'Nota Pengeluaran Operasional',
   eskalasi_admin: 'Eskalasi Chat Pelanggan ke Admin (Takeover)',
   pesanan: 'Pesanan & Order Baru',
   komplain: 'Komplain & Kendala Pelanggan'

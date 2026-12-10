@@ -776,7 +776,16 @@
 <div class="form-group"><label for="groupTriggerPrefixInput">Prefix Pemicu di Grup (pisahkan koma)</label><input type="text" id="groupTriggerPrefixInput" placeholder="contoh: !bot, /ai" /></div></div></div>
 <div id="groupForwardCard" class="card hidden"><div class="card-header"><h3>📣 Teruskan Notifikasi / Bukti Transfer ke Grup WhatsApp</h3><button type="button" class="secondary sm" onclick="refreshWaGroups()">🔄 Muat Daftar Grup</button></div>
 <div class="form-grid"><div class="form-group"><label for="groupForwardSelect">Pilih Grup WhatsApp Tujuan</label><select id="groupForwardSelect"><option value="">-- Pilih Grup WhatsApp --</option></select></div>
-<div class="form-group"><label for="groupForwardTriggerInput">Kategori / Kata Kunci Pemicu</label><select id="groupForwardTriggerInput"><option value="semua">Semua Notifikasi (Bukti Transfer &amp; Eskalasi Admin)</option><option value="bukti_transfer">Bukti Transfer &amp; Pembayaran Masuk</option><option value="eskalasi_admin">Eskalasi Chat Pelanggan ke Admin (Takeover)</option><option value="pesanan">Pesanan &amp; Order Baru</option><option value="komplain">Komplain &amp; Kendala Pelanggan</option></select></div></div>
+<div class="form-group"><label for="groupForwardTriggerInput">Kategori / Kata Kunci Pemicu</label><select id="groupForwardTriggerInput">
+  <option value="semua">Semua Notifikasi (Bukti Transfer, Nota &amp; Eskalasi Admin)</option>
+  <option value="bukti_transfer">Bukti Transfer &amp; Pembayaran Masuk</option>
+  <option value="nota_pembelian_operasional">Nota Pembelian &amp; Pengeluaran Operasional</option>
+  <option value="nota_pembelian">Nota Pembelian Barang / Stok</option>
+  <option value="nota_operasional">Nota Pengeluaran Operasional</option>
+  <option value="eskalasi_admin">Eskalasi Chat Pelanggan ke Admin (Takeover)</option>
+  <option value="pesanan">Pesanan &amp; Order Baru</option>
+  <option value="komplain">Komplain &amp; Kendala Pelanggan</option>
+</select></div></div>
 <div class="form-group" style="margin-top:8px;margin-bottom:10px;"><label for="groupForwardManualJidInput">Atau Masukkan ID Grup Manual (opsional jika grup belum muncul di dropdown)</label><input type="text" id="groupForwardManualJidInput" placeholder="Contoh: 120363421730994663@g.us" /></div>
 <div style="display:flex;gap:8px;margin-bottom:12px;flex-wrap:wrap;"><button type="button" class="secondary" onclick="addGroupForwardTarget()">➕ Tambah Target Grup</button><button type="button" class="success" onclick="saveGroupForwardTargets()">💾 Simpan Pengaturan Grup</button></div>
 <div id="groupForwardTargetsList"></div></div></section>
@@ -1536,5 +1545,6 @@
   <script src="copy-rules-modal.js"></script>
   <script src="js/activeBotProfilePatch.js"></script>
   <script src="js/autoSaveContactSettings.js"></script>
+  <script src="/js/supplier-contacts-ui.js" defer></script>
 </body>
 </html>
