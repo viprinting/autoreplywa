@@ -109,6 +109,111 @@ function injectTabChatStyles() {
       flex: 1;
       min-width: 0;
     }
+    .transfer-card-grid {
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      gap: 14px;
+      flex-wrap: wrap;
+    }
+    .transfer-proof-preview-box {
+      position: relative;
+      display: inline-flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      width: 118px;
+      min-height: 118px;
+      border: 1.5px solid #cbd5e1;
+      border-radius: 10px;
+      background: #f8fafc;
+      overflow: hidden;
+      cursor: zoom-in;
+      flex-shrink: 0;
+      transition: transform 0.15s ease, box-shadow 0.15s ease, border-color 0.15s ease;
+    }
+    .transfer-proof-preview-box:hover {
+      transform: translateY(-1px);
+      border-color: #0284c7;
+      box-shadow: 0 4px 12px rgba(2, 132, 199, 0.16);
+    }
+    .transfer-proof-preview-box img.transfer-thumb {
+      width: 118px !important;
+      height: 118px !important;
+      max-width: none !important;
+      max-height: none !important;
+      object-fit: cover;
+      display: block;
+      margin: 0 !important;
+      border: none !important;
+      border-radius: 0 !important;
+    }
+    .transfer-proof-zoom-badge {
+      position: absolute;
+      bottom: 4px;
+      right: 4px;
+      background: rgba(15, 23, 42, 0.76);
+      color: #ffffff;
+      font-size: 0.66rem;
+      padding: 2px 6px;
+      border-radius: 6px;
+      pointer-events: none;
+    }
+    .transfer-proof-fallback {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      text-align: center;
+      padding: 10px 8px;
+      gap: 4px;
+      color: #475569;
+      font-size: 0.72rem;
+      line-height: 1.3;
+    }
+    .transfer-modal-backdrop {
+      position: fixed;
+      inset: 0;
+      z-index: 9999;
+      background: rgba(15, 23, 42, 0.84);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 18px;
+    }
+    .transfer-modal-dialog {
+      background: #ffffff;
+      border-radius: 12px;
+      max-width: 94vw;
+      max-height: 92vh;
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+      box-shadow: 0 20px 45px rgba(0, 0, 0, 0.4);
+    }
+    .transfer-modal-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 12px;
+      padding: 10px 14px;
+      border-bottom: 1px solid #e2e8f0;
+      background: #f8fafc;
+    }
+    .transfer-modal-body {
+      padding: 12px;
+      background: #0f172a;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      overflow: auto;
+    }
+    .transfer-modal-body img {
+      max-width: 88vw;
+      max-height: 76vh;
+      object-fit: contain;
+      border-radius: 6px;
+    }
   `;
   document.head.appendChild(style);
 }
@@ -388,7 +493,94 @@ async function releaseAllAdminTakeovers() {
 // ============================================================================
 // VERIFIKASI BUKTI TRANSFER
 // ============================================================================
+function formatTransferNominalLabel(rawNominal) {
+  if (rawNominal === null || rawNominal === undefined || rawNominal === '') {
+    return 'Nominal belum terbaca';
+  }
+  const num = Number(rawNominal);
+  if (Number.isFinite(num) && num > 0) {
+    return `Rp ${num.toLocaleString('id-ID')}`;
+  }
+  return String(rawNominal);
+}
+
+function closeTransferProofModal() {
+  const modal = document.getElementById('transferProofPreviewModal');
+  if (modal) modal.remove();
+}
+
+function openTransferProofModal(imageUrl, title = 'Bukti Transfer', subtitle = '') {
+  if (!imageUrl) return;
+  injectTabChatStyles();
+  closeTransferProofModal();
+
+  const overlay = document.createElement('div');
+  overlay.id = 'transferProofPreviewModal';
+  overlay.className = 'transfer-modal-backdrop';
+  overlay.onclick = (e) => {
+    if (e.target === overlay) closeTransferProofModal();
+  };
+
+  overlay.innerHTML = `
+    <div class="transfer-modal-dialog">
+      <div class="transfer-modal-header">
+        <div>
+          <strong style="font-size: 0.92rem; color: #0f172a;">${escapeHtml(title)}</strong>
+          ${subtitle ? `<div style="font-size: 0.78rem; color: #64748b;">${escapeHtml(subtitle)}</div>` : ''}
+        </div>
+        <div style="display: flex; gap: 8px; align-items: center;">
+          <a href="${escapeHtml(imageUrl)}" target="_blank" rel="noopener noreferrer" class="secondary sm" style="text-decoration: none; padding: 5px 10px; border-radius: 6px; border: 1px solid #cbd5e1; font-size: 0.78rem; color: #1e293b; background: #ffffff;">
+            ↗️ Buka Tab Baru
+          </a>
+          <button type="button" class="danger sm" onclick="closeTransferProofModal()">✕ Tutup</button>
+        </div>
+      </div>
+      <div class="transfer-modal-body">
+        <img src="${escapeHtml(imageUrl)}" alt="${escapeHtml(title)}" />
+      </div>
+    </div>
+  `;
+
+  document.body.appendChild(overlay);
+}
+
+document.addEventListener('keydown', (e) => {
+  if (e.key === 'Escape') closeTransferProofModal();
+});
+
+function handleTransferThumbError(imgEl) {
+  if (!imgEl) return;
+  let fallbacks = [];
+  try {
+    fallbacks = JSON.parse(imgEl.getAttribute('data-fallbacks') || '[]');
+  } catch (_) {}
+
+  const idx = Number(imgEl.getAttribute('data-fallback-idx') || '0');
+  if (idx < fallbacks.length) {
+    const nextUrl = fallbacks[idx];
+    imgEl.setAttribute('data-fallback-idx', String(idx + 1));
+    imgEl.src = nextUrl;
+    const box = imgEl.closest('.transfer-proof-preview-box');
+    if (box) box.setAttribute('data-preview-url', nextUrl);
+    return;
+  }
+
+  const box = imgEl.closest('.transfer-proof-preview-box');
+  if (box) {
+    const directUrl = box.getAttribute('data-preview-url') || imgEl.src || '';
+    box.style.cursor = directUrl ? 'pointer' : 'default';
+    box.innerHTML = `
+      <div class="transfer-proof-fallback">
+        <span style="font-size: 1.35rem;">🖼️</span>
+        <span>Preview tidak tersedia</span>
+        ${directUrl ? `<span style="color:#0284c7;text-decoration:underline;">Buka link</span>` : ''}
+      </div>
+    `;
+  }
+}
+
 function renderHeldTransfers() {
+  injectTabChatStyles();
   const state = window.AppState;
   const listEl = document.getElementById('heldTransfersList');
   if (!listEl) return;
@@ -407,35 +599,105 @@ function renderHeldTransfers() {
       const senderJid = tr.sender_jid || (tr.sender_number ? `${tr.sender_number}@s.whatsapp.net` : '');
       const senderNum = tr.sender_number || normalizePhoneLabel(senderJid);
       const senderName = tr.sender_name || senderNum || 'Pelanggan';
-      const nominal = tr.detected_nominal || 'Nominal belum terbaca';
+      const nominalLabel = formatTransferNominalLabel(tr.detected_nominal);
       const method = tr.bank_or_method || tr.matched_account_label || 'Transfer';
+      const recipientInfo = [tr.recipient_name, tr.recipient_account].filter(Boolean).join(' • ');
+      const timeLabel = formatChatTime(tr.created_at || tr.proof_time_ms);
       const note = tr.incoming_text || '';
-      const mediaFull = resolveMediaFullUrl(tr.media_url);
+      const rawMediaUrl = String(tr.media_url || '').trim();
+      const mediaType = String(tr.media_type || '').toLowerCase().trim();
+      const isPdfOrDoc =
+        mediaType === 'document' ||
+        /\.pdf(\?.*)?$/i.test(rawMediaUrl) ||
+        /\.pdf$/i.test(String(tr.media_filename || ''));
+
+      const candidates = typeof window.getMediaCandidateUrls === 'function'
+        ? window.getMediaCandidateUrls(rawMediaUrl, id)
+        : (rawMediaUrl ? [resolveMediaFullUrl(rawMediaUrl)] : []);
+      const primaryMediaUrl = candidates[0] || '';
+      const fallbackJsonAttr = escapeHtml(JSON.stringify(candidates.slice(1)));
+
+      const safeSenderJid = escapeHtml(senderJid).replace(/'/g, '&#39;');
+      const safeSenderName = escapeHtml(senderName).replace(/'/g, '&#39;');
+      const safeNominal = escapeHtml(nominalLabel).replace(/'/g, '&#39;');
+      const safeSubTitle = escapeHtml(`${nominalLabel} • ${method}${timeLabel ? ` • ${timeLabel}` : ''}`).replace(/'/g, '&#39;');
+
+      let previewHtml = '';
+      if (primaryMediaUrl && isPdfOrDoc) {
+        previewHtml = `
+          <a
+            href="${escapeHtml(primaryMediaUrl)}"
+            target="_blank"
+            rel="noopener noreferrer"
+            class="transfer-proof-preview-box"
+            style="text-decoration: none;"
+            title="Klik untuk membuka dokumen PDF bukti transfer"
+          >
+            <div class="transfer-proof-fallback">
+              <span style="font-size: 1.5rem;">📄</span>
+              <strong>Dokumen PDF</strong>
+              <span style="color:#0284c7;">Buka File</span>
+            </div>
+          </a>
+        `;
+      } else if (primaryMediaUrl) {
+        previewHtml = `
+          <div
+            class="transfer-proof-preview-box"
+            data-preview-url="${escapeHtml(primaryMediaUrl)}"
+            title="Klik untuk memperbesar gambar bukti transfer"
+            onclick="const u = this.getAttribute('data-preview-url'); if (u) openTransferProofModal(u, 'Bukti Transfer — ${safeSenderName}', '${safeSubTitle}');"
+          >
+            <img
+              src="${escapeHtml(primaryMediaUrl)}"
+              alt="Bukti Transfer ${escapeHtml(senderName)}"
+              class="transfer-thumb"
+              data-fallbacks="${fallbackJsonAttr}"
+              data-fallback-idx="0"
+              onerror="handleTransferThumbError(this)"
+            />
+            <span class="transfer-proof-zoom-badge">🔍 Perbesar</span>
+          </div>
+        `;
+      } else {
+        previewHtml = `
+          <div class="transfer-proof-preview-box" style="cursor: default;">
+            <div class="transfer-proof-fallback">
+              <span style="font-size: 1.3rem;">🧾</span>
+              <span>Tanpa lampiran gambar</span>
+            </div>
+          </div>
+        `;
+      }
 
       return `
         <div class="queue-item">
-          <div style="display: flex; justify-content: space-between; align-items: flex-start; gap: 10px; flex-wrap: wrap;">
-            <div>
-              <strong>${escapeHtml(senderName)}</strong>
-              <span style="font-size: 0.8rem; color: #64748b;">(${escapeHtml(senderNum)})</span>
-              <div style="margin-top: 4px; display: flex; gap: 6px; flex-wrap: wrap;">
-                <span class="sync-pill ok">💰 ${escapeHtml(nominal)}</span>
-                <span class="sync-pill ai">🏦 ${escapeHtml(method)}</span>
+          <div class="transfer-card-grid">
+            <div style="display: flex; gap: 12px; align-items: flex-start; flex: 1; min-width: 240px;">
+              ${previewHtml}
+              <div style="min-width: 0; flex: 1;">
+                <div style="display: flex; align-items: center; gap: 6px; flex-wrap: wrap;">
+                  <strong>${escapeHtml(senderName)}</strong>
+                  <span style="font-size: 0.8rem; color: #64748b;">(${escapeHtml(senderNum)})</span>
+                  ${timeLabel ? `<span style="font-size: 0.74rem; color: #64748b;">• ${escapeHtml(timeLabel)}</span>` : ''}
+                </div>
+                <div style="margin-top: 6px; display: flex; gap: 6px; flex-wrap: wrap;">
+                  <span class="sync-pill ok">💰 ${escapeHtml(nominalLabel)}</span>
+                  <span class="sync-pill ai">🏦 ${escapeHtml(method)}</span>
+                  ${recipientInfo ? `<span class="sync-pill">📌 ${escapeHtml(recipientInfo)}</span>` : ''}
+                </div>
+                ${
+                  note
+                    ? `<div style="font-size: 0.83rem; color: #334155; margin-top: 8px; background: #f8fafc; padding: 6px 9px; border-radius: 6px; border: 1px solid #e2e8f0;">"${escapeHtml(note)}"</div>`
+                    : ''
+                }
               </div>
-              ${note ? `<div style="font-size: 0.83rem; color: #334155; margin-top: 6px;">"${escapeHtml(note)}"</div>` : ''}
-              ${
-                mediaFull
-                  ? `<a href="${escapeHtml(mediaFull)}" target="_blank" rel="noopener noreferrer">
-                      <img src="${escapeHtml(mediaFull)}" alt="Bukti Transfer" class="transfer-thumb" />
-                    </a>`
-                  : ''
-              }
             </div>
-            <div style="display: flex; gap: 6px; flex-wrap: wrap;">
+            <div style="display: flex; gap: 6px; flex-wrap: wrap; align-items: center;">
               <button
                 type="button"
                 class="success sm"
-                onclick="approvePendingTransfer('${escapeHtml(id)}', '${escapeHtml(senderJid)}', '${escapeHtml(senderName)}', '${escapeHtml(nominal)}')"
+                onclick="approvePendingTransfer('${escapeHtml(id)}', '${safeSenderJid}', '${safeSenderName}', '${safeNominal}')"
               >
                 ✅ Konfirmasi Sah
               </button>
@@ -674,7 +936,8 @@ function renderContactBubblesHtml(rows, senderName) {
       logType === 'admin_reply' ||
       String(m.provider || '').trim().toLowerCase() === 'admin' ||
       String(m.model || '').trim().toLowerCase() === 'dashboard' ||
-      Boolean(m.is_admin);    const mediaHtml = buildMediaAttachmentHtml(m);
+      Boolean(m.is_admin);
+    const mediaHtml = buildMediaAttachmentHtml(m);
     const hasLaterReply = sorted.slice(i + 1).some((later) =>
       Boolean(
         String(later?.reply || '')
@@ -888,8 +1151,6 @@ function renderGroupedWhatsAppView(options = {}) {
     return;
   }
 
-  // Jika chat yang sama sedang terbuka dan tidak ada proses kirim yang sedang mengunci,
-  // perbarui isi bubble & badge pesan secara in-place agar kolom <input> tidak berkedip/remount
   if (state.openChatJid) {
     const existingOpenThread = container.querySelector(`[data-chat-thread="${CSS.escape(state.openChatJid)}"]`);
     const openGrp = groups.find((g) => g.groupKey === state.openChatJid);
@@ -1272,6 +1533,9 @@ window.pauseAdminTakeover = pauseAdminTakeover;
 window.releaseAdminTakeover = releaseAdminTakeover;
 window.releaseAllAdminTakeovers = releaseAllAdminTakeovers;
 window.renderHeldTransfers = renderHeldTransfers;
+window.openTransferProofModal = openTransferProofModal;
+window.closeTransferProofModal = closeTransferProofModal;
+window.handleTransferThumbError = handleTransferThumbError;
 window.approvePendingTransfer = approvePendingTransfer;
 window.rejectPendingTransfer = rejectPendingTransfer;
 window.toggleContactChat = toggleContactChat;
@@ -1280,5 +1544,3 @@ window.sendManualChatReply = sendManualChatReply;
 window.triggerChatHistorySync = triggerChatHistorySync;
 window.handleChatThreadScroll = handleChatThreadScroll;
 window.scrollOpenChatToBottom = scrollOpenChatToBottom;
-
-// Pengecekan status sinkronisasi otomatis dinonaktifkan

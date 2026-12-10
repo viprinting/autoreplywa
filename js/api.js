@@ -435,27 +435,72 @@ async function apiFetch(endpoint, options = {}) {
   throw lastErr || new Error('Gagal terhubung ke server WhatsApp.');
 }
 
-function resolveMediaFullUrl(rawUrl) {
-  const cleanUrl = String(rawUrl || '').trim();
-  if (!cleanUrl) return '';
+function normalizeRelativeMediaPath(rawUrl) {
+  let clean = String(rawUrl || '').trim().replace(/\\/g, '/');
+  if (!clean) return '';
+  if (/^(https?:\/\/|data:|blob:)/i.test(clean)) return clean;
 
-  if (
-    /^https?:\/\//i.test(cleanUrl) ||
-    cleanUrl.startsWith('data:') ||
-    cleanUrl.startsWith('blob:')
-  ) {
-    return cleanUrl;
+  const uploadsIdx = clean.toLowerCase().lastIndexOf('/uploads/');
+  if (uploadsIdx !== -1) return clean.slice(uploadsIdx);
+
+  const chatMediaIdx = clean.toLowerCase().lastIndexOf('/chat-media/');
+  if (chatMediaIdx !== -1) return clean.slice(chatMediaIdx);
+
+  const stripped = clean.replace(/^\/+/, '');
+  if (stripped.toLowerCase().startsWith('uploads/') || stripped.toLowerCase().startsWith('chat-media/')) {
+    return `/${stripped}`;
   }
+  return `/uploads/${stripped}`;
+}
 
-  const configuredBase = String(
-    window.AppState.SERVER_URL ||
-    getAccountServerUrl(window.AppState.ACTIVE_BOT_ID) ||
+function getOrderedMediaBaseUrls(preferredEngine = '') {
+  const activeBotId = window.AppState?.ACTIVE_BOT_ID || 'bot_utama';
+  const engine = normalizeWaEngine(preferredEngine) || getAccountWaEngine(activeBotId);
+  const wwebjsBase = getWwebjsServerUrl();
+  const mainBase = String(
+    window.AppState?.SERVER_URL ||
+    getAccountServerUrl(activeBotId) ||
     localStorage.getItem(window.STORAGE_URL_KEY) ||
-    window.location.origin
+    ''
   ).trim().replace(/\/+$/, '');
 
-  const normalizedPath = cleanUrl.startsWith('/') ? cleanUrl : `/${cleanUrl}`;
-  return `${configuredBase}${normalizedPath}`;
+  const ordered = engine === 'wwebjs'
+    ? [wwebjsBase, mainBase]
+    : [mainBase, wwebjsBase];
+
+  const isLocal = window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1';
+  if (isLocal) ordered.push(window.location.origin);
+
+  const unique = [];
+  for (const b of ordered) {
+    const cleanB = String(b || '').trim().replace(/\/+$/, '');
+    if (cleanB && !unique.includes(cleanB)) unique.push(cleanB);
+  }
+  if (unique.length === 0) unique.push(window.location.origin);
+  return unique;
+}
+
+function getMediaCandidateUrls(rawUrl, transferId = '', preferredEngine = '') {
+  const normalizedPath = normalizeRelativeMediaPath(rawUrl);
+  if (!normalizedPath) return [];
+  if (/^(https?:\/\/|data:|blob:)/i.test(normalizedPath)) return [normalizedPath];
+
+  const bases = getOrderedMediaBaseUrls(preferredEngine);
+  const urls = bases.map((b) => `${b}${normalizedPath}`);
+
+  if (transferId) {
+    const secret = getAccountServerSecret(window.AppState?.ACTIVE_BOT_ID || 'bot_utama');
+    const qSecret = secret ? `?secret=${encodeURIComponent(secret)}` : '';
+    for (const b of bases) {
+      urls.push(`${b}/api/pending-transfers/${encodeURIComponent(transferId)}/media${qSecret}`);
+    }
+  }
+  return Array.from(new Set(urls));
+}
+
+function resolveMediaFullUrl(rawUrl, preferredEngine = '') {
+  const candidates = getMediaCandidateUrls(rawUrl, '', preferredEngine);
+  return candidates[0] || '';
 }
 
 async function syncServerUrlFromSupabase() {
@@ -537,5 +582,6 @@ window.ensureServerSecret = ensureServerSecret;
 window.changeServerApiSecret = changeServerApiSecret;
 window.appendBotQuery = appendBotQuery;
 window.apiFetch = apiFetch;
+window.getMediaCandidateUrls = getMediaCandidateUrls;
 window.resolveMediaFullUrl = resolveMediaFullUrl;
 window.syncServerUrlFromSupabase = syncServerUrlFromSupabase;
