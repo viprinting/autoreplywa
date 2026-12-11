@@ -877,3 +877,96 @@ Object.assign(window,{renderAccountSelector,focusFeatureCard,switchTab,renderFea
   };
 })();
 // === FIX_GROUP_SYNC_END ===
+
+
+/* === RESTORE_SUPABASE_SETTINGS_NAV_START === */
+(function restoreSupabaseSettingsNavigation() {
+  if (window.__RESTORE_SB_NAV_INSTALLED__) return;
+  window.__RESTORE_SB_NAV_INSTALLED__ = true;
+
+  const EXTRA_TITLES = {
+    'tab-profile:profileBotSupabaseCard': 'Konfigurasi Supabase Akun WA',
+    'tab-profile:profileBotsCard': 'Akun WhatsApp Terdaftar',
+    'tab-profile:googleAccountCard': 'Pengaturan Akun Google Contacts'
+  };
+
+  function isSupabaseConfiguredForActiveBot() {
+    const state = window.AppState || {};
+    const cfg = state.latestBotConfig || {};
+    const cached = state.activeBotSupabaseConfig || {};
+    const urlInp = document.getElementById('botSpecificSbUrlInput');
+    const keyInp = document.getElementById('botSpecificSbAnonInput');
+    const svcInp = document.getElementById('botSpecificSbServiceInput');
+
+    const url = String(
+      cfg.supabase_url ||
+      cached.supabase_url ||
+      (urlInp ? urlInp.value : '') ||
+      ''
+    ).trim();
+
+    const key = String(
+      cfg.supabase_anon_key ||
+      cfg.supabase_service_role_key ||
+      cfg.supabase_key ||
+      cached.supabase_anon_key ||
+      cached.supabase_service_role_key ||
+      (keyInp ? keyInp.value : '') ||
+      (svcInp ? svcInp.value : '') ||
+      ''
+    ).trim();
+
+    return Boolean(url && key);
+  }
+
+  function syncSupabaseSidebarBadge() {
+    const badge = document.getElementById('fnBadgeSupabase');
+    if (!badge) return;
+    const configured = isSupabaseConfiguredForActiveBot();
+    badge.textContent = configured ? 'ON' : 'OFF';
+    badge.className = configured ? 'fonnte-nav-badge ok' : 'fonnte-nav-badge neutral';
+  }
+
+  const prevSyncCards = window.syncTabFeatureCards;
+  window.syncTabFeatureCards = function wrappedSyncTabFeatureCards(targetId, explicitTab) {
+    if (typeof prevSyncCards === 'function') {
+      prevSyncCards.apply(this, arguments);
+    }
+    const state = window.AppState || {};
+    const activeTab = explicitTab || state.ACTIVE_TAB || localStorage.getItem(window.ACTIVE_TAB_KEY) || 'tab-chat';
+    if (activeTab === 'tab-profile') {
+      const activeCard = (state.activeFeatureByTab && state.activeFeatureByTab['tab-profile']) || targetId || 'profileAccountCard';
+      const sbCard = document.getElementById('profileBotSupabaseCard');
+      if (sbCard && (activeCard === 'profileAccountCard' || activeCard === 'profileBotSupabaseCard')) {
+        sbCard.classList.remove('hidden');
+        sbCard.style.display = 'block';
+      }
+      if (typeof window.renderUserProfileTab === 'function') {
+        try { window.renderUserProfileTab(false); } catch (_) {}
+      }
+    }
+    syncSupabaseSidebarBadge();
+  };
+
+  const prevUpdateProUi = window.updateFonnteProUi;
+  if (typeof prevUpdateProUi === 'function') {
+    window.updateFonnteProUi = function wrappedUpdateFonnteProUi() {
+      const res = prevUpdateProUi.apply(this, arguments);
+      syncSupabaseSidebarBadge();
+      const state = window.AppState || {};
+      const activeTab = state.ACTIVE_TAB || localStorage.getItem(window.ACTIVE_TAB_KEY) || '';
+      const activeCard = (state.activeFeatureByTab && state.activeFeatureByTab[activeTab]) || '';
+      const titleEl = document.getElementById('fonntePageTitle');
+      const customTitle = EXTRA_TITLES[`${activeTab}:${activeCard}`];
+      if (titleEl && customTitle) {
+        titleEl.textContent = customTitle;
+      }
+      return res;
+    };
+  }
+
+  document.addEventListener('DOMContentLoaded', () => {
+    setTimeout(syncSupabaseSidebarBadge, 250);
+  });
+})();
+/* === RESTORE_SUPABASE_SETTINGS_NAV_END === */

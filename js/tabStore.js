@@ -872,3 +872,35 @@ window.collectStoreTabExportData = collectStoreTabExportData;
 window.exportStoreTabJson = exportStoreTabJson;
 window.importStoreTabJson = importStoreTabJson;
 // === STORE_EXPORT_IMPORT_JS_END ===
+
+
+/* === SUPABASE_SHORTCUT_BTN_START === */
+(function addSupabaseSettingsShortcutInStore() {
+  function injectButton() {
+    const syncBtn = document.getElementById('btnSyncPricingCatalog');
+    if (!syncBtn || !syncBtn.parentElement) return;
+    if (document.getElementById('btnOpenSupabaseFromStore')) return;
+
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.id = 'btnOpenSupabaseFromStore';
+    btn.className = 'secondary sm';
+    btn.textContent = '🗄️ Pengaturan Supabase';
+    btn.title = 'Buka konfigurasi URL & Key Supabase untuk akun WA aktif';
+    btn.onclick = function () {
+      if (typeof window.focusFeatureCard === 'function') {
+        window.focusFeatureCard('profileBotSupabaseCard', 'tab-profile');
+      } else if (typeof window.switchTab === 'function') {
+        window.switchTab('tab-profile');
+      }
+    };
+    syncBtn.parentElement.insertBefore(btn, syncBtn);
+  }
+
+  if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', injectButton);
+  } else {
+    injectButton();
+  }
+})();
+/* === SUPABASE_SHORTCUT_BTN_END === */
