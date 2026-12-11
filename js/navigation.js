@@ -210,7 +210,7 @@ Object.assign(window,{renderAccountSelector,focusFeatureCard,switchTab,renderFea
       requestAnimationFrame(window.syncWaShellViewportHeight);
     }
   }
-}const pRender=window.renderFeatureSidebar,pSwitch=window.switchTab;window.focusFeatureCard=function(t,tab){const tEl=document.getElementById(t),rTab=tab||(tEl&&tEl.closest('.tab-content')?tEl.closest('.tab-content').id:'')||window.AppState?.ACTIVE_TAB||localStorage.getItem(window.ACTIVE_TAB_KEY);if(rTab&&window.AppState?.ACTIVE_TAB!==rTab&&pSwitch)pSwitch(rTab);syncTabFeatureCards(t,rTab);if(t==='groupForwardCard'&&typeof window.ensureWaGroupsLoaded==='function')window.ensureWaGroupsLoaded();const tabEl=document.getElementById(rTab);if(tEl&&(tEl.getAttribute('data-feature-group')||rTab==='tab-account'))tEl.scrollIntoView({behavior:'smooth',block:'start'});else if(tabEl){const y=Math.max(0,tabEl.getBoundingClientRect().top+window.scrollY-72);if(window.scrollY>y+10)window.scrollTo({top:y,behavior:'smooth'});}};window.renderFeatureSidebar=function(tab){if(pRender)pRender.apply(this,arguments);syncTabFeatureCards(null,tab||window.AppState?.ACTIVE_TAB||localStorage.getItem(window.ACTIVE_TAB_KEY));};window.switchTab=function(tab){if(pSwitch)pSwitch.apply(this,arguments);syncTabFeatureCards(null,tab);};window.syncTabFeatureCards=syncTabFeatureCards;window.syncStoreFeatureCards=t=>syncTabFeatureCards(t,'tab-store');document.addEventListener('DOMContentLoaded',()=>syncTabFeatureCards(null,localStorage.getItem(window.ACTIVE_TAB_KEY)||'tab-chat'));})();
+}const pRender=window.renderFeatureSidebar,pSwitch=window.switchTab;window.focusFeatureCard=function(t,tab){const tEl=document.getElementById(t),rTab=tab||(tEl&&tEl.closest('.tab-content')?tEl.closest('.tab-content').id:'')||window.AppState?.ACTIVE_TAB||localStorage.getItem(window.ACTIVE_TAB_KEY);if(rTab&&rTab!=='tab-supplier'&&typeof window.deactivateSupplierTab==='function')window.deactivateSupplierTab();if(rTab&&(window.AppState?.ACTIVE_TAB!==rTab||document.getElementById(rTab)?.classList.contains('hidden'))){if(typeof window.switchTab==='function')window.switchTab(rTab);else if(pSwitch)pSwitch(rTab);}syncTabFeatureCards(t,rTab);if(t==='groupForwardCard'&&typeof window.ensureWaGroupsLoaded==='function')window.ensureWaGroupsLoaded();const tabEl=document.getElementById(rTab);if(tEl&&(tEl.getAttribute('data-feature-group')||rTab==='tab-account'))tEl.scrollIntoView({behavior:'smooth',block:'start'});else if(tabEl){const y=Math.max(0,tabEl.getBoundingClientRect().top+window.scrollY-72);if(window.scrollY>y+10)window.scrollTo({top:y,behavior:'smooth'});}};window.renderFeatureSidebar=function(tab){if(pRender)pRender.apply(this,arguments);syncTabFeatureCards(null,tab||window.AppState?.ACTIVE_TAB||localStorage.getItem(window.ACTIVE_TAB_KEY));};window.switchTab=function(tab){if(pSwitch)pSwitch.apply(this,arguments);syncTabFeatureCards(null,tab);};window.syncTabFeatureCards=syncTabFeatureCards;window.syncStoreFeatureCards=t=>syncTabFeatureCards(t,'tab-store');document.addEventListener('DOMContentLoaded',()=>syncTabFeatureCards(null,localStorage.getItem(window.ACTIVE_TAB_KEY)||'tab-chat'));})();
 
 /* === MASTER_NAV_PROFILE_HOOK_V1 === */
 (function () {
@@ -649,7 +649,9 @@ Object.assign(window,{renderAccountSelector,focusFeatureCard,switchTab,renderFea
     'tab-store:offHoursCard': 'Jam Operasional & Luar Jam Kerja',
     'tab-store:excludedNumbersCard': 'Nomor WhatsApp Dikecualikan',
     'tab-store:botFooterCard': 'Footer Pesan & Simpan Kontak',
-    'tab-profile:profileAccountCard': 'User Profile & Pengaturan Akun'
+    'tab-profile:profileAccountCard': 'User Profile & Pengaturan Akun',
+    'tab-supplier': 'Kontak Supplier & Toko',
+    'tab-supplier:supplierContactsCard': 'Kontak Supplier & Toko'
   };
 
   function cleanLeadingSymbols(str) {

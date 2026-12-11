@@ -4898,3 +4898,11 @@ html.wa-chat-view-active .wa-main-pane {
   transform: none !important;
 }
 /* === FIX_GROUP_TAB_ANTI_FLICKER_END === */
+
+/* === FIX_SUPPLIER_TAB_ISOLATION_START === */
+#tab-supplier.hidden,
+html.ui-mode-basic #tab-supplier,
+body.ui-mode-basic #tab-supplier {
+  display: none !important;
+}
+/* === FIX_SUPPLIER_TAB_ISOLATION_END === */

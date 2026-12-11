@@ -206,7 +206,7 @@
       btn.type = 'button';
       btn.id = 'tabBtnSupplier';
       btn.className = 'tab-btn';
-      btn.setAttribute('data-tab', 'supplier');
+      btn.setAttribute('data-tab', 'tab-supplier');
       btn.innerHTML = `
         <span>📇 Kontak Supplier</span>
         <span id="supTabPendingBadge" class="sup-tab-badge hidden">0</span>
@@ -240,19 +240,41 @@
     }
   }
 
+  function isSupplierTabAllowed() {
+    if (isBasicUiMode()) return false;
+    const activeTab = window.AppState && window.AppState.ACTIVE_TAB;
+    if (activeTab && activeTab !== 'tab-supplier' && activeTab !== 'supplier') {
+      return false;
+    }
+    const otherVisible = document.querySelector('.tab-content:not(#tab-supplier):not(.hidden)');
+    if (otherVisible) return false;
+    return state.tabActive === true;
+  }
+
   function activateSupplierTab() {
+    if (isBasicUiMode()) {
+      deactivateSupplierTab();
+      return;
+    }
     ensureTabMounts();
     state.tabActive = true;
+    window.AppState = window.AppState || {};
+    window.AppState.ACTIVE_TAB = 'tab-supplier';
 
     document.querySelectorAll('.tab-nav .tab-btn').forEach((btn) => {
-      btn.classList.toggle('active', btn.getAttribute('data-tab') === 'supplier');
+      const t = btn.getAttribute('data-tab');
+      const match = t === 'tab-supplier' || t === 'supplier';
+      btn.classList.toggle('active', match);
+      btn.setAttribute('aria-selected', match ? 'true' : 'false');
     });
 
     document.querySelectorAll('.tab-content').forEach((pane) => {
       if (pane.id === 'tab-supplier') {
         pane.classList.remove('hidden');
+        pane.classList.add('active');
       } else {
         pane.classList.add('hidden');
+        pane.classList.remove('active');
       }
     });
 
@@ -265,6 +287,10 @@
       `;
     }
 
+    if (typeof window.updateFonnteProUi === 'function') {
+      window.updateFonnteProUi();
+    }
+
     renderAll();
     loadSupplierData();
   }
@@ -273,9 +299,15 @@
     state.tabActive = false;
     state.editingItem = null;
     const btn = document.getElementById('tabBtnSupplier');
-    if (btn) btn.classList.remove('active');
+    if (btn) {
+      btn.classList.remove('active');
+      btn.setAttribute('aria-selected', 'false');
+    }
     const pane = document.getElementById('tab-supplier');
-    if (pane) pane.classList.add('hidden');
+    if (pane) {
+      pane.classList.add('hidden');
+      pane.classList.remove('active');
+    }
   }
 
   function renderPageContent() {
@@ -621,18 +653,22 @@
     const pane = document.getElementById('tab-supplier');
     if (!pane) return;
 
-    if (state.tabActive) {
-      pane.classList.remove('hidden');
-      pane.innerHTML = renderPageContent();
-      bindTabEvents(pane);
-    } else {
-      pane.classList.add('hidden');
+    if (!isSupplierTabAllowed()) {
+      if (state.tabActive || !pane.classList.contains('hidden')) {
+        deactivateSupplierTab();
+      }
+      return;
     }
+
+    pane.classList.remove('hidden');
+    pane.classList.add('active');
+    pane.innerHTML = renderPageContent();
+    bindTabEvents(pane);
   }
 
   async function loadSupplierData() {
     state.loading = true;
-    if (state.tabActive) renderAll();
+    if (isSupplierTabAllowed()) renderAll();
     try {
       const qs = new URLSearchParams();
       if (state.search) qs.set('search', state.search);
@@ -649,24 +685,54 @@
     }
   }
 
+  function observeOtherTabs() {
+    if (typeof MutationObserver === 'undefined') return;
+    const obs = new MutationObserver(() => {
+      if (!state.tabActive) return;
+      const otherVisible = document.querySelector('.tab-content:not(#tab-supplier):not(.hidden)');
+      if (otherVisible || isBasicUiMode()) {
+        deactivateSupplierTab();
+      }
+    });
+    document.querySelectorAll('.tab-content').forEach((el) => {
+      if (el.id !== 'tab-supplier') {
+        obs.observe(el, { attributes: true, attributeFilter: ['class'] });
+      }
+    });
+  }
+
   function hookTabNavigation() {
     document.addEventListener('click', (e) => {
       const tabBtn = e.target.closest('.tab-nav .tab-btn');
-      if (!tabBtn) return;
-      const targetTab = tabBtn.getAttribute('data-tab');
-      if (targetTab === 'supplier') {
-        e.preventDefault();
-        e.stopPropagation();
-        activateSupplierTab();
-      } else if (state.tabActive) {
-        deactivateSupplierTab();
+      if (tabBtn) {
+        const targetTab = tabBtn.getAttribute('data-tab');
+        if (targetTab === 'tab-supplier' || targetTab === 'supplier') {
+          e.preventDefault();
+          e.stopPropagation();
+          activateSupplierTab();
+        } else if (state.tabActive) {
+          deactivateSupplierTab();
+        }
+        return;
+      }
+
+      const fnBtn = e.target.closest('.fonnte-nav-item');
+      if (fnBtn) {
+        const fnTab = fnBtn.getAttribute('data-fn-tab');
+        if (fnTab === 'tab-supplier' || fnTab === 'supplier') {
+          e.preventDefault();
+          e.stopPropagation();
+          activateSupplierTab();
+        } else if (state.tabActive) {
+          deactivateSupplierTab();
+        }
       }
     }, true);
 
     if (typeof window.switchTab === 'function' && !window.switchTab._supWrapped) {
       const origSwitchTab = window.switchTab;
       const wrapped = function (tabName) {
-        if (tabName === 'supplier') {
+        if (tabName === 'tab-supplier' || tabName === 'supplier') {
           activateSupplierTab();
           return;
         }
@@ -679,12 +745,42 @@
       window.switchTab = wrapped;
     }
 
+    if (typeof window.focusFeatureCard === 'function' && !window.focusFeatureCard._supWrapped) {
+      const origFocus = window.focusFeatureCard;
+      const wrappedFocus = function (targetId, tabId) {
+        const targetEl = targetId ? document.getElementById(targetId) : null;
+        const resolvedTab = tabId || (targetEl && targetEl.closest('.tab-content') ? targetEl.closest('.tab-content').id : '');
+        if (resolvedTab && resolvedTab !== 'tab-supplier' && resolvedTab !== 'supplier' && state.tabActive) {
+          deactivateSupplierTab();
+        }
+        return origFocus.apply(this, arguments);
+      };
+      wrappedFocus._supWrapped = true;
+      window.focusFeatureCard = wrappedFocus;
+    }
+
+    if (typeof window.syncTabFeatureCards === 'function' && !window.syncTabFeatureCards._supWrapped) {
+      const origSyncCards = window.syncTabFeatureCards;
+      const wrappedSyncCards = function (targetId, explicitTab) {
+        const resolvedTab = explicitTab || (window.AppState && window.AppState.ACTIVE_TAB) || '';
+        if (resolvedTab && resolvedTab !== 'tab-supplier' && resolvedTab !== 'supplier' && state.tabActive) {
+          deactivateSupplierTab();
+        }
+        return origSyncCards.apply(this, arguments);
+      };
+      wrappedSyncCards._supWrapped = true;
+      window.syncTabFeatureCards = wrappedSyncCards;
+    }
+
     window.openSupplierContactsTab = activateSupplierTab;
+    window.deactivateSupplierTab = deactivateSupplierTab;
   }
 
   function init() {
+    deactivateSupplierTab();
     renderAll();
     hookTabNavigation();
+    observeOtherTabs();
     loadSupplierData();
 
     document.addEventListener('change', (e) => {
@@ -695,14 +791,14 @@
 
     window.addEventListener('wa:ui-mode-changed', (ev) => {
       const nextMode = ev && ev.detail ? ev.detail.mode : '';
-      if (nextMode === 'basic' && state.tabActive) {
+      if (nextMode === 'basic') {
         deactivateSupplierTab();
       }
       renderAll();
     });
 
     setInterval(() => {
-      if (!document.hidden && !state.editingItem && (!isBasicUiMode() || state.tabActive)) {
+      if (!document.hidden && !state.editingItem && !isBasicUiMode()) {
         loadSupplierData();
       }
     }, 30000);
