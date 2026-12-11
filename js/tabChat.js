@@ -55,13 +55,13 @@ function injectTabChatStyles() {
       padding: 12px !important;
     }
 
-    /* Kerangka Utama WhatsApp Split-Pane */
+    /* Kerangka Utama WhatsApp Split-Pane (Tinggi Dinamis Viewport) */
     .wa-shell {
       display: flex;
       width: 100%;
-      height: 640px;
-      max-height: calc(100vh - 190px);
-      min-height: 480px;
+      height: var(--wa-shell-height, calc(100dvh - 185px));
+      max-height: var(--wa-shell-height, calc(100dvh - 185px));
+      min-height: 360px;
       border: 1px solid #d1d7db;
       border-radius: 12px;
       overflow: hidden;
@@ -535,12 +535,12 @@ function injectTabChatStyles() {
     /* Mode Tampilan Layar Penuh Mobile (Persis Aplikasi WhatsApp di HP) */
     @media (max-width: 768px) {
       #chatHistoryCard {
-        padding: 8px !important;
+        padding: 6px !important;
       }
       .wa-shell {
-        height: calc(100dvh - 185px);
-        min-height: 450px;
-        max-height: none;
+        height: var(--wa-shell-height, calc(100dvh - 145px));
+        min-height: 300px;
+        max-height: var(--wa-shell-height, calc(100dvh - 145px));
         border-radius: 10px;
       }
       .wa-sidebar {
@@ -2458,3 +2458,55 @@ window.sendManualChatReply = sendManualChatReply;
 window.triggerChatHistorySync = triggerChatHistorySync;
 window.handleChatThreadScroll = handleChatThreadScroll;
 window.scrollOpenChatToBottom = scrollOpenChatToBottom;
+
+
+/* === WA_VIEWPORT_HEIGHT_SYNC_V1 === */
+function syncWaShellViewportHeight() {
+  const shell = document.querySelector('#groupedChatList .wa-shell');
+  if (!shell) return;
+
+  const isBasic = document.documentElement.classList.contains('ui-mode-basic') ||
+                  (document.body && document.body.classList.contains('ui-mode-basic'));
+  const isMobile = window.innerWidth <= 768;
+  const hasOpenChat = shell.classList.contains('has-open-chat');
+
+  document.documentElement.classList.toggle('wa-chat-view-active', Boolean(shell && shell.offsetParent !== null));
+  document.documentElement.classList.toggle('wa-mobile-thread-open', Boolean(isMobile && hasOpenChat));
+
+  const vv = window.visualViewport;
+  const viewportH = vv ? vv.height : window.innerHeight;
+  const rect = shell.getBoundingClientRect();
+  const topOffset = Math.max(0, rect.top);
+  const bottomMargin = (isMobile && hasOpenChat) ? 0 : (isBasic ? 12 : 18);
+  const minH = (isMobile && hasOpenChat) ? 240 : 340;
+  const computedH = Math.max(minH, Math.floor(viewportH - topOffset - bottomMargin));
+
+  shell.style.setProperty('--wa-shell-height', computedH + 'px');
+  shell.style.height = computedH + 'px';
+  shell.style.maxHeight = computedH + 'px';
+}
+
+window.syncWaShellViewportHeight = syncWaShellViewportHeight;
+
+(function initWaViewportListeners() {
+  if (window.__WA_VIEWPORT_SYNC_BOUND__) return;
+  window.__WA_VIEWPORT_SYNC_BOUND__ = true;
+
+  const scheduleSync = () => {
+    requestAnimationFrame(syncWaShellViewportHeight);
+  };
+
+  window.addEventListener('resize', scheduleSync, { passive: true });
+  window.addEventListener('orientationchange', scheduleSync, { passive: true });
+  window.addEventListener('wa:ui-mode-changed', () => setTimeout(scheduleSync, 40));
+
+  if (window.visualViewport) {
+    window.visualViewport.addEventListener('resize', () => {
+      scheduleSync();
+      const st = window.AppState;
+      if (st && st.openChatJid && !st.chatUserScrolledUp) {
+        scrollOpenChatToBottom(st.openChatJid, false);
+      }
+    }, { passive: true });
+  }
+})();
