@@ -371,6 +371,7 @@ async function apiFetch(endpoint, options = {}) {
     headers: extraHeaders = {},
     waEngine: _omitEngine,
     botId: _omitBotId,
+    signal: externalSignal,
     ...fetchOptions
   } = options;
 
@@ -402,6 +403,14 @@ async function apiFetch(endpoint, options = {}) {
   for (let i = 0; i < candidateBases.length; i++) {
     const baseUrl = candidateBases[i];
     const controller = new AbortController();
+    const onExternalAbort = () => controller.abort();
+    if (externalSignal) {
+      if (externalSignal.aborted) {
+        controller.abort();
+      } else {
+        externalSignal.addEventListener('abort', onExternalAbort, { once: true });
+      }
+    }
     const timer = setTimeout(() => controller.abort(), timeoutMs);
 
     try {
@@ -429,6 +438,9 @@ async function apiFetch(endpoint, options = {}) {
       if (i < candidateBases.length - 1) continue;
     } finally {
       clearTimeout(timer);
+      if (externalSignal) {
+        externalSignal.removeEventListener('abort', onExternalAbort);
+      }
     }
   }
 

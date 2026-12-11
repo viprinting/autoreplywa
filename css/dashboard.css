@@ -1768,10 +1768,11 @@ html.ui-mode-basic #dashboardSection,
 html.ui-mode-basic .dashboard-grid,
 html.ui-mode-basic .dashboard-grid > main,
 html.ui-mode-basic #tab-chat {
-  flex: 1 1 auto;
-  min-height: 0;
+  flex: 1 1 auto !important;
+  min-height: 0 !important;
   display: flex !important;
-  flex-direction: column;
+  flex-direction: column !important;
+  overflow: hidden !important;
 }
 
 html.ui-mode-basic #chatHistoryCard:not(.hidden) {
@@ -1783,11 +1784,24 @@ html.ui-mode-basic #chatHistoryCard:not(.hidden) {
   overflow: hidden;
 }
 
+/* Izinkan scroll vertikal pada tab Antrean, Bukti Transfer, & Setting di Mode Basic */
+html.ui-mode-basic #adminQueueCard:not(.hidden),
+html.ui-mode-basic #heldTransfersCard:not(.hidden),
+html.ui-mode-basic #basicSettingsCard:not(.hidden) {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto !important;
+  overscroll-behavior-y: contain;
+  -webkit-overflow-scrolling: touch;
+  margin-bottom: 0 !important;
+}
+
 html.ui-mode-basic #groupedChatList {
   flex: 1 1 auto;
   min-height: 0;
   display: flex;
   flex-direction: column;
+  overflow: hidden;
 }
 
 html.ui-mode-basic #groupedChatList .wa-shell {
@@ -1797,10 +1811,28 @@ html.ui-mode-basic #groupedChatList .wa-shell {
   max-height: 100% !important;
 }
 
-/* Kunci struktur flex ruang chat agar header & composer tidak pernah ikut tergulung */
+/* Kunci struktur flex daftar kontak & ruang chat agar header & composer tetap diam */
+.wa-sidebar {
+  height: 100%;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+.wa-chat-list-items {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto !important;
+  overscroll-behavior-y: contain;
+  -webkit-overflow-scrolling: touch;
+}
+
 .wa-main-pane {
   height: 100%;
   min-height: 0;
+  display: flex;
+  flex-direction: column;
   overflow: hidden;
 }
 
@@ -1814,6 +1846,8 @@ html.ui-mode-basic #groupedChatList .wa-shell {
 .wa-thread-container {
   flex: 1 1 auto;
   min-height: 0;
+  display: flex;
+  flex-direction: column;
   overflow: hidden;
 }
 

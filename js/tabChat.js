@@ -74,11 +74,14 @@ function injectTabChatStyles() {
       width: 345px;
       min-width: 290px;
       max-width: 380px;
+      height: 100%;
+      min-height: 0;
       display: flex;
       flex-direction: column;
       border-right: 1px solid #e9edef;
       background: #ffffff;
       flex-shrink: 0;
+      overflow: hidden;
     }
     .wa-sidebar-top {
       padding: 10px 12px;
@@ -143,8 +146,11 @@ function injectTabChatStyles() {
     }
 
     .wa-chat-list-items {
-      flex: 1;
+      flex: 1 1 auto;
+      min-height: 0;
       overflow-y: auto;
+      overscroll-behavior-y: contain;
+      -webkit-overflow-scrolling: touch;
       background: #ffffff;
     }
     .wa-chat-row {
@@ -690,30 +696,50 @@ function renderDeliveryCheckIcon(rawStatus) {
   return `<span title="Terkirim" style="display:inline-flex;align-items:center;color:#667781;margin-left:2px;"><svg width="12" height="11" viewBox="0 0 12 11" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M1.5 5.8L4.6 9L10.5 2"/></svg></span>`;
 }
 
+const __FMT_WITA_FULL = new Intl.DateTimeFormat('id-ID', {
+  timeZone: 'Asia/Makassar',
+  day: '2-digit',
+  month: 'short',
+  hour: '2-digit',
+  minute: '2-digit'
+});
+const __FMT_WITA_TIME = new Intl.DateTimeFormat('id-ID', {
+  timeZone: 'Asia/Makassar',
+  hour: '2-digit',
+  minute: '2-digit'
+});
+const __FMT_WITA_DAY_KEY = new Intl.DateTimeFormat('id-ID', {
+  timeZone: 'Asia/Makassar',
+  year: 'numeric',
+  month: '2-digit',
+  day: '2-digit'
+});
+const __FMT_WITA_SHORT_DATE = new Intl.DateTimeFormat('id-ID', {
+  timeZone: 'Asia/Makassar',
+  day: '2-digit',
+  month: '2-digit',
+  year: '2-digit'
+});
+const __FMT_WITA_DIVIDER = new Intl.DateTimeFormat('id-ID', {
+  timeZone: 'Asia/Makassar',
+  weekday: 'long',
+  day: 'numeric',
+  month: 'short',
+  year: 'numeric'
+});
+
 function formatChatTime(rawTs) {
   if (!rawTs) return '';
   const d = new Date(rawTs);
   if (Number.isNaN(d.getTime())) return String(rawTs);
-  return (
-    d.toLocaleString('id-ID', {
-      timeZone: 'Asia/Makassar',
-      day: '2-digit',
-      month: 'short',
-      hour: '2-digit',
-      minute: '2-digit'
-    }) + ' WITA'
-  );
+  return __FMT_WITA_FULL.format(d) + ' WITA';
 }
 
 function formatWaBubbleClock(rawTs) {
   if (!rawTs) return '';
   const d = new Date(rawTs);
   if (Number.isNaN(d.getTime())) return '';
-  return d.toLocaleTimeString('id-ID', {
-    timeZone: 'Asia/Makassar',
-    hour: '2-digit',
-    minute: '2-digit'
-  });
+  return __FMT_WITA_TIME.format(d);
 }
 
 function formatWaListTimestamp(rawTs) {
@@ -721,21 +747,15 @@ function formatWaListTimestamp(rawTs) {
   const d = new Date(rawTs);
   if (Number.isNaN(d.getTime())) return '';
   const now = new Date();
-  const fmtDate = (dt) =>
-    dt.toLocaleDateString('id-ID', { timeZone: 'Asia/Makassar', year: 'numeric', month: '2-digit', day: '2-digit' });
-  if (fmtDate(d) === fmtDate(now)) {
-    return formatWaBubbleClock(rawTs);
+  const dKey = __FMT_WITA_DAY_KEY.format(d);
+  if (dKey === __FMT_WITA_DAY_KEY.format(now)) {
+    return __FMT_WITA_TIME.format(d);
   }
   const yesterday = new Date(now.getTime() - 86400000);
-  if (fmtDate(d) === fmtDate(yesterday)) {
+  if (dKey === __FMT_WITA_DAY_KEY.format(yesterday)) {
     return 'Kemarin';
   }
-  return d.toLocaleDateString('id-ID', {
-    timeZone: 'Asia/Makassar',
-    day: '2-digit',
-    month: '2-digit',
-    year: '2-digit'
-  });
+  return __FMT_WITA_SHORT_DATE.format(d);
 }
 
 function formatWaDateDivider(rawTs) {
@@ -743,18 +763,11 @@ function formatWaDateDivider(rawTs) {
   const d = new Date(rawTs);
   if (Number.isNaN(d.getTime())) return '';
   const now = new Date();
-  const fmtKey = (dt) =>
-    dt.toLocaleDateString('id-ID', { timeZone: 'Asia/Makassar', year: 'numeric', month: '2-digit', day: '2-digit' });
-  if (fmtKey(d) === fmtKey(now)) return 'Hari Ini';
+  const dKey = __FMT_WITA_DAY_KEY.format(d);
+  if (dKey === __FMT_WITA_DAY_KEY.format(now)) return 'Hari Ini';
   const yesterday = new Date(now.getTime() - 86400000);
-  if (fmtKey(d) === fmtKey(yesterday)) return 'Kemarin';
-  return d.toLocaleDateString('id-ID', {
-    timeZone: 'Asia/Makassar',
-    weekday: 'long',
-    day: 'numeric',
-    month: 'short',
-    year: 'numeric'
-  });
+  if (dKey === __FMT_WITA_DAY_KEY.format(yesterday)) return 'Kemarin';
+  return __FMT_WITA_DIVIDER.format(d);
 }
 
 function getWaAvatarColor(seedStr) {
@@ -788,7 +801,10 @@ function normalizePhoneLabel(rawVal) {
 
 function getContactGroupKey(row) {
   const j = String((row && row.sender_jid) || '').trim();
-  const d = normalizePhoneLabel((row && row.sender_number) || '').replace(/\D/g, '');
+  let d = normalizePhoneLabel((row && row.sender_number) || '').replace(/\D/g, '');
+  if (d.startsWith('0') && d.length >= 9 && d.length <= 15) {
+    d = `62${d.slice(1)}`;
+  }
   if (d.startsWith('62') && d.length >= 10 && d.length <= 15) return d;
   if (!j.endsWith('@lid') && d.length >= 8 && d.length <= 15) return d;
   return j || d || 'unknown';
@@ -1387,6 +1403,40 @@ function mergeConversationLogs(memoryRows, serverRows) {
   });
 }
 
+function computeConversationSignature(rows) {
+  const list = Array.isArray(rows) ? rows : [];
+  if (list.length === 0) return '0';
+  const first = list[0] || {};
+  const last = list[list.length - 1] || {};
+  return [
+    list.length,
+    first.id || first.message_id || '',
+    last.id || last.message_id || '',
+    last.delivery_status || '',
+    String(last.reply || '').length,
+    String(last.incoming || '').length
+  ].join('|');
+}
+
+function setThreadLoadingBannerVisible(chatKey, visible) {
+  if (!chatKey) return;
+  const threadEl = document.querySelector(`[data-chat-thread="${CSS.escape(chatKey)}"]`);
+  const wrap = threadEl ? threadEl.closest('.wa-thread-container') : null;
+  if (!wrap) return;
+  let banner = wrap.querySelector('.wa-thread-loading-banner');
+  if (visible) {
+    if (!banner) {
+      banner = document.createElement('div');
+      banner.className = 'wa-thread-loading-banner';
+      banner.style.cssText = 'background:#e0f2fe;color:#0369a1;font-size:0.75rem;padding:4px 12px;text-align:center;flex-shrink:0;';
+      banner.textContent = '⏳ Memuat riwayat lengkap...';
+      wrap.prepend(banner);
+    }
+  } else if (banner) {
+    banner.remove();
+  }
+}
+
 async function fetchConversationMessagesFromApi(groupKeyOrJid, forceRefresh = false) {
   const state = window.AppState;
   const cleanKey = String(groupKeyOrJid || '').trim();
@@ -1394,34 +1444,51 @@ async function fetchConversationMessagesFromApi(groupKeyOrJid, forceRefresh = fa
 
   const botId = state.ACTIVE_BOT_ID || 'bot_utama';
   const cacheKey = `${botId}::${cleanKey}`;
-  if (!forceRefresh && Array.isArray(state.conversationCache[cacheKey])) {
+  const prevRows = Array.isArray(state.conversationCache[cacheKey]) ? state.conversationCache[cacheKey] : null;
+  if (!forceRefresh && prevRows) {
     return;
   }
 
-  const apiJid = cleanKey.includes('@') ? cleanKey : `${cleanKey}@s.whatsapp.net`;
-  const keepBottomOnLoad = !state.chatUserScrolledUp;
+  if (state._convFetchAbort && state._convFetchKey && state._convFetchKey !== cleanKey) {
+    try { state._convFetchAbort.abort(); } catch (_) {}
+  }
+  const abortCtrl = new AbortController();
+  state._convFetchAbort = abortCtrl;
+  state._convFetchKey = cleanKey;
 
-  const hasCachedMsgs = Array.isArray(state.conversationCache[cacheKey]) && state.conversationCache[cacheKey].length > 0;
+  const apiJid = cleanKey.includes('@') ? cleanKey : `${cleanKey}@s.whatsapp.net`;
+  const hasCachedMsgs = Boolean(prevRows && prevRows.length > 0);
   state.loadingChatJid = hasCachedMsgs ? '' : cleanKey;
   if (!hasCachedMsgs && state.openChatJid === cleanKey) {
-    renderGroupedWhatsAppView({ forceScrollBottom: keepBottomOnLoad });
+    setThreadLoadingBannerVisible(cleanKey, true);
   }
 
   try {
     const res = await apiFetch(
-      `/api/conversations/${encodeURIComponent(apiJid)}?bot_id=${encodeURIComponent(botId)}&limit=400`
+      `/api/conversations/${encodeURIComponent(apiJid)}?bot_id=${encodeURIComponent(botId)}&limit=120`,
+      { signal: abortCtrl.signal, timeoutMs: 12000 }
     );
     const messages = Array.isArray(res?.messages) ? res.messages : [];
+    const prevSig = computeConversationSignature(prevRows);
+    const nextSig = computeConversationSignature(messages);
     state.conversationCache[cacheKey] = messages;
-  } catch (_) {
-    // Tetap gunakan data dari rawLogsCache jika offline sementara
+
+    if (state.openChatJid === cleanKey && prevSig !== nextSig) {
+      const shouldStickBottom = !state.chatUserScrolledUp;
+      renderGroupedWhatsAppView({ forceScrollBottom: shouldStickBottom });
+    }
+  } catch (err) {
+    if (err && err.name === 'AbortError') return;
   } finally {
+    if (state._convFetchAbort === abortCtrl) {
+      state._convFetchAbort = null;
+      state._convFetchKey = '';
+    }
     if (state.loadingChatJid === cleanKey) {
       state.loadingChatJid = '';
     }
     if (state.openChatJid === cleanKey) {
-      const shouldStickBottom = !state.chatUserScrolledUp;
-      renderGroupedWhatsAppView({ forceScrollBottom: shouldStickBottom });
+      setThreadLoadingBannerVisible(cleanKey, false);
     }
   }
 }
@@ -1749,24 +1816,54 @@ function renderGroupedWhatsAppView(options = {}) {
   );
 
   const deviceContacts = getCachedDeviceContacts(currentBotId);
-  const contactNameMap = new Map();
-  deviceContacts.forEach((c) => {
-    if (!c) return;
-    const cName = String(c.name || c.push_name || c.notify || '').trim();
-    const cNum = normalizePhoneLabel(c.phone || c.number || c.jid || '');
-    const cJid = String(c.jid || '').trim();
-    if (cName && !isGenericSenderLabel(cName, cNum)) {
-      if (cNum) {
-        contactNameMap.set(cNum, cName);
-        if (cNum.startsWith('62')) {
-          contactNameMap.set(`0${cNum.slice(2)}`, cName);
+  const contactsMemoKey = `${currentBotId}::${deviceContacts.length}::${deviceContacts[0]?.phone || ''}::${deviceContacts[deviceContacts.length - 1]?.phone || ''}`;
+  let contactNameMap;
+  let allSortedDeviceContacts;
+  if (state._memoDeviceIndex && state._memoDeviceIndex.key === contactsMemoKey) {
+    contactNameMap = state._memoDeviceIndex.contactNameMap;
+    allSortedDeviceContacts = state._memoDeviceIndex.allSortedDeviceContacts;
+  } else {
+    contactNameMap = new Map();
+    const parsedContacts = [];
+    const seenDevicePhones = new Set();
+    deviceContacts.forEach((c) => {
+      if (!c) return;
+      const cName = String(c.name || c.push_name || c.notify || '').trim();
+      const cNum = normalizePhoneLabel(c.phone || c.number || c.jid || '').replace(/\D/g, '');
+      const cJid = String(c.jid || '').trim();
+      if (cName && !isGenericSenderLabel(cName, cNum)) {
+        if (cNum) {
+          contactNameMap.set(cNum, cName);
+          if (cNum.startsWith('62')) {
+            contactNameMap.set(`0${cNum.slice(2)}`, cName);
+          }
         }
+        const cLid = normalizePhoneLabel(c.lid || '');
+        if (cLid) contactNameMap.set(cLid, cName);
+        if (cJid) contactNameMap.set(cJid, cName);
       }
-      const cLid = normalizePhoneLabel(c.lid || '');
-      if (cLid) contactNameMap.set(cLid, cName);
-      if (cJid) contactNameMap.set(cJid, cName);
-    }
-  });
+      if (cNum && cNum.length >= 8 && !seenDevicePhones.has(cNum)) {
+        seenDevicePhones.add(cNum);
+        const displayName = !isGenericSenderLabel(cName, cNum) ? cName : `+${cNum}`;
+        parsedContacts.push({
+          phone: cNum,
+          jid: cJid || `${cNum}@s.whatsapp.net`,
+          name: displayName,
+          nameLower: displayName.toLowerCase(),
+          altZeroPhone: cNum.startsWith('62') ? `0${cNum.slice(2)}` : '',
+          source: c.source || 'device_contact'
+        });
+      }
+    });
+    parsedContacts.sort((a, b) => {
+      const aNamed = !a.name.startsWith('+');
+      const bNamed = !b.name.startsWith('+');
+      if (aNamed !== bNamed) return aNamed ? -1 : 1;
+      return a.name.localeCompare(b.name, 'id-ID', { sensitivity: 'base' });
+    });
+    allSortedDeviceContacts = parsedContacts;
+    state._memoDeviceIndex = { key: contactsMemoKey, contactNameMap, allSortedDeviceContacts };
+  }
 
   const groupMap = new Map();
   logs.forEach((row) => {
@@ -1845,41 +1942,18 @@ function renderGroupedWhatsAppView(options = {}) {
 
   const searchDigits = searchVal.replace(/\D/g, '');
   const extraDeviceContacts = [];
-  const seenDevicePhones = new Set();
-
-  for (const c of deviceContacts) {
-    if (!c) continue;
-    const cNum = normalizePhoneLabel(c.phone || c.number || c.jid || '').replace(/\D/g, '');
-    if (!cNum || cNum.length < 8 || seenDevicePhones.has(cNum)) continue;
-    seenDevicePhones.add(cNum);
-    if (groupMap.has(cNum)) continue;
-
-    const rawCName = String(c.name || c.push_name || c.notify || '').trim();
-    const displayName = !isGenericSenderLabel(rawCName, cNum) ? rawCName : `+${cNum}`;
-
+  for (const c of allSortedDeviceContacts) {
+    if (groupMap.has(c.phone)) continue;
     if (searchVal) {
-      const matchName = displayName.toLowerCase().includes(searchVal);
+      const matchName = c.nameLower.includes(searchVal);
       const matchPhone =
-        cNum.includes(searchVal) ||
-        (searchDigits && cNum.includes(searchDigits)) ||
-        (cNum.startsWith('62') && `0${cNum.slice(2)}`.includes(searchVal));
+        c.phone.includes(searchVal) ||
+        (searchDigits && c.phone.includes(searchDigits)) ||
+        (c.altZeroPhone && c.altZeroPhone.includes(searchVal));
       if (!matchName && !matchPhone) continue;
     }
-
-    extraDeviceContacts.push({
-      phone: cNum,
-      jid: String(c.jid || `${cNum}@s.whatsapp.net`).trim(),
-      name: displayName,
-      source: c.source || 'device_contact'
-    });
+    extraDeviceContacts.push(c);
   }
-
-  extraDeviceContacts.sort((a, b) => {
-    const aNamed = !a.name.startsWith('+');
-    const bNamed = !b.name.startsWith('+');
-    if (aNamed !== bNamed) return aNamed ? -1 : 1;
-    return a.name.localeCompare(b.name, 'id-ID', { sensitivity: 'base' });
-  });
 
   const renderChatListHtml = () => {
     if (filteredGroups.length === 0 && extraDeviceContacts.length === 0) {
@@ -1914,9 +1988,9 @@ function renderGroupedWhatsAppView(options = {}) {
         return `
           <div
             class="wa-chat-row ${isOpen ? 'is-active' : ''} ${isWaiting ? 'has-waiting' : ''}"
+            data-chat-key="${safeGroupKeyAttr}"
             role="button"
             tabindex="0"
-            onclick="selectWhatsAppChat('${safeGroupKeyAttr}', true)"
             onkeydown="if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); selectWhatsAppChat('${safeGroupKeyAttr}', true); }"
           >
             <div class="wa-avatar" style="background: ${avatarBg};">${escapeHtml(initials)}</div>
@@ -1960,9 +2034,9 @@ function renderGroupedWhatsAppView(options = {}) {
           return `
             <div
               class="wa-chat-row ${isOpen ? 'is-active' : ''}"
+              data-chat-key="${safePhoneAttr}"
               role="button"
               tabindex="0"
-              onclick="selectWhatsAppChat('${safePhoneAttr}', true)"
               onkeydown="if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); selectWhatsAppChat('${safePhoneAttr}', true); }"
             >
               <div class="wa-avatar" style="background: ${avatarBg};">${escapeHtml(initials)}</div>
@@ -2141,6 +2215,49 @@ function renderGroupedWhatsAppView(options = {}) {
     `;
   };
 
+  const bindChatListDelegation = (listEl) => {
+    if (!listEl || listEl.dataset.delegatedBound === '1') return;
+    listEl.dataset.delegatedBound = '1';
+    let pointerResetTimer = null;
+
+    listEl.addEventListener('pointerdown', () => {
+      window.AppState._isPointerDownOnChatList = true;
+      if (pointerResetTimer) clearTimeout(pointerResetTimer);
+      pointerResetTimer = setTimeout(() => {
+        window.AppState._isPointerDownOnChatList = false;
+      }, 1500);
+    }, { passive: true });
+
+    const clearPointerFlag = () => {
+      window.AppState._isPointerDownOnChatList = false;
+      if (pointerResetTimer) {
+        clearTimeout(pointerResetTimer);
+        pointerResetTimer = null;
+      }
+    };
+    listEl.addEventListener('pointerup', clearPointerFlag, { passive: true });
+    listEl.addEventListener('pointercancel', clearPointerFlag, { passive: true });
+
+    listEl.addEventListener('click', (e) => {
+      clearPointerFlag();
+      const row = e.target.closest('.wa-chat-row[data-chat-key]');
+      if (!row) return;
+      const key = row.getAttribute('data-chat-key');
+      if (key) {
+        selectWhatsAppChat(key, true);
+      }
+    });
+  };
+
+  const buildSidebarSignature = () => {
+    const topGroups = filteredGroups.slice(0, 120).map((g) => {
+      const waitFlag = (queueKeys.has(g.groupKey) || queueKeys.has(g.senderNumber)) ? '1' : '0';
+      return `${g.groupKey}:${g.senderName}:${g.lastTs}:${g.lastPreview}:${g.items.length}:${waitFlag}`;
+    }).join(';');
+    const topContacts = extraDeviceContacts.slice(0, searchVal ? 120 : 80).map((c) => `${c.phone}:${c.name}`).join(';');
+    return `${currentBotId}|${state.openChatJid || ''}|${searchVal}|${extraDeviceContacts.length}|${topGroups}|${topContacts}`;
+  };
+
   // Jika .wa-shell sudah terpasang, perbarui bagian dalam secara in-place (anti-kedip & menjaga fokus ketikan)
   const existingShell = container.querySelector('.wa-shell');
   if (existingShell) {
@@ -2148,9 +2265,13 @@ function renderGroupedWhatsAppView(options = {}) {
 
     const listBox = existingShell.querySelector('.wa-chat-list-items');
     if (listBox) {
-      const nextListHtml = renderChatListHtml();
-      if (listBox.innerHTML !== nextListHtml) {
-        listBox.innerHTML = nextListHtml;
+      bindChatListDelegation(listBox);
+      if (!state._isPointerDownOnChatList) {
+        const nextListSig = buildSidebarSignature();
+        if (listBox.getAttribute('data-list-sig') !== nextListSig) {
+          listBox.setAttribute('data-list-sig', nextListSig);
+          listBox.innerHTML = renderChatListHtml();
+        }
       }
     }
 
@@ -2162,6 +2283,12 @@ function renderGroupedWhatsAppView(options = {}) {
       if (renderedKey !== nextKey) {
         mainPane.setAttribute('data-open-key', nextKey);
         mainPane.innerHTML = renderMainPaneHtml();
+        const freshThread = mainPane.querySelector(`[data-chat-thread="${CSS.escape(nextKey)}"]`);
+        if (freshThread && activeGrp) {
+          const ck = `${currentBotId}::${activeGrp.groupKey}`;
+          const mRows = mergeConversationLogs(activeGrp.items, state.conversationCache?.[ck] || []);
+          freshThread.setAttribute('data-thread-sig', computeConversationSignature(mRows));
+        }
       } else if (activeGrp) {
         // Perbarui bubble pesan & status header tanpa menyentuh textarea composer
         const threadEl = mainPane.querySelector(`[data-chat-thread="${CSS.escape(activeGrp.groupKey)}"]`);
@@ -2170,9 +2297,10 @@ function renderGroupedWhatsAppView(options = {}) {
         const mergedRows = mergeConversationLogs(activeGrp.items, cachedRows);
 
         if (threadEl) {
-          const nextBubbles = renderContactBubblesHtml(mergedRows, activeGrp.senderName);
-          if (threadEl.innerHTML !== nextBubbles) {
-            threadEl.innerHTML = nextBubbles;
+          const nextThreadSig = computeConversationSignature(mergedRows);
+          if (threadEl.getAttribute('data-thread-sig') !== nextThreadSig) {
+            threadEl.setAttribute('data-thread-sig', nextThreadSig);
+            threadEl.innerHTML = renderContactBubblesHtml(mergedRows, activeGrp.senderName);
           }
         }
 
@@ -2198,6 +2326,9 @@ function renderGroupedWhatsAppView(options = {}) {
           updateScrollBottomButtonVisibility(threadEl);
         }
       }
+    }
+    if (typeof window.syncWaShellViewportHeight === 'function') {
+      requestAnimationFrame(window.syncWaShellViewportHeight);
     }
     return;
   }
@@ -2230,12 +2361,24 @@ function renderGroupedWhatsAppView(options = {}) {
     </div>
   `;
 
+  const initialListBox = container.querySelector('.wa-chat-list-items');
+  if (initialListBox) {
+    bindChatListDelegation(initialListBox);
+    initialListBox.setAttribute('data-list-sig', buildSidebarSignature());
+  }
+
   if (activeGrp) {
     const newThread = container.querySelector(`[data-chat-thread="${CSS.escape(activeGrp.groupKey)}"]`);
     if (newThread) {
+      const ck = `${currentBotId}::${activeGrp.groupKey}`;
+      const mRows = mergeConversationLogs(activeGrp.items, state.conversationCache?.[ck] || []);
+      newThread.setAttribute('data-thread-sig', computeConversationSignature(mRows));
       newThread.scrollTop = newThread.scrollHeight;
       updateScrollBottomButtonVisibility(newThread);
     }
+  }
+  if (typeof window.syncWaShellViewportHeight === 'function') {
+    requestAnimationFrame(window.syncWaShellViewportHeight);
   }
 }
 

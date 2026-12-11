@@ -100,7 +100,11 @@
     }
     html.ui-mode-basic #tab-chat,
     body.ui-mode-basic #tab-chat {
-      display: block !important;
+      display: flex !important;
+      flex-direction: column !important;
+      flex: 1 1 auto !important;
+      min-height: 0 !important;
+      overflow: hidden !important;
     }
 
     /* Mode Basic disederhanakan: sembunyikan sidebar kiri & seluruh panel di atas navigasi chat */
@@ -110,8 +114,11 @@
     }
     html.ui-mode-basic .dashboard-grid,
     body.ui-mode-basic .dashboard-grid {
-      display: block !important;
-      grid-template-columns: 1fr !important;
+      display: flex !important;
+      flex-direction: column !important;
+      flex: 1 1 auto !important;
+      min-height: 0 !important;
+      overflow: hidden !important;
     }
     html.ui-mode-basic .dashboard-grid > main,
     body.ui-mode-basic .dashboard-grid > main {
