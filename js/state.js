@@ -49,6 +49,11 @@ window.AppState = {
   openChatBotId: '',
   loadingChatJid: '',
   chatUserScrolledUp: false,
+  UI_MODE: (localStorage.getItem('wa_dashboard_ui_mode_v1') === 'basic' ? 'basic' : 'pro'),
+  chatFilterStatus: 'all',
+  lastAutoSyncAtByBot: {},
+  lastKnownWaStatusByBot: {},
+  isAutoSyncingHistory: false,
   conversationCache: {}
 };
 /* === FORM_EDIT_GUARD_V1 === */
@@ -57,6 +62,7 @@ window.AppState = {
 
   const IGNORED_IDS = new Set([
     "chatSearchInput",
+    "waManualReplyComposer",
     "chatFilterSelect",
     "rulesSearchInput",
     "prSearchInput",

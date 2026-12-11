@@ -45,6 +45,126 @@
     })();
   </script>
   <!-- END PRE-PAINT AUTH GATE -->
+  <!-- UI MODE BASIC/PRO PRE-PAINT & STYLE -->
+  <style id="dashboardUiModeStyle">
+    .ui-mode-switcher {
+      display: inline-flex;
+      align-items: center;
+      background: rgba(15, 23, 42, 0.55);
+      border: 1px solid rgba(148, 163, 184, 0.35);
+      border-radius: 999px;
+      padding: 2px;
+      gap: 2px;
+    }
+    .ui-mode-btn {
+      border: 0 !important;
+      background: transparent !important;
+      color: #cbd5e1 !important;
+      font-size: 0.75rem !important;
+      font-weight: 600 !important;
+      padding: 4px 10px !important;
+      border-radius: 999px !important;
+      cursor: pointer;
+      line-height: 1.2 !important;
+      min-height: 24px !important;
+      transition: background 0.15s ease, color 0.15s ease;
+    }
+    .ui-mode-btn:hover {
+      color: #ffffff !important;
+      background: rgba(255, 255, 255, 0.08) !important;
+    }
+    .ui-mode-btn.active {
+      background: #10b981 !important;
+      color: #ffffff !important;
+      box-shadow: 0 1px 4px rgba(16, 185, 129, 0.35);
+    }
+
+    /* Mode Basic: hanya tampilkan tab Chat & Antrean */
+    html.ui-mode-basic .tab-nav,
+    body.ui-mode-basic .tab-nav {
+      display: none !important;
+    }
+    html.ui-mode-basic #tab-rules,
+    html.ui-mode-basic #tab-groups,
+    html.ui-mode-basic #tab-ai,
+    html.ui-mode-basic #tab-store,
+    html.ui-mode-basic #tab-broadcast,
+    html.ui-mode-basic #tab-profile,
+    body.ui-mode-basic #tab-rules,
+    body.ui-mode-basic #tab-groups,
+    body.ui-mode-basic #tab-ai,
+    body.ui-mode-basic #tab-store,
+    body.ui-mode-basic #tab-broadcast,
+    body.ui-mode-basic #tab-profile {
+      display: none !important;
+    }
+    html.ui-mode-basic #tab-chat,
+    body.ui-mode-basic #tab-chat {
+      display: block !important;
+    }
+
+    /* Mode Basic disederhanakan: sembunyikan sidebar kiri & seluruh panel di atas navigasi chat */
+    html.ui-mode-basic .feature-sidebar,
+    body.ui-mode-basic .feature-sidebar {
+      display: none !important;
+    }
+    html.ui-mode-basic .dashboard-grid,
+    body.ui-mode-basic .dashboard-grid {
+      display: block !important;
+      grid-template-columns: 1fr !important;
+    }
+    html.ui-mode-basic .dashboard-grid > main,
+    body.ui-mode-basic .dashboard-grid > main {
+      width: 100% !important;
+      max-width: 100% !important;
+    }
+    html.ui-mode-basic body > .server-bar,
+    html.ui-mode-basic .container > *:not(#dashboardSection) {
+      display: none !important;
+    }
+    html.ui-mode-basic .container {
+      padding-top: 10px !important;
+    }
+    html:not(.ui-mode-basic) .basic-only-subnav {
+      display: none !important;
+    }
+    #basicSettingsHost {
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+    #basicSettingsHost .server-bar {
+      border-radius: 10px;
+      padding: 10px 14px;
+    }
+    #basicSettingsHost .card {
+      margin-bottom: 0 !important;
+    }
+
+    @media (max-width: 768px) {
+      .server-bar > div:last-child > .ui-mode-switcher {
+        grid-column: 1 / -1;
+        width: 100%;
+        justify-content: center;
+        padding: 3px;
+      }
+      .server-bar > div:last-child > .ui-mode-switcher .ui-mode-btn {
+        flex: 1 1 50%;
+        text-align: center;
+        min-height: 30px !important;
+      }
+    }
+  </style>
+  <script>
+    (function () {
+      try {
+        var savedMode = localStorage.getItem('wa_dashboard_ui_mode_v1');
+        if (savedMode === 'basic') {
+          document.documentElement.classList.add('ui-mode-basic');
+        }
+      } catch (_) {}
+    })();
+  </script>
   <style id="mobileResponsiveFixStyle">
 /* === MOBILE_RESPONSIVE_AND_TOP_ACCOUNT_CLEANUP_START === */
 #multiAccountSummaryPill,
@@ -441,6 +561,121 @@
       });
     })();
   </script>
+  
+  <style id="hideSupplierBtnBasicStyle">
+    html.ui-mode-basic [data-supplier-contacts-btn],
+    body.ui-mode-basic [data-supplier-contacts-btn],
+    html.ui-mode-basic #supplierContactsBtn,
+    body.ui-mode-basic #supplierContactsBtn,
+    html.ui-mode-basic #supplierContactsFloatingBtn,
+    body.ui-mode-basic #supplierContactsFloatingBtn,
+    html.ui-mode-basic #btnSupplierContacts,
+    body.ui-mode-basic #btnSupplierContacts,
+    html.ui-mode-basic .supplier-contacts-fab,
+    body.ui-mode-basic .supplier-contacts-fab,
+    html.ui-mode-basic #sup-toast-box,
+    body.ui-mode-basic #sup-toast-box,
+    html.ui-mode-basic #sup-contacts-ui-styles,
+    body.ui-mode-basic #sup-contacts-ui-styles,
+    html.ui-mode-basic #sup-floating-trigger,
+    body.ui-mode-basic #sup-floating-trigger {
+      display: none !important;
+    }
+  </style>
+  <script id="tagSupplierBtnBasicScript">
+    (function () {
+      function tagSupplierButtons(rootNode) {
+        if (!rootNode || !rootNode.querySelectorAll) return false;
+        let found = false;
+        const candidates = rootNode.matches && rootNode.matches('button, a, [role="button"]')
+          ? [rootNode]
+          : Array.from(rootNode.querySelectorAll('button, a, [role="button"]'));
+        for (const el of candidates) {
+          if (/kontak\s+supplier/i.test(el.textContent || '')) {
+            el.setAttribute('data-supplier-contacts-btn', '1');
+            found = true;
+          }
+        }
+        return found;
+      }
+
+      function initSupplierBtnTagger() {
+        tagSupplierButtons(document.body);
+        if (!document.body || typeof MutationObserver === 'undefined') return;
+        const obs = new MutationObserver((mutations) => {
+          for (const m of mutations) {
+            for (const node of m.addedNodes) {
+              if (node && node.nodeType === 1) {
+                tagSupplierButtons(node);
+              }
+            }
+          }
+        });
+        obs.observe(document.body, { childList: true, subtree: true });
+      }
+
+      if (document.readyState === 'loading') {
+        document.addEventListener('DOMContentLoaded', initSupplierBtnTagger);
+      } else {
+        initSupplierBtnTagger();
+      }
+    })();
+  </script>
+  
+  <!-- BASIC_HEADER_POLISH_START -->
+  <style id="basicHeaderPolishStyle">
+    html.ui-mode-basic .container {
+      padding: 10px 14px 14px !important;
+      max-width: 100% !important;
+    }
+    html.ui-mode-basic .basic-chat-subnav {
+      display: flex;
+      align-items: center;
+      justify-content: flex-start;
+      gap: 8px;
+      padding: 8px 12px;
+      margin: 0 0 10px 0;
+      background: #ffffff;
+      border: 1px solid #e2e8f0;
+      border-radius: 10px;
+      box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04);
+    }
+    #chatHistoryCard > .card-header {
+      display: flex !important;
+      flex-direction: row !important;
+      align-items: center !important;
+      justify-content: space-between !important;
+      gap: 10px !important;
+      padding-bottom: 10px !important;
+      margin-bottom: 10px !important;
+      border-bottom: 1px solid #f1f5f9 !important;
+    }
+    #chatHistoryCard > .card-header h3 {
+      margin: 0 !important;
+      font-size: 1rem !important;
+      font-weight: 700 !important;
+      color: #0f172a !important;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+    html.ui-mode-basic .wa-shell {
+      height: calc(100vh - 142px) !important;
+      max-height: none !important;
+    }
+    @media (max-width: 768px) {
+      html.ui-mode-basic .container {
+        padding: 8px !important;
+      }
+      #chatHistoryCard > .card-header {
+        flex-wrap: wrap !important;
+      }
+      html.ui-mode-basic .wa-shell {
+        height: calc(100dvh - 155px) !important;
+      }
+    }
+  </style>
+  <!-- BASIC_HEADER_POLISH_END -->
 </head>
 <body>
 
@@ -528,6 +763,10 @@
       <span id="serverConnBadge" style="color: #fbbf24; margin-left: 6px;">Menghubungkan...</span>
     </div>
     <div style="display: flex; gap: 6px; align-items: center; flex-wrap: wrap;">
+      <div id="uiModeSwitcherGroup" class="ui-mode-switcher" role="group" aria-label="Mode Tampilan Dashboard" title="Pilih tampilan Basic (Chat & Antrean) atau Pro (Semua Fitur)">
+        <button type="button" id="btnUiModeBasic" class="ui-mode-btn" onclick="setDashboardUiMode('basic')">📱 Basic</button>
+        <button type="button" id="btnUiModePro" class="ui-mode-btn active" onclick="setDashboardUiMode('pro')">⚙️ Pro</button>
+      </div>
       <span id="topBarStorePill" class="sync-pill ai hidden">🏪 Toko</span>
       <span id="multiAccountSummaryPill" class="sync-pill ok hidden" style="display: none !important;">1 Akun WA</span>
       <button type="button" id="btnChangeApiSecret" class="secondary sm" onclick="changeServerApiSecret()">🔑 Ubah API Secret</button>
@@ -653,6 +892,15 @@
               <div id="groupedChatList">
                 <div style="font-size: 0.85rem; color: #64748b;">Belum ada riwayat chat untuk akun ini.</div>
               </div>
+            </div>
+
+            <!-- Pengaturan Akun, Engine, & Koneksi (Mode Basic) -->
+            <div id="basicSettingsCard" class="card hidden">
+              <div class="card-header">
+                <h3>⚙️ Pengaturan Akun, Engine &amp; Koneksi</h3>
+                <span class="sync-pill ok">Mode Basic</span>
+              </div>
+              <div id="basicSettingsHost"></div>
             </div>
           </section>
 

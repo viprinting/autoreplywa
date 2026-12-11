@@ -190,7 +190,11 @@ document.addEventListener('DOMContentLoaded', async () => {
   mountStoreVarToolbar('botFooterTextInput', 'botFooterLivePreview');
 
   // Pulihkan tab aktif terakhir
-  const savedTab = localStorage.getItem(window.ACTIVE_TAB_KEY) || 'tab-chat';
+  if (typeof window.initDashboardUiMode === 'function') {
+    window.initDashboardUiMode();
+  }
+  const isBasicUiMode = typeof window.getDashboardUiMode === 'function' && window.getDashboardUiMode() === 'basic';
+  const savedTab = isBasicUiMode ? 'tab-chat' : (localStorage.getItem(window.ACTIVE_TAB_KEY) || 'tab-chat');
   switchTab(savedTab);
 
   // Pada domain hosted, authProfile.js menangani inisialisasi sesi & poll pertama

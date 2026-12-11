@@ -1,5 +1,5 @@
 // ============================================================================
-// TAB 1: RIWAYAT CHAT, ANTREAN BANTUAN ADMIN, & BUKTI TRANSFER
+// TAB 1: RIWAYAT CHAT (WHATSAPP STYLE DESKTOP & MOBILE), ANTREAN, & TRANSFER
 // ============================================================================
 
 function injectTabChatStyles() {
@@ -7,24 +7,368 @@ function injectTabChatStyles() {
   const style = document.createElement('style');
   style.id = 'tabChatEnhancedStyles';
   style.textContent = `
-    .chat-thread-wrapper {
-      position: relative;
-      border: 1px solid #cbd5e1;
+    /* Bilah pintas cepat di atas tab-chat (sangat membantu di mode Basic & HP) */
+    .basic-chat-subnav {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      flex-wrap: wrap;
+      margin-bottom: 10px;
+      padding: 6px 8px;
+      background: #ffffff;
+      border: 1px solid #e2e8f0;
       border-radius: 10px;
+    }
+    .basic-subnav-btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 6px 12px;
+      border-radius: 999px;
+      border: 1px solid #cbd5e1;
+      background: #f8fafc;
+      color: #334155;
+      font-size: 0.8rem;
+      font-weight: 600;
+      cursor: pointer;
+      transition: all 0.15s ease;
+    }
+    .basic-subnav-btn:hover {
+      background: #f1f5f9;
+    }
+    .basic-subnav-btn.active {
+      background: #008069;
+      border-color: #008069;
+      color: #ffffff;
+    }
+    .basic-subnav-btn.active .sync-pill {
+      background: rgba(255, 255, 255, 0.22);
+      color: #ffffff;
+      border-color: transparent;
+    }
+
+    /* Sembunyikan filter grid lama karena sudah menyatu di sidebar WhatsApp */
+    #chatHistoryCard > .form-grid {
+      display: none !important;
+    }
+    #chatHistoryCard {
+      padding: 12px !important;
+    }
+
+    /* Kerangka Utama WhatsApp Split-Pane */
+    .wa-shell {
+      display: flex;
+      width: 100%;
+      height: 640px;
+      max-height: calc(100vh - 190px);
+      min-height: 480px;
+      border: 1px solid #d1d7db;
+      border-radius: 12px;
       overflow: hidden;
+      background: #ffffff;
+      box-shadow: 0 2px 10px rgba(15, 23, 42, 0.06);
+    }
+
+    /* Panel Kiri: Daftar Percakapan WhatsApp */
+    .wa-sidebar {
+      width: 345px;
+      min-width: 290px;
+      max-width: 380px;
+      display: flex;
+      flex-direction: column;
+      border-right: 1px solid #e9edef;
+      background: #ffffff;
+      flex-shrink: 0;
+    }
+    .wa-sidebar-top {
+      padding: 10px 12px;
+      background: #f0f2f5;
+      border-bottom: 1px solid #e9edef;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+    .wa-search-box {
+      position: relative;
+      display: flex;
+      align-items: center;
+      background: #ffffff;
+      border: 1px solid #dfe5e7;
+      border-radius: 8px;
+      padding: 0 10px;
+      height: 36px;
+    }
+    .wa-search-box:focus-within {
+      border-color: #00a884;
+    }
+    .wa-search-box input {
+      border: none !important;
+      outline: none !important;
+      background: transparent !important;
+      box-shadow: none !important;
+      width: 100%;
+      font-size: 0.84rem !important;
+      padding: 4px 6px !important;
+      color: #111b21;
+    }
+    .wa-filter-chips {
+      display: flex;
+      gap: 5px;
+      overflow-x: auto;
+      scrollbar-width: none;
+      padding-bottom: 1px;
+    }
+    .wa-filter-chips::-webkit-scrollbar {
+      display: none;
+    }
+    .wa-chip {
+      flex: 0 0 auto;
+      padding: 4px 10px;
+      border-radius: 999px;
+      border: none;
+      background: #e9edef;
+      color: #54656f;
+      font-size: 0.74rem;
+      font-weight: 600;
+      cursor: pointer;
+      white-space: nowrap;
+      transition: background 0.15s ease, color 0.15s ease;
+    }
+    .wa-chip:hover {
+      background: #dfe5e7;
+    }
+    .wa-chip.active {
+      background: #d9fdd3;
+      color: #008069;
+    }
+
+    .wa-chat-list-items {
+      flex: 1;
+      overflow-y: auto;
+      background: #ffffff;
+    }
+    .wa-chat-row {
+      display: flex;
+      align-items: center;
+      gap: 11px;
+      padding: 11px 14px;
+      border-bottom: 1px solid #f0f2f5;
+      cursor: pointer;
+      transition: background 0.12s ease;
+      user-select: none;
+    }
+    .wa-chat-row:hover {
+      background: #f5f6f6;
+    }
+    .wa-chat-row.is-active {
+      background: #f0f2f5;
+    }
+    .wa-avatar {
+      width: 44px;
+      height: 44px;
+      border-radius: 50%;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-weight: 700;
+      font-size: 0.92rem;
+      color: #ffffff;
+      flex-shrink: 0;
+      letter-spacing: 0.3px;
+    }
+    .wa-avatar.sm {
+      width: 38px;
+      height: 38px;
+      font-size: 0.84rem;
+    }
+    .wa-chat-row-body {
+      flex: 1;
+      min-width: 0;
+      display: flex;
+      flex-direction: column;
+      gap: 3px;
+    }
+    .wa-chat-row-top {
+      display: flex;
+      justify-content: space-between;
+      align-items: baseline;
+      gap: 6px;
+    }
+    .wa-chat-name {
+      font-size: 0.92rem;
+      font-weight: 600;
+      color: #111b21;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .wa-chat-time {
+      font-size: 0.71rem;
+      color: #667781;
+      white-space: nowrap;
+      flex-shrink: 0;
+    }
+    .wa-chat-row.has-waiting .wa-chat-time {
+      color: #00a884;
+      font-weight: 600;
+    }
+    .wa-chat-row-bottom {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 6px;
+    }
+    .wa-chat-preview {
+      font-size: 0.8rem;
+      color: #667781;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      flex: 1;
+      min-width: 0;
+    }
+    .wa-badge-takeover {
+      display: inline-flex;
+      align-items: center;
+      padding: 2px 7px;
+      border-radius: 999px;
+      background: #25d366;
+      color: #ffffff;
+      font-size: 0.67rem;
+      font-weight: 700;
+      white-space: nowrap;
+      flex-shrink: 0;
+    }
+    .wa-badge-count {
+      display: inline-flex;
+      align-items: center;
+      padding: 1px 6px;
+      border-radius: 999px;
+      background: #e9edef;
+      color: #54656f;
+      font-size: 0.67rem;
+      font-weight: 600;
+      flex-shrink: 0;
+    }
+
+    /* Panel Kanan: Ruang Percakapan WhatsApp */
+    .wa-main-pane {
+      flex: 1;
+      min-width: 0;
+      display: flex;
+      flex-direction: column;
       background: #efeae2;
-      margin-top: 8px;
+      position: relative;
+    }
+    .wa-empty-state {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      text-align: center;
+      padding: 28px;
+      background: #f0f2f5;
+      color: #54656f;
+      border-bottom: 5px solid #00a884;
+    }
+    .wa-chat-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      padding: 10px 14px;
+      background: #f0f2f5;
+      border-bottom: 1px solid #d1d7db;
+      flex-shrink: 0;
+      z-index: 2;
+    }
+    .wa-header-left {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      min-width: 0;
+      flex: 1;
+    }
+    .wa-back-btn {
+      display: none;
+      align-items: center;
+      justify-content: center;
+      width: 34px;
+      height: 34px;
+      border-radius: 50%;
+      border: none;
+      background: transparent;
+      color: #3b4a54;
+      font-size: 1.15rem;
+      font-weight: 700;
+      cursor: pointer;
+      flex-shrink: 0;
+      padding: 0;
+    }
+    .wa-back-btn:hover {
+      background: rgba(11, 20, 26, 0.08);
+    }
+    .wa-header-info {
+      min-width: 0;
+      flex: 1;
+    }
+    .wa-header-title {
+      font-size: 0.95rem;
+      font-weight: 700;
+      color: #111b21;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .wa-header-sub {
+      font-size: 0.75rem;
+      color: #667781;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .wa-header-actions {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      flex-shrink: 0;
+    }
+
+    /* Area Gelembung Pesan (Wallpaper Khas WhatsApp) */
+    .wa-thread-container {
+      position: relative;
+      flex: 1;
+      min-height: 0;
+      display: flex;
+      flex-direction: column;
+      background-color: #efeae2;
+      background-image: radial-gradient(rgba(11, 20, 26, 0.045) 1px, transparent 0);
+      background-size: 18px 18px;
     }
     .chat-thread-scroll {
+      flex: 1;
       display: flex !important;
       flex-direction: column !important;
       align-items: stretch !important;
-      gap: 8px !important;
-      max-height: 430px;
-      min-height: 140px;
+      gap: 6px !important;
       overflow-y: auto;
-      padding: 14px 12px;
-      background: #efeae2;
+      padding: 14px 18px;
+      max-height: none !important;
+      min-height: 0 !important;
+      background: transparent !important;
+    }
+    .wa-date-divider {
+      align-self: center;
+      background: rgba(255, 255, 255, 0.92);
+      color: #54656f;
+      font-size: 0.72rem;
+      font-weight: 600;
+      padding: 4px 12px;
+      border-radius: 8px;
+      margin: 6px 0;
+      box-shadow: 0 1px 1px rgba(11, 20, 26, 0.08);
+      text-transform: capitalize;
     }
     .msg-bubble {
       display: flex !important;
@@ -34,56 +378,65 @@ function injectTabChatStyles() {
       max-height: none !important;
       flex: 0 0 auto !important;
       width: fit-content;
-      max-width: 78%;
-      padding: 8px 12px !important;
-      border-radius: 10px;
-      font-size: 0.86rem;
-      line-height: 1.45;
-      color: #1e293b;
+      max-width: 74%;
+      padding: 7px 11px 6px !important;
+      border-radius: 9px;
+      font-size: 0.87rem;
+      line-height: 1.42;
+      color: #111b21;
       word-break: break-word;
       white-space: pre-wrap;
-      box-shadow: 0 1px 2px rgba(15, 23, 42, 0.08);
+      box-shadow: 0 1px 0.5px rgba(11, 20, 26, 0.13);
+      position: relative;
     }
     .msg-bubble.in {
       align-self: flex-start !important;
       background: #ffffff !important;
-      border: 1px solid #e2e8f0;
+      border: none !important;
       border-top-left-radius: 2px;
     }
     .msg-bubble.out {
       align-self: flex-end !important;
-      background: #dcf8c6 !important;
-      border: 1px solid #bbf7d0;
+      background: #d9fdd3 !important;
+      border: none !important;
       border-top-right-radius: 2px;
     }
     .msg-bubble.out.is-admin-note {
       background: #e0f2fe !important;
-      border-color: #bae6fd;
     }
-    .msg-meta {
+    .msg-sender-tag {
+      font-size: 0.71rem;
+      font-weight: 700;
+      color: #008069;
+      margin-bottom: 2px;
+    }
+    .msg-bubble.out.is-admin-note .msg-sender-tag {
+      color: #0369a1;
+    }
+    .msg-footer-meta {
       display: flex;
-      justify-content: space-between;
+      justify-content: flex-end;
       align-items: center;
-      gap: 10px;
-      font-size: 0.72rem;
-      color: #64748b;
-      margin-bottom: 4px;
-      white-space: nowrap;
+      gap: 4px;
+      font-size: 0.68rem;
+      color: #667781;
+      margin-top: 3px;
+      line-height: 1;
     }
     .log-type-badge {
       display: inline-block;
-      padding: 1px 6px;
-      border-radius: 999px;
-      background: rgba(15, 23, 42, 0.07);
-      color: #334155;
-      font-size: 0.68rem;
+      padding: 1px 5px;
+      border-radius: 4px;
+      background: rgba(11, 20, 26, 0.06);
+      color: #54656f;
+      font-size: 0.64rem;
       font-weight: 600;
     }
     .msg-unanswered-tag {
       display: inline-block;
       margin-top: 4px;
-      font-size: 0.72rem;
-      color: #b45309;
+      font-size: 0.7rem;
+      color: #92400e;
       background: #fef3c7;
       padding: 2px 7px;
       border-radius: 6px;
@@ -91,24 +444,138 @@ function injectTabChatStyles() {
     }
     .chat-scroll-bottom-btn {
       position: absolute;
-      right: 14px;
-      bottom: 12px;
-      z-index: 5;
-      padding: 5px 11px;
-      border-radius: 999px;
-      font-size: 0.75rem;
-      box-shadow: 0 2px 6px rgba(0, 0, 0, 0.18);
-    }
-    .inline-reply-row {
-      display: flex;
-      gap: 8px;
-      margin-top: 8px;
+      right: 16px;
+      bottom: 14px;
+      z-index: 6;
+      width: 38px;
+      height: 38px;
+      padding: 0;
+      border-radius: 50%;
+      border: 1px solid #e2e8f0;
+      background: #ffffff;
+      color: #54656f;
+      font-size: 1rem;
+      display: inline-flex;
       align-items: center;
+      justify-content: center;
+      box-shadow: 0 2px 8px rgba(11, 20, 26, 0.18);
+      cursor: pointer;
     }
-    .inline-reply-row input {
+    .chat-scroll-bottom-btn.hidden {
+      display: none !important;
+    }
+
+    /* Bilah Ketik Pesan Bawah (WhatsApp Composer) */
+    .wa-composer-bar {
+      display: flex;
+      align-items: flex-end;
+      gap: 8px;
+      padding: 8px 12px;
+      background: #f0f2f5;
+      border-top: 1px solid #d1d7db;
+      flex-shrink: 0;
+    }
+    .wa-composer-input-wrap {
       flex: 1;
       min-width: 0;
+      background: #ffffff;
+      border-radius: 20px;
+      padding: 7px 14px;
+      border: 1px solid #dfe5e7;
+      display: flex;
+      align-items: center;
     }
+    .wa-composer-input-wrap:focus-within {
+      border-color: #00a884;
+    }
+    .wa-composer-textarea {
+      width: 100% !important;
+      border: none !important;
+      outline: none !important;
+      background: transparent !important;
+      box-shadow: none !important;
+      resize: none !important;
+      font-family: inherit !important;
+      font-size: 0.9rem !important;
+      line-height: 1.38 !important;
+      max-height: 110px !important;
+      min-height: 22px !important;
+      padding: 0 !important;
+      margin: 0 !important;
+      color: #111b21 !important;
+      overflow-y: auto;
+    }
+    .wa-send-btn {
+      width: 42px;
+      height: 42px;
+      min-width: 42px;
+      border-radius: 50% !important;
+      border: none !important;
+      background: #00a884 !important;
+      color: #ffffff !important;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      padding: 0 !important;
+      box-shadow: 0 1px 3px rgba(0, 0, 0, 0.18);
+      transition: background 0.15s ease, transform 0.1s ease;
+    }
+    .wa-send-btn:hover {
+      background: #008f72 !important;
+    }
+    .wa-send-btn:active {
+      transform: scale(0.95);
+    }
+    .wa-send-btn:disabled {
+      opacity: 0.55;
+      cursor: not-allowed;
+    }
+
+    /* Mode Tampilan Layar Penuh Mobile (Persis Aplikasi WhatsApp di HP) */
+    @media (max-width: 768px) {
+      #chatHistoryCard {
+        padding: 8px !important;
+      }
+      .wa-shell {
+        height: calc(100dvh - 185px);
+        min-height: 450px;
+        max-height: none;
+        border-radius: 10px;
+      }
+      .wa-sidebar {
+        width: 100% !important;
+        max-width: 100% !important;
+        min-width: 0 !important;
+        border-right: none;
+      }
+      .wa-shell.has-open-chat .wa-sidebar {
+        display: none !important;
+      }
+      .wa-shell:not(.has-open-chat) .wa-main-pane {
+        display: none !important;
+      }
+      .wa-shell.has-open-chat .wa-main-pane {
+        display: flex !important;
+        width: 100% !important;
+      }
+      .wa-back-btn {
+        display: inline-flex !important;
+      }
+      .chat-thread-scroll {
+        padding: 10px 10px !important;
+      }
+      .msg-bubble {
+        max-width: 86% !important;
+        font-size: 0.88rem !important;
+      }
+      .wa-header-actions button {
+        padding: 5px 8px !important;
+        font-size: 0.74rem !important;
+      }
+    }
+
+    /* Bukti Transfer Cards & Modal */
     .transfer-card-grid {
       display: flex;
       justify-content: space-between;
@@ -130,12 +597,6 @@ function injectTabChatStyles() {
       overflow: hidden;
       cursor: zoom-in;
       flex-shrink: 0;
-      transition: transform 0.15s ease, box-shadow 0.15s ease, border-color 0.15s ease;
-    }
-    .transfer-proof-preview-box:hover {
-      transform: translateY(-1px);
-      border-color: #0284c7;
-      box-shadow: 0 4px 12px rgba(2, 132, 199, 0.16);
     }
     .transfer-proof-preview-box img.transfer-thumb {
       width: 118px !important;
@@ -221,12 +682,12 @@ function injectTabChatStyles() {
 function renderDeliveryCheckIcon(rawStatus) {
   const st = String(rawStatus || 'sent').trim().toLowerCase();
   if (st === 'read' || st === 'played' || st === '4' || st === '5') {
-    return `<span title="Sudah dibaca" style="display:inline-flex;align-items:center;color:#0284c7;margin-left:3px;vertical-align:middle;"><svg width="15" height="11" viewBox="0 0 16 11" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M1.5 5.8L4.6 9L10.8 2"/><path d="M6.2 6.2L8.8 9L14.8 2"/></svg></span>`;
+    return `<span title="Sudah dibaca" style="display:inline-flex;align-items:center;color:#53bdeb;margin-left:2px;"><svg width="15" height="11" viewBox="0 0 16 11" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M1.5 5.8L4.6 9L10.8 2"/><path d="M6.2 6.2L8.8 9L14.8 2"/></svg></span>`;
   }
   if (st === 'delivered' || st === '3') {
-    return `<span title="Terkirim ke perangkat penerima" style="display:inline-flex;align-items:center;color:#64748b;margin-left:3px;vertical-align:middle;"><svg width="15" height="11" viewBox="0 0 16 11" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M1.5 5.8L4.6 9L10.8 2"/><path d="M6.2 6.2L8.8 9L14.8 2"/></svg></span>`;
+    return `<span title="Terkirim ke perangkat penerima" style="display:inline-flex;align-items:center;color:#667781;margin-left:2px;"><svg width="15" height="11" viewBox="0 0 16 11" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M1.5 5.8L4.6 9L10.8 2"/><path d="M6.2 6.2L8.8 9L14.8 2"/></svg></span>`;
   }
-  return `<span title="Terkirim" style="display:inline-flex;align-items:center;color:#64748b;margin-left:3px;vertical-align:middle;"><svg width="12" height="11" viewBox="0 0 12 11" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M1.5 5.8L4.6 9L10.5 2"/></svg></span>`;
+  return `<span title="Terkirim" style="display:inline-flex;align-items:center;color:#667781;margin-left:2px;"><svg width="12" height="11" viewBox="0 0 12 11" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M1.5 5.8L4.6 9L10.5 2"/></svg></span>`;
 }
 
 function formatChatTime(rawTs) {
@@ -242,6 +703,79 @@ function formatChatTime(rawTs) {
       minute: '2-digit'
     }) + ' WITA'
   );
+}
+
+function formatWaBubbleClock(rawTs) {
+  if (!rawTs) return '';
+  const d = new Date(rawTs);
+  if (Number.isNaN(d.getTime())) return '';
+  return d.toLocaleTimeString('id-ID', {
+    timeZone: 'Asia/Makassar',
+    hour: '2-digit',
+    minute: '2-digit'
+  });
+}
+
+function formatWaListTimestamp(rawTs) {
+  if (!rawTs) return '';
+  const d = new Date(rawTs);
+  if (Number.isNaN(d.getTime())) return '';
+  const now = new Date();
+  const fmtDate = (dt) =>
+    dt.toLocaleDateString('id-ID', { timeZone: 'Asia/Makassar', year: 'numeric', month: '2-digit', day: '2-digit' });
+  if (fmtDate(d) === fmtDate(now)) {
+    return formatWaBubbleClock(rawTs);
+  }
+  const yesterday = new Date(now.getTime() - 86400000);
+  if (fmtDate(d) === fmtDate(yesterday)) {
+    return 'Kemarin';
+  }
+  return d.toLocaleDateString('id-ID', {
+    timeZone: 'Asia/Makassar',
+    day: '2-digit',
+    month: '2-digit',
+    year: '2-digit'
+  });
+}
+
+function formatWaDateDivider(rawTs) {
+  if (!rawTs) return '';
+  const d = new Date(rawTs);
+  if (Number.isNaN(d.getTime())) return '';
+  const now = new Date();
+  const fmtKey = (dt) =>
+    dt.toLocaleDateString('id-ID', { timeZone: 'Asia/Makassar', year: 'numeric', month: '2-digit', day: '2-digit' });
+  if (fmtKey(d) === fmtKey(now)) return 'Hari Ini';
+  const yesterday = new Date(now.getTime() - 86400000);
+  if (fmtKey(d) === fmtKey(yesterday)) return 'Kemarin';
+  return d.toLocaleDateString('id-ID', {
+    timeZone: 'Asia/Makassar',
+    weekday: 'long',
+    day: 'numeric',
+    month: 'short',
+    year: 'numeric'
+  });
+}
+
+function getWaAvatarColor(seedStr) {
+  const palette = ['#00a884', '#0284c7', '#7c3aed', '#d97706', '#059669', '#db2777', '#2563eb', '#0d9488'];
+  const s = String(seedStr || 'wa');
+  let h = 0;
+  for (let i = 0; i < s.length; i++) {
+    h = (h * 31 + s.charCodeAt(i)) >>> 0;
+  }
+  return palette[h % palette.length];
+}
+
+function getWaInitials(name, fallbackNum) {
+  const clean = String(name || '').replace(/[^\p{L}\p{N}\s]/gu, '').trim();
+  if (clean && !/^\d+$/.test(clean)) {
+    const words = clean.split(/\s+/).filter(Boolean);
+    if (words.length >= 2) return (words[0][0] + words[1][0]).toUpperCase();
+    return clean.slice(0, 2).toUpperCase();
+  }
+  const digits = String(fallbackNum || clean || '').replace(/\D/g, '');
+  return digits ? digits.slice(-2) : 'WA';
 }
 
 function normalizePhoneLabel(rawVal) {
@@ -262,8 +796,8 @@ function getContactGroupKey(row) {
 
 function stripMediaTags(t) {
   return String(t || '')
-    .replace(/\[IMG:[^\]]+\]/g, '[Gambar] ')
-    .replace(/\[FILE:[^\]|]+(?:\|([^\]]+))?\]/g, (_, n) => `${n || 'File'} `)
+    .replace(/\[IMG:[^\]]+\]/g, '📷 Gambar ')
+    .replace(/\[FILE:[^\]|]+(?:\|([^\]]+))?\]/g, (_, n) => `📎 ${n || 'File'} `)
     .replace(/\s+/g, ' ')
     .trim();
 }
@@ -281,9 +815,9 @@ function renderTextWithMediaTags(t) {
     if (pre) out += `<div>${escapeHtml(pre)}</div>`;
     const fullMediaUrl = resolveMediaFullUrl(m[2]);
     if (m[1] === 'FILE') {
-      out += `<div class=${q}msg-media-wrap${q}><a href=${q}${escapeHtml(fullMediaUrl)}${q} target=${q}_blank${q} rel=${q}noopener noreferrer${q} class=${q}msg-media-link${q}>${escapeHtml(m[3] || 'Unduh Lampiran')}</a></div>`;
+      out += `<div class=${q}msg-media-wrap${q}><a href=${q}${escapeHtml(fullMediaUrl)}${q} target=${q}_blank${q} rel=${q}noopener noreferrer${q} class=${q}msg-media-link${q}>📎 ${escapeHtml(m[3] || 'Unduh Lampiran')}</a></div>`;
     } else {
-      out += `<div class=${q}msg-media-wrap${q}><img src=${q}${escapeHtml(fullMediaUrl)}${q} alt=${q}Gambar${q} class=${q}msg-media-img${q} style=${q}cursor:zoom-in;max-width:230px;border-radius:8px${q} onclick=${q}window.open(this.src)${q} /></div>`;
+      out += `<div class=${q}msg-media-wrap${q}><img src=${q}${escapeHtml(fullMediaUrl)}${q} alt=${q}Gambar${q} class=${q}msg-media-img${q} style=${q}cursor:zoom-in;max-width:240px;border-radius:8px;margin-top:3px${q} onclick=${q}openTransferProofModal(this.src, 'Lampiran Gambar Chat')${q} /></div>`;
     }
     last = m.index + m[0].length;
   }
@@ -293,7 +827,52 @@ function renderTextWithMediaTags(t) {
   return out;
 }
 
+function ensureBasicChatSubnavBar(chatCount, queueCount, transferCount) {
+  const tabChat = document.getElementById('tab-chat');
+  if (!tabChat) return;
+  let bar = document.getElementById('basicChatSubnavBar');
+  if (!bar) {
+    bar = document.createElement('div');
+    bar.id = 'basicChatSubnavBar';
+    bar.className = 'basic-chat-subnav';
+    tabChat.prepend(bar);
+  }
+  const state = window.AppState || {};
+  const cCount = typeof chatCount === 'number' ? chatCount : Number(state._lastChatCountBadge || 0);
+  const qCount = typeof queueCount === 'number' ? queueCount : Number(state._lastQueueCountBadge || 0);
+  const tCount = typeof transferCount === 'number' ? transferCount : Number(state._lastTransferCountBadge || 0);
+  const activeCard = state.activeFeatureByTab?.['tab-chat'] || 'chatHistoryCard';
+
+  bar.innerHTML = `
+    <button type="button" class="basic-subnav-btn ${activeCard === 'chatHistoryCard' ? 'active' : ''}" onclick="focusFeatureCard('chatHistoryCard', 'tab-chat')">
+      <span>💬 Chat WA</span>
+      <span class="sync-pill ok">${cCount}</span>
+    </button>
+    <button type="button" class="basic-subnav-btn ${activeCard === 'adminQueueCard' ? 'active' : ''}" onclick="focusFeatureCard('adminQueueCard', 'tab-chat')">
+      <span>🙋 Antrean Admin</span>
+      <span class="sync-pill ${qCount > 0 ? 'ai' : 'ok'}">${qCount}</span>
+    </button>
+    <button type="button" class="basic-subnav-btn ${activeCard === 'heldTransfersCard' ? 'active' : ''}" onclick="focusFeatureCard('heldTransfersCard', 'tab-chat')">
+      <span>🧾 Bukti Transfer</span>
+      <span class="sync-pill ${tCount > 0 ? 'ai' : 'ok'}">${tCount}</span>
+    </button>
+    <button type="button" class="basic-subnav-btn basic-only-subnav ${activeCard === 'basicSettingsCard' ? 'active' : ''}" onclick="focusFeatureCard('basicSettingsCard', 'tab-chat')">
+      <span>⚙️ Setting</span>
+    </button>
+  `;
+}
+
+function refreshBasicChatSubnavBar() {
+  ensureBasicChatSubnavBar();
+}
+window.refreshBasicChatSubnavBar = refreshBasicChatSubnavBar;
+
 function syncTabChatSidebarBadges({ chatCount, queueCount, transferCount } = {}) {
+  const state = window.AppState || {};
+  if (typeof chatCount === 'number') state._lastChatCountBadge = chatCount;
+  if (typeof queueCount === 'number') state._lastQueueCountBadge = queueCount;
+  if (typeof transferCount === 'number') state._lastTransferCountBadge = transferCount;
+
   const applyCount = (selectors, val) => {
     if (typeof val !== 'number') return;
     for (const sel of selectors) {
@@ -304,6 +883,12 @@ function syncTabChatSidebarBadges({ chatCount, queueCount, transferCount } = {})
   applyCount(['#chatHistoryCountBadge', '#navChatHistoryCount', '[data-nav-count="chat"]'], chatCount);
   applyCount(['#adminQueueCountBadge', '#navAdminQueueCount', '[data-nav-count="queue"]'], queueCount);
   applyCount(['#heldTransfersCountBadge', '#navHeldTransfersCount', '[data-nav-count="transfer"]'], transferCount);
+
+  ensureBasicChatSubnavBar(
+    Number(state._lastChatCountBadge || 0),
+    Number(state._lastQueueCountBadge || 0),
+    Number(state._lastTransferCountBadge || 0)
+  );
 }
 
 // ============================================================================
@@ -391,31 +976,16 @@ function renderAdminQueue() {
 async function openChatFromQueue(jid, phone) {
   if (typeof window.focusFeatureCard === 'function') {
     window.focusFeatureCard('chatHistoryCard', 'tab-chat');
-  } else {
-    const historyNavBtn =
-      document.querySelector('[data-chat-subtab="history"]') ||
-      Array.from(document.querySelectorAll('button, .nav-item, .subtab-btn')).find((el) =>
-        /riwayat\s+chat/i.test(el.textContent || '')
-      );
-    if (historyNavBtn && typeof historyNavBtn.click === 'function') {
-      historyNavBtn.click();
-    }
   }
-
+  window.AppState.chatFilterStatus = 'all';
   const searchInput = document.getElementById('chatSearchInput');
   if (searchInput) searchInput.value = '';
-  const filterSelect = document.getElementById('chatFilterSelect');
-  if (filterSelect) filterSelect.value = 'all';
 
   const groupKey = getContactGroupKey({ sender_jid: jid, sender_number: phone });
-  if (window.AppState.openChatJid !== groupKey) {
-    await toggleContactChat(groupKey);
-  } else {
-    renderGroupedWhatsAppView({ forceScrollBottom: true });
-  }
+  await selectWhatsAppChat(groupKey, true);
 
   requestAnimationFrame(() => {
-    const inputEl = document.querySelector('[data-active-reply-input="1"]');
+    const inputEl = document.getElementById('waManualReplyComposer');
     if (inputEl) inputEl.focus();
   });
 }
@@ -754,7 +1324,7 @@ async function rejectPendingTransfer(id) {
 }
 
 // ============================================================================
-// RIWAYAT CHAT PER KONTAK (ACCORDION + SCROLL + BALAS MANUAL)
+// RIWAYAT CHAT WHATSAPP (SPLIT-PANE DESKTOP & FULLSCREEN MOBILE APP)
 // ============================================================================
 function updateScrollBottomButtonVisibility(threadEl) {
   if (!threadEl) return;
@@ -762,8 +1332,8 @@ function updateScrollBottomButtonVisibility(threadEl) {
   const isScrolledUp = distFromBottom > 60;
   window.AppState.chatUserScrolledUp = isScrolledUp;
 
-  const wrapper = threadEl.closest('.chat-thread-wrapper');
-  const btn = wrapper ? wrapper.querySelector('.chat-scroll-bottom-btn') : null;
+  const container = threadEl.closest('.wa-thread-container');
+  const btn = container ? container.querySelector('.chat-scroll-bottom-btn') : null;
   if (btn) {
     btn.classList.toggle('hidden', !isScrolledUp);
   }
@@ -788,8 +1358,8 @@ function scrollOpenChatToBottom(jid, smooth = false) {
       threadEl.scrollTop = threadEl.scrollHeight;
     }
 
-    const wrapper = threadEl.closest('.chat-thread-wrapper');
-    const btn = wrapper ? wrapper.querySelector('.chat-scroll-bottom-btn') : null;
+    const container = threadEl.closest('.wa-thread-container');
+    const btn = container ? container.querySelector('.chat-scroll-bottom-btn') : null;
     if (btn) btn.classList.add('hidden');
   });
 }
@@ -839,12 +1409,12 @@ async function fetchConversationMessagesFromApi(groupKeyOrJid, forceRefresh = fa
 
   try {
     const res = await apiFetch(
-      `/api/conversations/${encodeURIComponent(apiJid)}?bot_id=${encodeURIComponent(botId)}&limit=300`
+      `/api/conversations/${encodeURIComponent(apiJid)}?bot_id=${encodeURIComponent(botId)}&limit=400`
     );
     const messages = Array.isArray(res?.messages) ? res.messages : [];
     state.conversationCache[cacheKey] = messages;
   } catch (_) {
-    // Fallback tetap menggunakan data dari rawLogsCache
+    // Tetap gunakan data dari rawLogsCache jika offline sementara
   } finally {
     if (state.loadingChatJid === cleanKey) {
       state.loadingChatJid = '';
@@ -856,24 +1426,42 @@ async function fetchConversationMessagesFromApi(groupKeyOrJid, forceRefresh = fa
   }
 }
 
-async function toggleContactChat(groupKeyOrJid) {
+async function selectWhatsAppChat(groupKeyOrJid, forceScroll = true) {
   const state = window.AppState;
   const targetKey = String(groupKeyOrJid || '').trim();
-
-  if (!targetKey || state.openChatJid === targetKey) {
-    state.openChatJid = '';
-    state.loadingChatJid = '';
-    state.chatUserScrolledUp = false;
-    renderGroupedWhatsAppView();
-    return;
-  }
+  if (!targetKey) return;
 
   state.openChatJid = targetKey;
   state.openChatBotId = state.ACTIVE_BOT_ID || 'bot_utama';
   state.chatUserScrolledUp = false;
 
-  renderGroupedWhatsAppView({ forceScrollBottom: true });
+  renderGroupedWhatsAppView({ forceScrollBottom: forceScroll });
   await fetchConversationMessagesFromApi(targetKey, true);
+}
+
+function closeActiveWhatsAppChat() {
+  const state = window.AppState;
+  state.openChatJid = '';
+  state.loadingChatJid = '';
+  state.chatUserScrolledUp = false;
+  renderGroupedWhatsAppView();
+}
+
+async function toggleContactChat(groupKeyOrJid) {
+  const state = window.AppState;
+  const targetKey = String(groupKeyOrJid || '').trim();
+  if (!targetKey || state.openChatJid === targetKey) {
+    closeActiveWhatsAppChat();
+    return;
+  }
+  await selectWhatsAppChat(targetKey, true);
+}
+
+function setWaChatFilter(nextFilter) {
+  window.AppState.chatFilterStatus = String(nextFilter || 'all');
+  const sel = document.getElementById('chatFilterSelect');
+  if (sel) sel.value = window.AppState.chatFilterStatus;
+  renderGroupedWhatsAppView();
 }
 
 function buildMediaAttachmentHtml(row) {
@@ -893,9 +1481,13 @@ function buildMediaAttachmentHtml(row) {
   if (isImage) {
     return `
       <div class="msg-media-wrap">
-        <a href="${escapeHtml(fullUrl)}" target="_blank" rel="noopener noreferrer">
-          <img src="${escapeHtml(fullUrl)}" alt="${escapeHtml(label)}" class="msg-media-img" />
-        </a>
+        <img
+          src="${escapeHtml(fullUrl)}"
+          alt="${escapeHtml(label)}"
+          class="msg-media-img"
+          style="cursor: zoom-in; max-width: 240px; border-radius: 8px;"
+          onclick="openTransferProofModal(this.src, '${escapeHtml(label).replace(/'/g, '&#39;')}')"
+        />
         <div class="msg-media-caption">🖼️ ${escapeHtml(label)}${typeBadge}</div>
       </div>
     `;
@@ -921,6 +1513,7 @@ function renderContactBubblesHtml(rows, senderName) {
 
   const parts = [];
   const seenOutBubbles = [];
+  let lastDateLabel = '';
 
   for (let i = 0; i < sorted.length; i++) {
     const m = sorted[i];
@@ -928,10 +1521,18 @@ function renderContactBubblesHtml(rows, senderName) {
     const outText = String(m.reply || '')
       .replace(/\[(?:ALIHKAN_ADMIN|TERUSKAN_KE_ADMIN)(?:\s*:[^\]]*)?\]/gi, '')
       .trim();
-    const inTime = formatChatTime(m.incoming_at || m.created_at);
-    const outTime = formatChatTime(m.created_at || m.incoming_at);
-    const logType = String(m.log_type || 'bot_reply').trim();
+    const rawInTs = m.incoming_at || m.created_at;
+    const rawOutTs = m.created_at || m.incoming_at;
+    const inClock = formatWaBubbleClock(rawInTs);
+    const outClock = formatWaBubbleClock(rawOutTs);
+    const dateLabel = formatWaDateDivider(rawInTs || rawOutTs);
 
+    if (dateLabel && dateLabel !== lastDateLabel) {
+      lastDateLabel = dateLabel;
+      parts.push(`<div class="wa-date-divider">${escapeHtml(dateLabel)}</div>`);
+    }
+
+    const logType = String(m.log_type || 'bot_reply').trim();
     const isAdminReplyBubble =
       logType === 'admin_reply' ||
       String(m.provider || '').trim().toLowerCase() === 'admin' ||
@@ -947,50 +1548,50 @@ function renderContactBubblesHtml(rows, senderName) {
     );
     const isUnanswered = (!outText && !hasLaterReply) || (logType === 'unanswered' && !hasLaterReply);
 
-    // 1. Pesan masuk dari pelanggan (bubble kiri)
+    // 1. Pesan masuk dari pelanggan (bubble kiri putih khas WA)
     if (inText || (!outText && mediaHtml)) {
       parts.push(`
         <div class="msg-bubble in">
-          <div class="msg-meta">
-            <span>👤 ${escapeHtml(senderName)}</span>
-            <span>${escapeHtml(inTime)}</span>
-          </div>
           ${inText ? renderTextWithMediaTags(inText) : ''}
           ${mediaHtml}
           ${isUnanswered ? `<span class="msg-unanswered-tag">⏳ Menunggu balasan</span>` : ''}
+          <div class="msg-footer-meta">
+            <span>${escapeHtml(inClock)}</span>
+          </div>
         </div>
       `);
     }
 
-    // 2. Balasan dari bot / admin (bubble kanan)
+    // 2. Balasan dari bot / admin (bubble kanan hijau khas WA)
     if (outText) {
       const isAdminSender =
         isAdminReplyBubble ||
         /^admin/i.test(logType) ||
         String(m.provider || '').trim().toLowerCase() === 'admin';
       const normOut = outText.replace(/\s+/g, ' ').trim();
-      const outMs = new Date(m.created_at || m.incoming_at || 0).getTime() || 0;
+      const outMs = new Date(rawOutTs || 0).getTime() || 0;
       if (!isAdminSender && seenOutBubbles.some((s) => s.norm === normOut && Math.abs(outMs - s.ts) < 180000)) continue;
       if (!isAdminSender) seenOutBubbles.push({ norm: normOut, ts: outMs });
 
-      const senderLabel = isAdminSender ? '👨‍💼 Admin' : '🤖 Balasan';
-      const badgeLabel = isAdminSender && logType === 'bot_reply' ? 'admin_reply' : logType;
+      const senderLabel = isAdminSender ? '👨‍💼 Admin' : '🤖 Bot AI';
+      const badgeLabel = isAdminSender && logType === 'bot_reply' ? 'admin' : logType;
 
       parts.push(`
         <div class="msg-bubble out ${isAdminSender ? 'is-admin-note' : ''}">
-          <div class="msg-meta">
-            <span>${senderLabel} <span class="log-type-badge">${escapeHtml(badgeLabel)}</span></span>
-            <span style="display:inline-flex;align-items:center;">${escapeHtml(outTime)}${renderDeliveryCheckIcon(m.delivery_status)}</span>
-          </div>
+          <div class="msg-sender-tag">${senderLabel} <span class="log-type-badge">${escapeHtml(badgeLabel)}</span></div>
           ${renderTextWithMediaTags(outText)}
           ${!inText ? mediaHtml : ''}
+          <div class="msg-footer-meta">
+            <span>${escapeHtml(outClock)}</span>
+            ${renderDeliveryCheckIcon(m.delivery_status)}
+          </div>
         </div>
       `);
     }
   }
 
   if (parts.length === 0) {
-    return `<div style="font-size: 0.83rem; color: #64748b; text-align: center; padding: 12px;">Belum ada isi pesan untuk kontak ini.</div>`;
+    return `<div style="font-size: 0.83rem; color: #54656f; text-align: center; padding: 18px; background: rgba(255,255,255,0.85); border-radius: 10px; align-self: center; margin-top: 20px;">Belum ada isi pesan untuk kontak ini.</div>`;
   }
   return parts.join('');
 }
@@ -1009,6 +1610,85 @@ function isGenericSenderLabel(rawName, cleanNum) {
   return false;
 }
 
+function autoResizeWaComposer(el) {
+  if (!el) return;
+  el.style.height = 'auto';
+  el.style.height = Math.min(110, Math.max(22, el.scrollHeight)) + 'px';
+}
+
+function handleWaComposerKeydown(e, targetJid) {
+  if (e.key === 'Enter' && !e.shiftKey) {
+    e.preventDefault();
+    sendManualChatReply(targetJid, 'waManualReplyComposer');
+  }
+}
+
+function getCachedDeviceContacts(botId) {
+  const state = window.AppState || {};
+  const id = String(botId || state.ACTIVE_BOT_ID || 'bot_utama').trim();
+  if (Array.isArray(state.waContactsCache?.[id])) return state.waContactsCache[id];
+  if (Array.isArray(state.contactsCache)) return state.contactsCache;
+  return [];
+}
+
+function ensureAutoDeviceContactsLoaded(botId, force = false) {
+  const state = window.AppState;
+  if (!state) return;
+  const id = String(botId || state.ACTIVE_BOT_ID || 'bot_utama').trim();
+  state.waContactsCache = state.waContactsCache || {};
+  state._contactsLastFetchedAt = state._contactsLastFetchedAt || {};
+  state._contactsFetchingByBot = state._contactsFetchingByBot || {};
+
+  if (state._contactsFetchingByBot[id]) return;
+  const lastAt = Number(state._contactsLastFetchedAt[id] || 0);
+  const hasCache = Array.isArray(state.waContactsCache[id]);
+  if (!force && hasCache && Date.now() - lastAt < 30000) return;
+
+  state._contactsFetchingByBot[id] = true;
+  apiFetch(`/api/contacts?bot_id=${encodeURIComponent(id)}`)
+    .then(async (res) => {
+      let contacts = Array.isArray(res?.contacts) ? res.contacts : [];
+      const waStatus = String(state.latestBotConfig?.status || '');
+      const hasDeviceSource = contacts.some(
+        (c) => c && (c.source === 'device_contact' || c.source === 'contacts')
+      );
+      if (!hasDeviceSource && waStatus === 'connected' && !state._autoDeviceSyncAttempted?.[id]) {
+        state._autoDeviceSyncAttempted = state._autoDeviceSyncAttempted || {};
+        state._autoDeviceSyncAttempted[id] = true;
+        try {
+          const syncRes = await apiFetch('/api/contacts/sync', {
+            method: 'POST',
+            timeoutMs: 25000,
+            body: JSON.stringify({ bot_id: id })
+          });
+          if (Array.isArray(syncRes?.contacts) && syncRes.contacts.length > 0) {
+            contacts = syncRes.contacts;
+          }
+        } catch (_) {}
+      }
+
+      state.waContactsCache[id] = contacts;
+      if (id === (state.ACTIVE_BOT_ID || 'bot_utama')) {
+        state.contactsCache = contacts;
+        state.contactsCount = contacts.length;
+      }
+      state._contactsLastFetchedAt[id] = Date.now();
+
+      const contactPill = document.getElementById('contactCountPill');
+      if (contactPill) {
+        contactPill.textContent = `${contacts.length} Kontak`;
+      }
+      if (typeof window.renderExcludedNumbersPreview === 'function') {
+        window.renderExcludedNumbersPreview();
+      }
+      renderGroupedWhatsAppView();
+    })
+    .catch(() => {})
+    .finally(() => {
+      state._contactsFetchingByBot[id] = false;
+    });
+}
+
 function renderGroupedWhatsAppView(options = {}) {
   injectTabChatStyles();
 
@@ -1023,11 +1703,24 @@ function renderGroupedWhatsAppView(options = {}) {
     state.chatUserScrolledUp = false;
   }
 
+  // Deteksi transisi koneksi WA menjadi 'connected' -> jalankan sinkronisasi otomatis agar chat saat offline tidak terlewat
+  const currentWaStatus = String(state.latestBotConfig?.status || '');
+  state.lastKnownWaStatusByBot = state.lastKnownWaStatusByBot || {};
+  const prevWaStatus = state.lastKnownWaStatusByBot[currentBotId] || '';
+  if (currentWaStatus === 'connected' && prevWaStatus !== 'connected') {
+    state.lastKnownWaStatusByBot[currentBotId] = 'connected';
+    setTimeout(() => ensureAutoDeviceContactsLoaded(currentBotId, true), 3500);
+    if (typeof window.triggerAutoBackgroundHistorySync === 'function') {
+      setTimeout(() => window.triggerAutoBackgroundHistorySync(currentBotId, '7d'), 1200);
+    }
+  } else if (currentWaStatus) {
+    state.lastKnownWaStatusByBot[currentBotId] = currentWaStatus;
+  }
+  ensureAutoDeviceContactsLoaded(currentBotId, false);
+
   let prevScrollTop = null;
   let prevScrollHeight = 0;
   let wasNearBottom = !state.chatUserScrolledUp;
-  let draftInputValue = '';
-  let draftHadFocus = false;
 
   if (state.openChatJid) {
     const existingThread = container.querySelector(`[data-chat-thread="${CSS.escape(state.openChatJid)}"]`);
@@ -1038,16 +1731,12 @@ function renderGroupedWhatsAppView(options = {}) {
       wasNearBottom = distFromBottom <= 60;
       state.chatUserScrolledUp = !wasNearBottom;
     }
-    const existingInput = container.querySelector('[data-active-reply-input="1"]');
-    if (existingInput && !state.suppressReplyDraftRestore) {
-      draftInputValue = existingInput.value;
-      draftHadFocus = document.activeElement === existingInput;
-    }
   }
 
   const logs = Array.isArray(state.rawLogsCache) ? state.rawLogsCache : [];
-  const searchVal = (document.getElementById('chatSearchInput')?.value || '').trim().toLowerCase();
-  const filterVal = document.getElementById('chatFilterSelect')?.value || 'all';
+  const searchInputEl = document.getElementById('chatSearchInput');
+  const searchVal = (searchInputEl?.value || '').trim().toLowerCase();
+  const filterVal = 'all';
   const nowChatMs = Date.now();
   const queueKeys = new Set(
     (state.adminQueueCache || [])
@@ -1059,20 +1748,20 @@ function renderGroupedWhatsAppView(options = {}) {
       ].filter(Boolean))
   );
 
-  if (logs.length === 0) {
-    syncTabChatSidebarBadges({ chatCount: 0 });
-    container.innerHTML = `<div style="font-size: 0.85rem; color: #64748b;">Belum ada riwayat chat untuk akun ini.</div>`;
-    return;
-  }
-
+  const deviceContacts = getCachedDeviceContacts(currentBotId);
   const contactNameMap = new Map();
-  (Array.isArray(state.contactsCache) ? state.contactsCache : []).forEach((c) => {
+  deviceContacts.forEach((c) => {
     if (!c) return;
     const cName = String(c.name || c.push_name || c.notify || '').trim();
     const cNum = normalizePhoneLabel(c.phone || c.number || c.jid || '');
     const cJid = String(c.jid || '').trim();
     if (cName && !isGenericSenderLabel(cName, cNum)) {
-      if (cNum) contactNameMap.set(cNum, cName);
+      if (cNum) {
+        contactNameMap.set(cNum, cName);
+        if (cNum.startsWith('62')) {
+          contactNameMap.set(`0${cNum.slice(2)}`, cName);
+        }
+      }
       const cLid = normalizePhoneLabel(c.lid || '');
       if (cLid) contactNameMap.set(cLid, cName);
       if (cJid) contactNameMap.set(cJid, cName);
@@ -1098,7 +1787,9 @@ function renderGroupedWhatsAppView(options = {}) {
           groupKey,
         items: [],
         lastTs: String(row.created_at || row.incoming_at || ''),
-        lastPreview: stripMediaTags(row.incoming || row.reply || '')
+        lastPreview: stripMediaTags(row.incoming || row.reply || ''),
+        lastIsOutgoing: !String(row.incoming || '').trim() && Boolean(String(row.reply || '').trim()),
+        lastDeliveryStatus: row.delivery_status || 'sent'
       });
     }
 
@@ -1111,254 +1802,461 @@ function renderGroupedWhatsAppView(options = {}) {
     const rowTs = String(row.created_at || row.incoming_at || '');
     if (rowTs && rowTs >= grp.lastTs) {
       grp.lastTs = rowTs;
-      grp.lastPreview = stripMediaTags(row.incoming || row.reply || '');
+      const outTxt = String(row.reply || '').trim();
+      const inTxt = String(row.incoming || '').trim();
+      grp.lastPreview = stripMediaTags(outTxt || inTxt || '');
+      grp.lastIsOutgoing = Boolean(outTxt);
+      grp.lastDeliveryStatus = row.delivery_status || 'sent';
     }
   });
 
   syncTabChatSidebarBadges({ chatCount: groupMap.size });
 
-  const groups = Array.from(groupMap.values())
-    .filter((grp) => {
-      const isWaitingAdmin =
-        queueKeys.has(grp.groupKey) ||
-        queueKeys.has(grp.senderNumber) ||
-        grp.items.some((i) => Number(i.handed_over) === 1);
+  const allSortedGroups = Array.from(groupMap.values()).sort((a, b) =>
+    String(b.lastTs).localeCompare(String(a.lastTs))
+  );
 
-      if (filterVal === 'waiting_admin' && !isWaitingAdmin) return false;
-      if (filterVal === 'in' && !grp.items.some((i) => String(i.incoming || '').trim())) return false;
-      if (filterVal === 'out' && !grp.items.some((i) => String(i.reply || '').trim())) return false;
+  const filteredGroups = allSortedGroups.filter((grp) => {
+    const isWaitingAdmin =
+      queueKeys.has(grp.groupKey) ||
+      queueKeys.has(grp.senderNumber) ||
+      grp.items.some((i) => Number(i.handed_over) === 1);
 
-      if (searchVal) {
+    if (filterVal === 'waiting_admin' && !isWaitingAdmin) return false;
+    if (filterVal === 'in' && !grp.items.some((i) => String(i.incoming || '').trim())) return false;
+    if (filterVal === 'out' && !grp.items.some((i) => String(i.reply || '').trim())) return false;
+
+    if (searchVal) {
+      const cacheKey = `${currentBotId}::${grp.groupKey}`;
+      const cachedRows = state.conversationCache?.[cacheKey] || [];
+      const allItems = mergeConversationLogs(grp.items, cachedRows);
+      const hay = [
+        grp.groupKey,
+        grp.senderNumber,
+        grp.senderName,
+        ...allItems.map((i) => `${i.incoming || ''} ${i.reply || ''}`)
+      ]
+        .join(' ')
+        .toLowerCase();
+      if (!hay.includes(searchVal)) return false;
+    }
+    return true;
+  });
+
+  const searchDigits = searchVal.replace(/\D/g, '');
+  const extraDeviceContacts = [];
+  const seenDevicePhones = new Set();
+
+  for (const c of deviceContacts) {
+    if (!c) continue;
+    const cNum = normalizePhoneLabel(c.phone || c.number || c.jid || '').replace(/\D/g, '');
+    if (!cNum || cNum.length < 8 || seenDevicePhones.has(cNum)) continue;
+    seenDevicePhones.add(cNum);
+    if (groupMap.has(cNum)) continue;
+
+    const rawCName = String(c.name || c.push_name || c.notify || '').trim();
+    const displayName = !isGenericSenderLabel(rawCName, cNum) ? rawCName : `+${cNum}`;
+
+    if (searchVal) {
+      const matchName = displayName.toLowerCase().includes(searchVal);
+      const matchPhone =
+        cNum.includes(searchVal) ||
+        (searchDigits && cNum.includes(searchDigits)) ||
+        (cNum.startsWith('62') && `0${cNum.slice(2)}`.includes(searchVal));
+      if (!matchName && !matchPhone) continue;
+    }
+
+    extraDeviceContacts.push({
+      phone: cNum,
+      jid: String(c.jid || `${cNum}@s.whatsapp.net`).trim(),
+      name: displayName,
+      source: c.source || 'device_contact'
+    });
+  }
+
+  extraDeviceContacts.sort((a, b) => {
+    const aNamed = !a.name.startsWith('+');
+    const bNamed = !b.name.startsWith('+');
+    if (aNamed !== bNamed) return aNamed ? -1 : 1;
+    return a.name.localeCompare(b.name, 'id-ID', { sensitivity: 'base' });
+  });
+
+  const renderChatListHtml = () => {
+    if (filteredGroups.length === 0 && extraDeviceContacts.length === 0) {
+      return `
+        <div style="padding: 28px 16px; text-align: center; color: #667781; font-size: 0.84rem;">
+          ${logs.length === 0 && deviceContacts.length === 0
+            ? 'Belum ada riwayat chat atau kontak perangkat.<br/>Klik <b>🔄 Sync Riwayat WA</b> untuk menarik percakapan.'
+            : 'Tidak ada percakapan atau kontak yang cocok dengan pencarian.'}
+        </div>
+      `;
+    }
+
+    const activeChatRowsHtml = filteredGroups
+      .slice(0, 120)
+      .map((grp) => {
+        const isOpen = state.openChatJid === grp.groupKey;
+        const isWaiting = queueKeys.has(grp.groupKey) || queueKeys.has(grp.senderNumber);
         const cacheKey = `${currentBotId}::${grp.groupKey}`;
         const cachedRows = state.conversationCache?.[cacheKey] || [];
-        const allItems = mergeConversationLogs(grp.items, cachedRows);
-        const hay = [
-          grp.groupKey,
-          grp.senderNumber,
-          grp.senderName,
-          ...allItems.map((i) => `${i.incoming || ''} ${i.reply || ''}`)
-        ]
-          .join(' ')
-          .toLowerCase();
-        if (!hay.includes(searchVal)) return false;
-      }
-      return true;
-    })
-    .sort((a, b) => String(b.lastTs).localeCompare(String(a.lastTs)));
+        const mergedRows = mergeConversationLogs(grp.items, cachedRows);
 
-  if (groups.length === 0) {
-    container.innerHTML = `<div style="font-size: 0.85rem; color: #64748b;">Tidak ada percakapan yang cocok dengan filter pencarian.</div>`;
+        if (isGenericSenderLabel(grp.senderName, grp.senderNumber)) {
+          const fromCached = mergedRows.find((r) => r && !isGenericSenderLabel(r.sender_name, grp.senderNumber));
+          if (fromCached) grp.senderName = String(fromCached.sender_name).trim();
+        }
+
+        const avatarBg = getWaAvatarColor(grp.groupKey);
+        const initials = getWaInitials(grp.senderName, grp.senderNumber);
+        const safeGroupKeyAttr = escapeHtml(grp.groupKey).replace(/'/g, '&#39;');
+        const checkPrefix = grp.lastIsOutgoing ? renderDeliveryCheckIcon(grp.lastDeliveryStatus) : '';
+
+        return `
+          <div
+            class="wa-chat-row ${isOpen ? 'is-active' : ''} ${isWaiting ? 'has-waiting' : ''}"
+            role="button"
+            tabindex="0"
+            onclick="selectWhatsAppChat('${safeGroupKeyAttr}', true)"
+            onkeydown="if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); selectWhatsAppChat('${safeGroupKeyAttr}', true); }"
+          >
+            <div class="wa-avatar" style="background: ${avatarBg};">${escapeHtml(initials)}</div>
+            <div class="wa-chat-row-body">
+              <div class="wa-chat-row-top">
+                <span class="wa-chat-name">${escapeHtml(grp.senderName)}</span>
+                <span class="wa-chat-time">${escapeHtml(formatWaListTimestamp(grp.lastTs))}</span>
+              </div>
+              <div class="wa-chat-row-bottom">
+                <div class="wa-chat-preview">
+                  ${checkPrefix} ${escapeHtml(grp.lastPreview || '(Lampiran media)')}
+                </div>
+                ${
+                  isWaiting
+                    ? `<span class="wa-badge-takeover">Admin</span>`
+                    : `<span class="wa-badge-count">${mergedRows.length}</span>`
+                }
+              </div>
+            </div>
+          </div>
+        `;
+      })
+      .join('');
+
+    let deviceContactsHtml = '';
+    if (extraDeviceContacts.length > 0) {
+      const displayLimit = searchVal ? 120 : 80;
+      const shownContacts = extraDeviceContacts.slice(0, displayLimit);
+      const sectionHeader = `
+        <div style="padding: 7px 14px; background: #f8fafc; border-top: 1px solid #e9edef; border-bottom: 1px solid #e9edef; font-size: 0.72rem; font-weight: 700; color: #008069; display: flex; justify-content: space-between; align-items: center;">
+          <span>📇 KONTAK PERANGKAT (${extraDeviceContacts.length})</span>
+          <span style="font-weight: 500; color: #64748b;">Klik untuk chat</span>
+        </div>
+      `;
+      const rowsHtml = shownContacts
+        .map((c) => {
+          const isOpen = state.openChatJid === c.phone;
+          const avatarBg = getWaAvatarColor(c.phone);
+          const initials = getWaInitials(c.name, c.phone);
+          const safePhoneAttr = escapeHtml(c.phone).replace(/'/g, '&#39;');
+          return `
+            <div
+              class="wa-chat-row ${isOpen ? 'is-active' : ''}"
+              role="button"
+              tabindex="0"
+              onclick="selectWhatsAppChat('${safePhoneAttr}', true)"
+              onkeydown="if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); selectWhatsAppChat('${safePhoneAttr}', true); }"
+            >
+              <div class="wa-avatar" style="background: ${avatarBg};">${escapeHtml(initials)}</div>
+              <div class="wa-chat-row-body">
+                <div class="wa-chat-row-top">
+                  <span class="wa-chat-name">${escapeHtml(c.name)}</span>
+                  <span class="wa-badge-count">Kontak</span>
+                </div>
+                <div class="wa-chat-row-bottom">
+                  <div class="wa-chat-preview">+${escapeHtml(c.phone)}</div>
+                </div>
+              </div>
+            </div>
+          `;
+        })
+        .join('');
+      const moreNote =
+        extraDeviceContacts.length > displayLimit
+          ? `<div style="padding: 8px 14px; font-size: 0.74rem; color: #64748b; text-align: center; background: #f8fafc;">Ketik nama/nomor di kolom cari untuk menyaring ${extraDeviceContacts.length - displayLimit} kontak lainnya...</div>`
+          : '';
+      deviceContactsHtml = sectionHeader + rowsHtml + moreNote;
+    }
+
+    return activeChatRowsHtml + deviceContactsHtml;
+  };
+
+  let activeGrp = state.openChatJid
+    ? allSortedGroups.find((g) => g.groupKey === state.openChatJid) || null
+    : null;
+
+  if (!activeGrp && state.openChatJid) {
+    const cleanOpen = normalizePhoneLabel(state.openChatJid);
+    const matchedContact = deviceContacts.find((c) => {
+      const p = normalizePhoneLabel(c?.phone || c?.number || c?.jid || '');
+      return p && (p === cleanOpen || String(c?.jid || '').trim() === state.openChatJid);
+    });
+    if (matchedContact || cleanOpen) {
+      const fallbackNum = cleanOpen || state.openChatJid;
+      const fallbackName =
+        (matchedContact && !isGenericSenderLabel(matchedContact.name, fallbackNum)
+          ? String(matchedContact.name).trim()
+          : '') ||
+        contactNameMap.get(fallbackNum) ||
+        fallbackNum;
+      activeGrp = {
+        groupKey: fallbackNum,
+        senderJid:
+          matchedContact?.jid ||
+          (fallbackNum.includes('@') ? fallbackNum : `${fallbackNum}@s.whatsapp.net`),
+        senderNumber: fallbackNum,
+        senderName: fallbackName,
+        items: [],
+        lastTs: '',
+        lastPreview: '',
+        lastIsOutgoing: false,
+        lastDeliveryStatus: 'sent'
+      };
+    }
+  }
+
+  const renderMainPaneHtml = () => {
+    if (!activeGrp) {
+      return `
+        <div class="wa-empty-state">
+          <div style="font-size: 3rem; margin-bottom: 10px;">💬</div>
+          <h4 style="margin: 0 0 6px; color: #111b21; font-size: 1.08rem;">WhatsApp Web &amp; Kontrol Admin</h4>
+          <p style="margin: 0 0 14px; font-size: 0.85rem; max-width: 380px; line-height: 1.5;">
+            Pilih kontak di sebelah kiri untuk membaca seluruh riwayat percakapan, mengambil alih balasan AI, atau mengirim pesan langsung.
+          </p>
+          <button type="button" class="secondary sm" onclick="triggerChatHistorySync()">
+            🔄 Sinkronkan Riwayat Chat WA
+          </button>
+        </div>
+      `;
+    }
+
+    const isLoading = state.loadingChatJid === activeGrp.groupKey;
+    const isWaiting = queueKeys.has(activeGrp.groupKey) || queueKeys.has(activeGrp.senderNumber);
+    const targetJid =
+      activeGrp.senderJid ||
+      (activeGrp.senderNumber.includes('@') ? activeGrp.senderNumber : `${activeGrp.senderNumber}@s.whatsapp.net`);
+    const cacheKey = `${currentBotId}::${activeGrp.groupKey}`;
+    const cachedRows = state.conversationCache?.[cacheKey] || [];
+    const mergedRows = mergeConversationLogs(activeGrp.items, cachedRows);
+
+    if (isGenericSenderLabel(activeGrp.senderName, activeGrp.senderNumber)) {
+      const fromCached = mergedRows.find((r) => r && !isGenericSenderLabel(r.sender_name, activeGrp.senderNumber));
+      if (fromCached) activeGrp.senderName = String(fromCached.sender_name).trim();
+    }
+
+    const avatarBg = getWaAvatarColor(activeGrp.groupKey);
+    const initials = getWaInitials(activeGrp.senderName, activeGrp.senderNumber);
+    const safeGroupKeyAttr = escapeHtml(activeGrp.groupKey).replace(/'/g, '&#39;');
+    const safeTargetJidAttr = escapeHtml(targetJid).replace(/'/g, '&#39;');
+
+    return `
+      <div class="wa-chat-header">
+        <div class="wa-header-left">
+          <button type="button" class="wa-back-btn" title="Kembali ke daftar chat" onclick="closeActiveWhatsAppChat()">←</button>
+          <div class="wa-avatar sm" style="background: ${avatarBg};">${escapeHtml(initials)}</div>
+          <div class="wa-header-info">
+            <div class="wa-header-title">${escapeHtml(activeGrp.senderName)}</div>
+            <div class="wa-header-sub">
+              ${escapeHtml(activeGrp.senderNumber)} • ${isWaiting ? '🛡️ Mode Admin (Bot Dijeda)' : '🤖 Bot Auto-Reply Aktif'}
+            </div>
+          </div>
+        </div>
+        <div class="wa-header-actions">
+          <button
+            type="button"
+            class="secondary sm"
+            title="Muat ulang pesan terbaru dari database & WA"
+            onclick="fetchConversationMessagesFromApi('${safeGroupKeyAttr}', true)"
+          >
+            🔄
+          </button>
+          ${
+            isWaiting
+              ? `<button type="button" class="success sm" onclick="releaseAdminTakeover('${safeTargetJidAttr}')">🤖 Aktifkan Bot</button>`
+              : `<button type="button" class="secondary sm" onclick="pauseAdminTakeover('${safeTargetJidAttr}')">⏸️ Ambil Alih</button>`
+          }
+        </div>
+      </div>
+
+      <div class="wa-thread-container">
+        ${
+          isLoading
+            ? `<div style="background:#e0f2fe;color:#0369a1;font-size:0.75rem;padding:5px 12px;text-align:center;">⏳ Memuat riwayat lengkap dari database...</div>`
+            : ''
+        }
+        <div
+          class="chat-thread-scroll"
+          data-chat-thread="${escapeHtml(activeGrp.groupKey)}"
+          onscroll="handleChatThreadScroll(this)"
+        >
+          ${(() => {
+            try {
+              return renderContactBubblesHtml(mergedRows, activeGrp.senderName);
+            } catch (e) {
+              return `<div style="color:#dc2626;padding:8px">Gagal merender pesan: ${escapeHtml(e.message)}</div>`;
+            }
+          })()}
+        </div>
+        <button
+          type="button"
+          class="chat-scroll-bottom-btn ${state.chatUserScrolledUp ? '' : 'hidden'}"
+          title="Gulir ke pesan terbaru"
+          onclick="scrollOpenChatToBottom('${safeGroupKeyAttr}', true)"
+        >
+          ⬇️
+        </button>
+      </div>
+
+      <div class="wa-composer-bar">
+        <div class="wa-composer-input-wrap">
+          <textarea
+            id="waManualReplyComposer"
+            data-active-reply-input="1"
+            class="wa-composer-textarea"
+            rows="1"
+            placeholder="Ketik pesan ke ${escapeHtml(activeGrp.senderName)}..."
+            oninput="autoResizeWaComposer(this)"
+            onkeydown="handleWaComposerKeydown(event, '${safeTargetJidAttr}')"
+          ></textarea>
+        </div>
+        <button
+          type="button"
+          id="waManualSendBtn"
+          class="wa-send-btn"
+          title="Kirim pesan"
+          onclick="sendManualChatReply('${safeTargetJidAttr}', 'waManualReplyComposer')"
+        >
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor"><path d="M2.01 21L23 12 2.01 3 2 10l15 2-15 2z"/></svg>
+        </button>
+      </div>
+    `;
+  };
+
+  // Jika .wa-shell sudah terpasang, perbarui bagian dalam secara in-place (anti-kedip & menjaga fokus ketikan)
+  const existingShell = container.querySelector('.wa-shell');
+  if (existingShell) {
+    existingShell.classList.toggle('has-open-chat', Boolean(activeGrp));
+
+    const listBox = existingShell.querySelector('.wa-chat-list-items');
+    if (listBox) {
+      const nextListHtml = renderChatListHtml();
+      if (listBox.innerHTML !== nextListHtml) {
+        listBox.innerHTML = nextListHtml;
+      }
+    }
+
+    const mainPane = existingShell.querySelector('.wa-main-pane');
+    if (mainPane) {
+      const renderedKey = mainPane.getAttribute('data-open-key') || '';
+      const nextKey = activeGrp ? activeGrp.groupKey : '';
+
+      if (renderedKey !== nextKey) {
+        mainPane.setAttribute('data-open-key', nextKey);
+        mainPane.innerHTML = renderMainPaneHtml();
+      } else if (activeGrp) {
+        // Perbarui bubble pesan & status header tanpa menyentuh textarea composer
+        const threadEl = mainPane.querySelector(`[data-chat-thread="${CSS.escape(activeGrp.groupKey)}"]`);
+        const cacheKey = `${currentBotId}::${activeGrp.groupKey}`;
+        const cachedRows = state.conversationCache?.[cacheKey] || [];
+        const mergedRows = mergeConversationLogs(activeGrp.items, cachedRows);
+
+        if (threadEl) {
+          const nextBubbles = renderContactBubblesHtml(mergedRows, activeGrp.senderName);
+          if (threadEl.innerHTML !== nextBubbles) {
+            threadEl.innerHTML = nextBubbles;
+          }
+        }
+
+        const isWaiting = queueKeys.has(activeGrp.groupKey) || queueKeys.has(activeGrp.senderNumber);
+        const subEl = mainPane.querySelector('.wa-header-sub');
+        if (subEl) {
+          subEl.textContent = `${activeGrp.senderNumber} • ${isWaiting ? '🛡️ Mode Admin (Bot Dijeda)' : '🤖 Bot Auto-Reply Aktif'}`;
+        }
+      }
+
+      if (activeGrp) {
+        const threadEl = mainPane.querySelector(`[data-chat-thread="${CSS.escape(activeGrp.groupKey)}"]`);
+        if (threadEl) {
+          if (options.forceScrollBottom) {
+            threadEl.scrollTop = threadEl.scrollHeight;
+            state.chatUserScrolledUp = false;
+          } else if (prevScrollTop !== null && !wasNearBottom) {
+            const addedTop = prevScrollTop === 0 ? Math.max(0, threadEl.scrollHeight - prevScrollHeight) : 0;
+            threadEl.scrollTop = prevScrollTop + addedTop;
+          } else {
+            threadEl.scrollTop = threadEl.scrollHeight;
+          }
+          updateScrollBottomButtonVisibility(threadEl);
+        }
+      }
+    }
     return;
   }
 
-  if (state.openChatJid) {
-    const existingOpenThread = container.querySelector(`[data-chat-thread="${CSS.escape(state.openChatJid)}"]`);
-    const openGrp = groups.find((g) => g.groupKey === state.openChatJid);
-    if (existingOpenThread && openGrp) {
-      const cardEl = existingOpenThread.closest('.chat-group-item');
-      const cacheKey = `${currentBotId}::${openGrp.groupKey}`;
-      const cachedRows = state.conversationCache?.[cacheKey] || [];
-      const mergedRows = mergeConversationLogs(openGrp.items, cachedRows);
-
-      try {
-        const nextBubblesHtml = renderContactBubblesHtml(mergedRows, openGrp.senderName);
-        if (existingOpenThread.innerHTML !== nextBubblesHtml) {
-          existingOpenThread.innerHTML = nextBubblesHtml;
-        }
-      } catch (_) {}
-
-      if (cardEl) {
-        const countBadge = cardEl.querySelector('.chat-group-header .sync-pill');
-        if (countBadge) countBadge.textContent = `${mergedRows.length} pesan`;
-        const previewEl = cardEl.querySelector('.chat-contact-preview');
-        if (previewEl) previewEl.textContent = openGrp.lastPreview || '(Lampiran media)';
-      }
-
-      if (options.forceScrollBottom) {
-        existingOpenThread.scrollTop = existingOpenThread.scrollHeight;
-        state.chatUserScrolledUp = false;
-      } else if (prevScrollTop !== null && !wasNearBottom) {
-        const addedTopHeight = prevScrollTop === 0 ? Math.max(0, existingOpenThread.scrollHeight - prevScrollHeight) : 0;
-        existingOpenThread.scrollTop = prevScrollTop + addedTopHeight;
-      } else {
-        existingOpenThread.scrollTop = existingOpenThread.scrollHeight;
-      }
-      updateScrollBottomButtonVisibility(existingOpenThread);
-      return;
-    }
-  }
-
-  container.innerHTML = groups
-    .slice(0, 60)
-    .map((grp, idx) => {
-      const isOpen = state.openChatJid === grp.groupKey;
-      const isLoading = state.loadingChatJid === grp.groupKey;
-      const isWaiting = queueKeys.has(grp.groupKey) || queueKeys.has(grp.senderNumber);
-      const targetJid =
-        grp.senderJid || (grp.senderNumber.includes('@') ? grp.senderNumber : `${grp.senderNumber}@s.whatsapp.net`);
-      const cacheKey = `${currentBotId}::${grp.groupKey}`;
-      const cachedRows = state.conversationCache?.[cacheKey] || [];
-      const mergedRows = mergeConversationLogs(grp.items, cachedRows);
-
-      if (isGenericSenderLabel(grp.senderName, grp.senderNumber)) {
-        const fromCached = mergedRows.find((r) => r && !isGenericSenderLabel(r.sender_name, grp.senderNumber));
-        if (fromCached) grp.senderName = String(fromCached.sender_name).trim();
-      }
-
-      const totalLogsCount = mergedRows.length;
-      const replyInputId = `manualReplyInput_${idx}`;
-      const safeGroupKeyAttr = escapeHtml(grp.groupKey).replace(/'/g, '&#39;');
-      const safeTargetJidAttr = escapeHtml(targetJid).replace(/'/g, '&#39;');
-
-      return `
-        <div class="chat-group-item ${isOpen ? 'is-open' : ''}">
-          <div
-            class="chat-group-header clickable"
-            role="button"
-            tabindex="0"
-            aria-expanded="${isOpen ? 'true' : 'false'}"
-            onclick="toggleContactChat('${safeGroupKeyAttr}')"
-            onkeydown="if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); toggleContactChat('${safeGroupKeyAttr}'); }"
-          >
-            <div style="min-width: 0; flex: 1;">
-              <div style="display: flex; align-items: center; gap: 6px; flex-wrap: wrap;">
-                <strong>${escapeHtml(grp.senderName)}</strong>
-                ${
-                  grp.senderNumber && grp.senderName !== grp.senderNumber
-                    ? `<span style="font-size: 0.8rem; color: #64748b;">(${escapeHtml(grp.senderNumber)})</span>`
-                    : ''
-                }
-                <span class="sync-pill">${totalLogsCount} pesan</span>
-                ${isWaiting ? `<span class="sync-pill ai">🙋 Antrean Admin</span>` : ''}
-              </div>
-              <div class="chat-contact-preview">${escapeHtml(grp.lastPreview || '(Lampiran media)')}</div>
-            </div>
-
-            <div style="display: flex; gap: 8px; align-items: center; flex-shrink: 0;">
-              <span style="font-size: 0.76rem; color: #64748b;">${escapeHtml(formatChatTime(grp.lastTs))}</span>
-              ${
-                isWaiting
-                  ? `<button type="button" class="secondary sm" onclick="event.stopPropagation(); releaseAdminTakeover('${safeTargetJidAttr}')">🤖 Lepas Takeover</button>`
-                  : `<button type="button" class="secondary sm" onclick="event.stopPropagation(); pauseAdminTakeover('${safeTargetJidAttr}')">⏸️ Jeda Bot</button>`
-              }
-              <span class="chat-accordion-chevron">${isOpen ? '▲ Tutup' : '▼ Buka Chat'}</span>
-            </div>
+  // Render awal kerangka .wa-shell
+  const currentSearchVal = searchInputEl ? searchInputEl.value : '';
+  container.innerHTML = `
+    <div class="wa-shell ${activeGrp ? 'has-open-chat' : ''}">
+      <aside class="wa-sidebar">
+        <div class="wa-sidebar-top">
+          <div class="wa-search-box">
+            <span style="color:#54656f;font-size:0.9rem;">🔍</span>
+            <input
+              type="text"
+              id="chatSearchInput"
+              value="${escapeHtml(currentSearchVal)}"
+              placeholder="Cari atau mulai chat baru..."
+              oninput="renderGroupedWhatsAppView()"
+            />
           </div>
-
-          ${
-            isOpen
-              ? `
-                <div class="chat-accordion-panel">
-                  ${
-                    isLoading
-                      ? `<div style="font-size: 0.76rem; color: #0284c7; margin-bottom: 6px;">⏳ Memuat riwayat lengkap dari database...</div>`
-                      : ''
-                  }
-                  <div class="chat-thread-wrapper">
-                    <div
-                      class="chat-thread-scroll"
-                      data-chat-thread="${escapeHtml(grp.groupKey)}"
-                      onscroll="handleChatThreadScroll(this)"
-                    >
-                      ${(() => {
-                        try {
-                          return renderContactBubblesHtml(mergedRows, grp.senderName);
-                        } catch (e) {
-                          return `<div style="color:#dc2626;padding:8px">Gagal merender pesan: ${escapeHtml(e.message)}</div>`;
-                        }
-                      })()}
-                    </div>
-                    <button
-                      type="button"
-                      class="chat-scroll-bottom-btn ${state.chatUserScrolledUp ? '' : 'hidden'}"
-                      title="Gulir langsung ke pesan paling bawah"
-                      onclick="scrollOpenChatToBottom('${safeGroupKeyAttr}', true)"
-                    >
-                      ⬇️ Ke Bawah
-                    </button>
-                  </div>
-
-                  <div class="inline-reply-row">
-                    <input
-                      type="text"
-                      id="${replyInputId}"
-                      data-active-reply-input="1"
-                      placeholder="Ketik balasan manual langsung ke ${escapeHtml(grp.senderName)}..."
-                      onkeydown="if (event.key === 'Enter') sendManualChatReply('${safeTargetJidAttr}', '${replyInputId}')"
-                    />
-                    <button type="button" class="sm" onclick="sendManualChatReply('${safeTargetJidAttr}', '${replyInputId}')">
-                      📤 Kirim
-                    </button>
-                  </div>
-                </div>
-              `
-              : ''
-          }
         </div>
-      `;
-    })
-    .join('');
+        <div class="wa-chat-list-items">
+          ${renderChatListHtml()}
+        </div>
+      </aside>
 
-  if (state.openChatJid) {
-    const newThread = container.querySelector(`[data-chat-thread="${CSS.escape(state.openChatJid)}"]`);
+      <section class="wa-main-pane" data-open-key="${activeGrp ? escapeHtml(activeGrp.groupKey) : ''}">
+        ${renderMainPaneHtml()}
+      </section>
+    </div>
+  `;
+
+  if (activeGrp) {
+    const newThread = container.querySelector(`[data-chat-thread="${CSS.escape(activeGrp.groupKey)}"]`);
     if (newThread) {
-      if (options.forceScrollBottom) {
-        newThread.scrollTop = newThread.scrollHeight;
-        state.chatUserScrolledUp = false;
-      } else if (prevScrollTop !== null && !wasNearBottom) {
-        const addedTopHeight = prevScrollTop === 0 ? Math.max(0, newThread.scrollHeight - prevScrollHeight) : 0;
-        newThread.scrollTop = prevScrollTop + addedTopHeight;
-      } else {
-        newThread.scrollTop = newThread.scrollHeight;
-      }
+      newThread.scrollTop = newThread.scrollHeight;
       updateScrollBottomButtonVisibility(newThread);
-    }
-
-    const newInput = container.querySelector('[data-active-reply-input="1"]');
-    if (newInput && draftInputValue) {
-      newInput.value = draftInputValue;
-      if (draftHadFocus) {
-        newInput.focus();
-      }
     }
   }
 }
 
 async function sendManualChatReply(toJid, inputId) {
   if (window.AppState?.isSendingManualReply) return;
-  const activeEl = document.activeElement && document.activeElement.matches('[data-active-reply-input="1"]')
-    ? document.activeElement
-    : null;
-  const initialInput = activeEl || document.getElementById(inputId) || document.querySelector('[data-active-reply-input="1"]');
-  if (!initialInput) return;
+  const inputEl = document.getElementById(inputId) || document.getElementById('waManualReplyComposer');
+  const sendBtn = document.getElementById('waManualSendBtn');
+  if (!inputEl) return;
 
-  const text = String(initialInput.value || '').trim();
+  const text = String(inputEl.value || '').trim();
   if (!text) return;
-
-  const clearAndToggleInputs = (val, disabled) => {
-    const targets = new Set([
-      initialInput,
-      document.getElementById(inputId),
-      ...document.querySelectorAll('[data-active-reply-input="1"]')
-    ]);
-    targets.forEach((el) => {
-      if (!el) return;
-      if (typeof val === 'string') {
-        el.value = val;
-        el.defaultValue = val;
-        el.setAttribute('value', val);
-      }
-      if (typeof disabled === 'boolean') {
-        el.disabled = disabled;
-      }
-    });
-  };
 
   if (window.AppState) {
     window.AppState.suppressReplyDraftRestore = true;
     window.AppState.isSendingManualReply = true;
   }
-  clearAndToggleInputs('', true);
+
+  inputEl.value = '';
+  autoResizeWaComposer(inputEl);
+  inputEl.disabled = true;
+  if (sendBtn) sendBtn.disabled = true;
 
   let sendFailed = false;
   try {
@@ -1370,8 +2268,6 @@ async function sendManualChatReply(toJid, inputId) {
         skipFooter: true
       })
     });
-
-    clearAndToggleInputs('', false);
 
     if (res && res.log && window.AppState) {
       if (!Array.isArray(window.AppState.rawLogsCache)) {
@@ -1397,28 +2293,36 @@ async function sendManualChatReply(toJid, inputId) {
       if (typeof window.pollState === 'function' && !window.AppState?.isSendingManualReply) {
         window.pollState(false).catch(() => {});
       }
-    }, 1500);
+    }, 1200);
   } catch (err) {
     sendFailed = true;
-    clearAndToggleInputs(text, false);
+    inputEl.value = text;
+    autoResizeWaComposer(inputEl);
     alert(`Gagal mengirim pesan manual: ${err.message}`);
   } finally {
     if (window.AppState) {
       window.AppState.suppressReplyDraftRestore = false;
       window.AppState.isSendingManualReply = false;
     }
-    const finalVal = sendFailed ? text : '';
-    clearAndToggleInputs(finalVal, false);
-    requestAnimationFrame(() => {
-      const liveInput = document.querySelector('[data-active-reply-input="1"]') || document.getElementById(inputId);
-      if (liveInput) {
-        liveInput.disabled = false;
-        liveInput.value = finalVal;
-        liveInput.focus();
-      }
-    });
+    inputEl.disabled = false;
+    if (sendBtn) sendBtn.disabled = false;
+    if (!sendFailed) {
+      inputEl.value = '';
+      autoResizeWaComposer(inputEl);
+    }
+    inputEl.focus();
   }
 }
+
+// Sinkronisasi berkala percakapan aktif setiap 6 detik agar balasan dari HP / sync langsung masuk
+setInterval(() => {
+  if (document.hidden) return;
+  const st = window.AppState;
+  if (!st || !st.openChatJid || st.isSendingManualReply || st.loadingChatJid) return;
+  const activeTab = st.ACTIVE_TAB || localStorage.getItem(window.ACTIVE_TAB_KEY) || 'tab-chat';
+  if (activeTab !== 'tab-chat') return;
+  fetchConversationMessagesFromApi(st.openChatJid, true).catch(() => {});
+}, 6000);
 
 // ============================================================================
 // SINKRONISASI RIWAYAT CHAT WHATSAPP + PROGRESS BAR
@@ -1509,6 +2413,10 @@ function startChatSyncProgressPolling() {
 }
 
 async function triggerChatHistorySync() {
+  if (typeof window.openChatSyncModal === 'function') {
+    window.openChatSyncModal();
+    return;
+  }
   renderChatSyncProgress({ syncing: true, percent: 5, stage: 'Memulai sinkronisasi riwayat WA...' });
   try {
     const res = await apiFetch('/api/sync-history', {
@@ -1538,7 +2446,13 @@ window.closeTransferProofModal = closeTransferProofModal;
 window.handleTransferThumbError = handleTransferThumbError;
 window.approvePendingTransfer = approvePendingTransfer;
 window.rejectPendingTransfer = rejectPendingTransfer;
+window.selectWhatsAppChat = selectWhatsAppChat;
+window.closeActiveWhatsAppChat = closeActiveWhatsAppChat;
 window.toggleContactChat = toggleContactChat;
+window.setWaChatFilter = setWaChatFilter;
+window.autoResizeWaComposer = autoResizeWaComposer;
+window.handleWaComposerKeydown = handleWaComposerKeydown;
+window.fetchConversationMessagesFromApi = fetchConversationMessagesFromApi;
 window.renderGroupedWhatsAppView = renderGroupedWhatsAppView;
 window.sendManualChatReply = sendManualChatReply;
 window.triggerChatHistorySync = triggerChatHistorySync;

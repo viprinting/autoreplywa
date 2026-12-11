@@ -213,6 +213,57 @@
     }
   }
 
+  
+  async function triggerAutoBackgroundHistorySync(explicitBotId, range = '7d') {
+    const state = (window.AppState = window.AppState || {});
+    const botId = String(explicitBotId || detectActiveBotId() || 'bot_utama').trim();
+    if (!botId || state.isAutoSyncingHistory) return;
+
+    state.lastAutoSyncAtByBot = state.lastAutoSyncAtByBot || {};
+    const now = Date.now();
+    const lastRun = Number(state.lastAutoSyncAtByBot[botId] || 0);
+    if (now - lastRun < 60000) return;
+
+    state.lastAutoSyncAtByBot[botId] = now;
+    state.isAutoSyncingHistory = true;
+
+    const headerBadge = document.getElementById('chatSyncStatusBadge');
+    if (headerBadge) {
+      headerBadge.className = 'sync-pill ai';
+      headerBadge.textContent = '🔄 Sinkron Otomatis...';
+    }
+
+    try {
+      await requestSyncApi('/api/sync-history', {
+        method: 'POST',
+        body: JSON.stringify({ bot_id: botId, range, auto: true })
+      });
+      setTimeout(async () => {
+        try {
+          if (typeof window.pollState === 'function') {
+            await window.pollState(false);
+          }
+          if (window.AppState && window.AppState.openChatJid && typeof window.fetchConversationMessagesFromApi === 'function') {
+            await window.fetchConversationMessagesFromApi(window.AppState.openChatJid, true);
+          }
+          if (headerBadge) {
+            headerBadge.className = 'sync-pill ok';
+            headerBadge.textContent = '✓ Tersinkron';
+          }
+        } catch (_) {}
+      }, 2500);
+    } catch (_) {
+      if (headerBadge) {
+        headerBadge.className = 'sync-pill';
+        headerBadge.textContent = 'Siap';
+      }
+    } finally {
+      state.isAutoSyncingHistory = false;
+    }
+  }
+
+  window.triggerAutoBackgroundHistorySync = triggerAutoBackgroundHistorySync;
+
   window.openChatSyncModal = function () {
     const modal = ensureModalDom();
     modal.style.display = 'flex';

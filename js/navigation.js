@@ -190,6 +190,9 @@ Object.assign(window,{renderAccountSelector,focusFeatureCard,switchTab,renderFea
     const oc = b.getAttribute('onclick') || '';
     b.classList.toggle('active', oc.includes(q + id + q) || oc.includes(Q + id + Q));
   });
+  if (tabId === 'tab-chat' && typeof window.refreshBasicChatSubnavBar === 'function') {
+    window.refreshBasicChatSubnavBar();
+  }
 }const pRender=window.renderFeatureSidebar,pSwitch=window.switchTab;window.focusFeatureCard=function(t,tab){const tEl=document.getElementById(t),rTab=tab||(tEl&&tEl.closest('.tab-content')?tEl.closest('.tab-content').id:'')||window.AppState?.ACTIVE_TAB||localStorage.getItem(window.ACTIVE_TAB_KEY);if(rTab&&window.AppState?.ACTIVE_TAB!==rTab&&pSwitch)pSwitch(rTab);syncTabFeatureCards(t,rTab);if(t==='groupForwardCard'&&typeof window.ensureWaGroupsLoaded==='function')window.ensureWaGroupsLoaded();const tabEl=document.getElementById(rTab);if(tEl&&tEl.getAttribute('data-feature-group'))tEl.scrollIntoView({behavior:'smooth',block:'start'});else if(tabEl){const y=Math.max(0,tabEl.getBoundingClientRect().top+window.scrollY-72);if(window.scrollY>y+10)window.scrollTo({top:y,behavior:'smooth'});}};window.renderFeatureSidebar=function(tab){if(pRender)pRender.apply(this,arguments);syncTabFeatureCards(null,tab||window.AppState?.ACTIVE_TAB||localStorage.getItem(window.ACTIVE_TAB_KEY));};window.switchTab=function(tab){if(pSwitch)pSwitch.apply(this,arguments);syncTabFeatureCards(null,tab);};window.syncTabFeatureCards=syncTabFeatureCards;window.syncStoreFeatureCards=t=>syncTabFeatureCards(t,'tab-store');document.addEventListener('DOMContentLoaded',()=>syncTabFeatureCards(null,localStorage.getItem(window.ACTIVE_TAB_KEY)||'tab-chat'));})();
 
 /* === MASTER_NAV_PROFILE_HOOK_V1 === */
@@ -204,5 +207,200 @@ Object.assign(window,{renderAccountSelector,focusFeatureCard,switchTab,renderFea
       }
       return res;
     };
+  }
+})();
+
+/* === DASHBOARD_UI_MODE_BASIC_PRO_V1 === */
+(function () {
+  if (window.__DASHBOARD_UI_MODE_INSTALLED__) return;
+  window.__DASHBOARD_UI_MODE_INSTALLED__ = true;
+
+  const MODE_KEY = 'wa_dashboard_ui_mode_v1';
+  window.DASHBOARD_UI_MODE_KEY = MODE_KEY;
+
+  const movedElements = [];
+  let containerObserver = null;
+
+  function ensureBasicSettingsHost() {
+    let host = document.getElementById('basicSettingsHost');
+    if (host) return host;
+    const tabChat = document.getElementById('tab-chat');
+    if (!tabChat) return null;
+    let card = document.getElementById('basicSettingsCard');
+    if (!card) {
+      card = document.createElement('div');
+      card.id = 'basicSettingsCard';
+      card.className = 'card hidden';
+      card.innerHTML = '<div class="card-header"><h3>⚙️ Pengaturan Akun, Engine &amp; Koneksi</h3><span class="sync-pill ok">Mode Basic</span></div><div id="basicSettingsHost"></div>';
+      tabChat.appendChild(card);
+    }
+    host = document.getElementById('basicSettingsHost');
+    return host;
+  }
+
+  function moveElementToBasicHost(el, host) {
+    if (!el || !host || el.parentNode === host) return;
+    if (!el.__basicPlaceholder && el.parentNode) {
+      const ph = document.createComment('basic-mode-placeholder');
+      el.parentNode.insertBefore(ph, el);
+      el.__basicPlaceholder = ph;
+      movedElements.push(el);
+    }
+    host.appendChild(el);
+  }
+
+  function collectAndMovePreDashboardNodes() {
+    const host = ensureBasicSettingsHost();
+    if (!host) return;
+
+    const serverBar = document.querySelector('body > .server-bar');
+    if (serverBar) {
+      moveElementToBasicHost(serverBar, host);
+    }
+
+    const container = document.querySelector('.container');
+    const dash = document.getElementById('dashboardSection');
+    if (container && dash) {
+      const children = Array.from(container.children);
+      for (const child of children) {
+        if (child === dash) break;
+        moveElementToBasicHost(child, host);
+      }
+    }
+  }
+
+  function restoreMovedElements() {
+    while (movedElements.length > 0) {
+      const el = movedElements.pop();
+      const ph = el && el.__basicPlaceholder;
+      if (el && ph && ph.parentNode) {
+        ph.parentNode.insertBefore(el, ph);
+        ph.parentNode.removeChild(ph);
+      }
+      if (el) {
+        delete el.__basicPlaceholder;
+      }
+    }
+  }
+
+  function startContainerObserver() {
+    if (containerObserver) return;
+    const container = document.querySelector('.container');
+    if (!container || typeof MutationObserver === 'undefined') return;
+    containerObserver = new MutationObserver(() => {
+      if (getDashboardUiMode() === 'basic') {
+        collectAndMovePreDashboardNodes();
+      }
+    });
+    containerObserver.observe(container, { childList: true });
+  }
+
+  function stopContainerObserver() {
+    if (containerObserver) {
+      containerObserver.disconnect();
+      containerObserver = null;
+    }
+  }
+
+  function syncBasicModeLayout(isBasic) {
+    if (isBasic) {
+      collectAndMovePreDashboardNodes();
+      startContainerObserver();
+    } else {
+      stopContainerObserver();
+      restoreMovedElements();
+    }
+  }
+
+  function getDashboardUiMode() {
+    try {
+      const saved = localStorage.getItem(MODE_KEY);
+      return saved === 'basic' ? 'basic' : 'pro';
+    } catch (_) {
+      return window.AppState?.UI_MODE === 'basic' ? 'basic' : 'pro';
+    }
+  }
+
+  function syncUiModeButtons(mode) {
+    const isBasic = mode === 'basic';
+    document.documentElement.classList.toggle('ui-mode-basic', isBasic);
+    if (document.body) {
+      document.body.classList.toggle('ui-mode-basic', isBasic);
+    }
+    const btnBasic = document.getElementById('btnUiModeBasic');
+    const btnPro = document.getElementById('btnUiModePro');
+    if (btnBasic) {
+      btnBasic.classList.toggle('active', isBasic);
+      btnBasic.setAttribute('aria-pressed', isBasic ? 'true' : 'false');
+    }
+    if (btnPro) {
+      btnPro.classList.toggle('active', !isBasic);
+      btnPro.setAttribute('aria-pressed', !isBasic ? 'true' : 'false');
+    }
+  }
+
+  function setDashboardUiMode(mode, options = {}) {
+    const nextMode = mode === 'basic' ? 'basic' : 'pro';
+    window.AppState = window.AppState || {};
+    window.AppState.UI_MODE = nextMode;
+
+    try {
+      localStorage.setItem(MODE_KEY, nextMode);
+    } catch (_) {}
+
+    syncUiModeButtons(nextMode);
+    syncBasicModeLayout(nextMode === 'basic');
+
+    if (nextMode === 'basic') {
+      if (typeof window.switchTab === 'function') {
+        window.switchTab('tab-chat');
+      }
+      if (typeof window.syncTabFeatureCards === 'function') {
+        const activeChatCard = window.AppState?.activeFeatureByTab?.['tab-chat'] || 'chatHistoryCard';
+        window.syncTabFeatureCards(activeChatCard, 'tab-chat');
+      }
+    } else {
+      if (window.AppState?.activeFeatureByTab?.['tab-chat'] === 'basicSettingsCard') {
+        window.AppState.activeFeatureByTab['tab-chat'] = 'chatHistoryCard';
+      }
+      if (!options.silent) {
+        const savedTab = localStorage.getItem(window.ACTIVE_TAB_KEY) || 'tab-chat';
+        if (typeof window.switchTab === 'function') {
+          window.switchTab(savedTab);
+        }
+      }
+    }
+
+    if (typeof window.refreshBasicChatSubnavBar === 'function') {
+      window.refreshBasicChatSubnavBar();
+    }
+
+    try {
+      window.dispatchEvent(new CustomEvent('wa:ui-mode-changed', { detail: { mode: nextMode } }));
+    } catch (_) {}
+  }
+
+  function initDashboardUiMode() {
+    const current = getDashboardUiMode();
+    setDashboardUiMode(current, { silent: true });
+  }
+
+  const prevSwitchTab = window.switchTab;
+  if (typeof prevSwitchTab === 'function') {
+    window.switchTab = function modeGuardedSwitchTab(tabId) {
+      const mode = getDashboardUiMode();
+      const effectiveTab = mode === 'basic' ? 'tab-chat' : tabId;
+      return prevSwitchTab.call(this, effectiveTab);
+    };
+  }
+
+  window.getDashboardUiMode = getDashboardUiMode;
+  window.setDashboardUiMode = setDashboardUiMode;
+  window.initDashboardUiMode = initDashboardUiMode;
+
+  if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', initDashboardUiMode);
+  } else {
+    initDashboardUiMode();
   }
 })();

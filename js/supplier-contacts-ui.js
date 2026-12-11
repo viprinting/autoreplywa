@@ -15,8 +15,22 @@
     editingItem: null
   };
 
+  function isBasicUiMode() {
+    try {
+      return (
+        document.documentElement.classList.contains('ui-mode-basic') ||
+        (document.body && document.body.classList.contains('ui-mode-basic')) ||
+        localStorage.getItem('wa_dashboard_ui_mode_v1') === 'basic'
+      );
+    } catch (_) {
+      return false;
+    }
+  }
+
   function getActiveBotId() {
+    if (window.AppState && window.AppState.ACTIVE_BOT_ID) return String(window.AppState.ACTIVE_BOT_ID).trim();
     const selectors = [
+      '#accountSelect',
       '#botIdSelect',
       '#activeBotSelect',
       '#botSelector',
@@ -770,6 +784,11 @@
   }
 
   function renderAll() {
+    if (isBasicUiMode() && !state.modalOpen) {
+      const oldTrigger = document.getElementById('sup-floating-trigger');
+      if (oldTrigger) oldTrigger.remove();
+      return;
+    }
     injectStyles();
 
     // Pastikan kartu lama yang sempat masuk ke modal lain dihapus bersih
@@ -823,6 +842,7 @@
   }
 
   async function loadSupplierData() {
+    if (isBasicUiMode() && !state.modalOpen) return;
     state.loading = true;
     if (state.modalOpen) renderAll();
     try {
@@ -854,13 +874,21 @@
     });
 
     document.addEventListener('change', (e) => {
-      if (e.target && e.target.matches('#botIdSelect, #activeBotSelect, #botSelector, #selectBotId, select[name="botId"]')) {
+      if (e.target && e.target.matches('#accountSelect, #botIdSelect, #activeBotSelect, #botSelector, #selectBotId, select[name="botId"]')) {
+        loadSupplierData();
+      }
+    });
+
+    window.addEventListener('wa:ui-mode-changed', (ev) => {
+      const nextMode = ev && ev.detail ? ev.detail.mode : '';
+      renderAll();
+      if (nextMode !== 'basic') {
         loadSupplierData();
       }
     });
 
     setInterval(() => {
-      if (!document.hidden && !state.editingItem) {
+      if (!document.hidden && !state.editingItem && (!isBasicUiMode() || state.modalOpen)) {
         loadSupplierData();
       }
     }, 30000);

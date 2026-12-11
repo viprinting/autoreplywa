@@ -84,6 +84,9 @@ async function loadWaContactsForPicker(forceRefresh = false) {
     const res = await apiFetch(`/api/contacts?bot_id=${encodeURIComponent(botId)}`);
     const contacts = Array.isArray(res?.contacts) ? res.contacts : [];
     state.waContactsCache[botId] = contacts;
+    if (botId === (state.ACTIVE_BOT_ID || 'bot_utama')) {
+      state.contactsCache = contacts;
+    }
     state.contactsCount = contacts.length;
 
     const contactPill = document.getElementById('contactCountPill');
