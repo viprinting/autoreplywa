@@ -54,7 +54,9 @@ window.AppState = {
   lastAutoSyncAtByBot: {},
   lastKnownWaStatusByBot: {},
   isAutoSyncingHistory: false,
-  conversationCache: {}
+  conversationCache: {},
+  replyingToMessage: null,
+  activeMessageMenuData: null
 };
 /* === FORM_EDIT_GUARD_V1 === */
 (function () {
@@ -188,3 +190,20 @@ window.AppState = {
     isProtectedField
   };
 })();
+
+/* === WA_MSG_ACTIONS_STATE_V1 === */
+window.setWaReplyTarget = function (msgData) {
+  if (!window.AppState) return;
+  window.AppState.replyingToMessage = msgData && typeof msgData === 'object' ? { ...msgData } : null;
+  if (typeof window.syncWaReplyBannerUI === 'function') {
+    window.syncWaReplyBannerUI();
+  }
+};
+
+window.clearWaReplyTarget = function () {
+  if (!window.AppState) return;
+  window.AppState.replyingToMessage = null;
+  if (typeof window.syncWaReplyBannerUI === 'function') {
+    window.syncWaReplyBannerUI();
+  }
+};

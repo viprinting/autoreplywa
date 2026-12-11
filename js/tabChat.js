@@ -1518,11 +1518,19 @@ function computeConversationSignature(rows) {
   if (list.length === 0) return '0';
   const first = list[0] || {};
   const last = list[list.length - 1] || {};
+  let revokedCount = 0;
+  let quotedCount = 0;
+  for (let i = 0; i < list.length; i++) {
+    if (Number(list[i]?.is_revoked || 0) === 1) revokedCount++;
+    if (list[i]?.quoted_text || list[i]?.quoted_message_id) quotedCount++;
+  }
   return [
     list.length,
     first.id || first.message_id || '',
     last.id || last.message_id || '',
     last.delivery_status || '',
+    revokedCount,
+    quotedCount,
     String(last.reply || '').length,
     String(last.incoming || '').length
   ].join('|');
@@ -1608,6 +1616,8 @@ async function selectWhatsAppChat(groupKeyOrJid, forceScroll = true) {
   const targetKey = String(groupKeyOrJid || '').trim();
   if (!targetKey) return;
 
+  if (state.openChatJid && state.openChatJid !== targetKey) { state.replyingToMessage = null; }
+  if (typeof closeWaMessageContextMenu === 'function') closeWaMessageContextMenu();
   state.openChatJid = targetKey;
   state.openChatBotId = state.ACTIVE_BOT_ID || 'bot_utama';
   state.chatUserScrolledUp = false;
@@ -1621,6 +1631,8 @@ function closeActiveWhatsAppChat() {
   state.openChatJid = '';
   state.loadingChatJid = '';
   state.chatUserScrolledUp = false;
+  state.replyingToMessage = null;
+  if (typeof closeWaMessageContextMenu === 'function') closeWaMessageContextMenu();
   renderGroupedWhatsAppView();
 }
 
@@ -1694,6 +1706,7 @@ function renderContactBubblesHtml(rows, senderName) {
 
   for (let i = 0; i < sorted.length; i++) {
     const m = sorted[i];
+    const logId = Number(m.id || 0);
     const inText = String(m.incoming || '').trim();
     const outText = String(m.reply || '')
       .replace(/\[(?:ALIHKAN_ADMIN|TERUSKAN_KE_ADMIN)(?:\s*:[^\]]*)?\]/gi, '')
@@ -1715,7 +1728,32 @@ function renderContactBubblesHtml(rows, senderName) {
       String(m.provider || '').trim().toLowerCase() === 'admin' ||
       String(m.model || '').trim().toLowerCase() === 'dashboard' ||
       Boolean(m.is_admin);
+    const isRevoked = Number(m.is_revoked || 0) === 1;
+    const isForwarded = Number(m.is_forwarded || 0) === 1 || logType === 'forwarded_msg';
+    const quotedMsgId = String(m.quoted_message_id || '').trim();
+    const quotedSender = String(m.quoted_sender || '').trim();
+    const quotedText = String(m.quoted_text || '').trim();
+
+    const buildQuotedBoxHtml = () => {
+      if (!quotedText && !quotedMsgId) return '';
+      const qSenderLabel = quotedSender || 'Pesan Kutipan';
+      const qPreview = stripMediaTags(quotedText) || '(Pesan media)';
+      const safeQId = escapeHtml(quotedMsgId).replace(/'/g, '&#39;');
+      return `
+        <div class="wa-quoted-box" onclick="event.stopPropagation(); scrollToQuotedMessage('${safeQId}')" title="Klik untuk melompat ke pesan yang dikutip">
+          <div class="wa-quoted-sender">${escapeHtml(qSenderLabel)}</div>
+          <div class="wa-quoted-text">${escapeHtml(qPreview)}</div>
+        </div>
+      `;
+    };
+
     const mediaHtml = buildMediaAttachmentHtml(m);
+    const mediaUrlAttr = escapeHtml(String(m.media_url || ''));
+    const mediaTypeAttr = escapeHtml(String(m.media_type || ''));
+    const mediaFileAttr = escapeHtml(String(m.media_filename || ''));
+    const inWaId = String((!outText ? (m.wa_message_id || m.message_id) : m.message_id) || '').trim();
+    const outWaId = String(m.wa_message_id || m.reply_message_id || m.message_id || '').trim();
+
     const hasLaterReply = sorted.slice(i + 1).some((later) =>
       Boolean(
         String(later?.reply || '')
@@ -1727,11 +1765,34 @@ function renderContactBubblesHtml(rows, senderName) {
 
     // 1. Pesan masuk dari pelanggan (bubble kiri putih khas WA)
     if (inText || (!outText && mediaHtml)) {
+      const inRevoked = !outText && isRevoked;
       parts.push(`
-        <div class="msg-bubble in">
-          ${inText ? renderTextWithMediaTags(inText) : ''}
-          ${mediaHtml}
-          ${isUnanswered ? `<span class="msg-unanswered-tag">⏳ Menunggu balasan</span>` : ''}
+        <div
+          class="msg-bubble in ${inRevoked ? 'wa-bubble-revoked' : ''}"
+          data-log-id="${logId}"
+          data-wa-msg-id="${escapeHtml(inWaId)}"
+          data-direction="in"
+          data-sender-name="${escapeHtml(senderName || 'Pelanggan')}"
+          data-msg-text="${escapeHtml(inText)}"
+          data-media-url="${mediaUrlAttr}"
+          data-media-type="${mediaTypeAttr}"
+          data-media-filename="${mediaFileAttr}"
+          data-msg-time="${escapeHtml(String(rawInTs || ''))}"
+          data-is-revoked="${inRevoked ? '1' : '0'}"
+          oncontextmenu="openWaMessageContextMenu(event, this)"
+        >
+          ${!inRevoked ? `<button type="button" class="wa-msg-action-trigger" title="Opsi pesan" onclick="openWaMessageContextMenu(event, this.closest('.msg-bubble'))">&#9662;</button>` : ''}
+          ${
+            inRevoked
+              ? `<div class="wa-revoked-notice">&#128683; Pesan ini telah dihapus</div>`
+              : `
+                ${isForwarded && !outText ? `<div class="wa-forwarded-badge">&#8618; Diteruskan</div>` : ''}
+                ${!outText ? buildQuotedBoxHtml() : ''}
+                ${inText ? renderTextWithMediaTags(inText) : ''}
+                ${mediaHtml}
+                ${isUnanswered ? `<span class="msg-unanswered-tag">&#9203; Menunggu balasan</span>` : ''}
+              `
+          }
           <div class="msg-footer-meta">
             <span>${escapeHtml(inClock)}</span>
           </div>
@@ -1750,17 +1811,40 @@ function renderContactBubblesHtml(rows, senderName) {
       if (!isAdminSender && seenOutBubbles.some((s) => s.norm === normOut && Math.abs(outMs - s.ts) < 180000)) continue;
       if (!isAdminSender) seenOutBubbles.push({ norm: normOut, ts: outMs });
 
-      const senderLabel = isAdminSender ? '👨‍💼 Admin' : '🤖 Bot AI';
+      const senderLabel = isAdminSender ? '&#128104;&#8205;&#128188; Admin' : '&#129302; Bot AI';
       const badgeLabel = isAdminSender && logType === 'bot_reply' ? 'admin' : logType;
 
       parts.push(`
-        <div class="msg-bubble out ${isAdminSender ? 'is-admin-note' : ''}">
-          <div class="msg-sender-tag">${senderLabel} <span class="log-type-badge">${escapeHtml(badgeLabel)}</span></div>
-          ${renderTextWithMediaTags(outText)}
-          ${!inText ? mediaHtml : ''}
+        <div
+          class="msg-bubble out ${isAdminSender ? 'is-admin-note' : ''} ${isRevoked ? 'wa-bubble-revoked' : ''}"
+          data-log-id="${logId}"
+          data-wa-msg-id="${escapeHtml(outWaId)}"
+          data-direction="out"
+          data-sender-name="${escapeHtml(isAdminSender ? 'Admin' : 'Bot AI')}"
+          data-msg-text="${escapeHtml(outText)}"
+          data-media-url="${!inText ? mediaUrlAttr : ''}"
+          data-media-type="${!inText ? mediaTypeAttr : ''}"
+          data-media-filename="${!inText ? mediaFileAttr : ''}"
+          data-msg-time="${escapeHtml(String(rawOutTs || ''))}"
+          data-delivery-status="${escapeHtml(String(m.delivery_status || 'sent'))}"
+          data-is-revoked="${isRevoked ? '1' : '0'}"
+          oncontextmenu="openWaMessageContextMenu(event, this)"
+        >
+          ${!isRevoked ? `<button type="button" class="wa-msg-action-trigger" title="Opsi pesan" onclick="openWaMessageContextMenu(event, this.closest('.msg-bubble'))">&#9662;</button>` : ''}
+          ${
+            isRevoked
+              ? `<div class="wa-revoked-notice">&#128683; Pesan ini telah ditarik</div>`
+              : `
+                <div class="msg-sender-tag">${senderLabel} <span class="log-type-badge">${escapeHtml(badgeLabel)}</span></div>
+                ${isForwarded ? `<div class="wa-forwarded-badge">&#8618; Diteruskan</div>` : ''}
+                ${buildQuotedBoxHtml()}
+                ${renderTextWithMediaTags(outText)}
+                ${!inText ? mediaHtml : ''}
+              `
+          }
           <div class="msg-footer-meta">
             <span>${escapeHtml(outClock)}</span>
-            ${renderDeliveryCheckIcon(m.delivery_status)}
+            ${!isRevoked ? renderDeliveryCheckIcon(m.delivery_status) : ''}
           </div>
         </div>
       `);
@@ -2199,6 +2283,7 @@ function renderGroupedWhatsAppView(options = {}) {
     }
 
     const isLoading = state.loadingChatJid === activeGrp.groupKey;
+    if (typeof syncWaReplyBannerUI === 'function') { syncWaReplyBannerUI(); }
     const isWaiting = queueKeys.has(activeGrp.groupKey) || queueKeys.has(activeGrp.senderNumber);
     const targetJid =
       activeGrp.senderJid ||
@@ -2274,6 +2359,8 @@ function renderGroupedWhatsAppView(options = {}) {
           ⬇️
         </button>
       </div>
+
+      <div id="waReplyBannerSlot">${typeof renderWaReplyBannerHtml === 'function' ? renderWaReplyBannerHtml() : ''}</div>
 
       <div class="wa-composer-bar">
         <div class="wa-composer-input-wrap">
@@ -2410,6 +2497,7 @@ function renderGroupedWhatsAppView(options = {}) {
           }
         }
 
+        if (typeof syncWaReplyBannerUI === 'function') { syncWaReplyBannerUI(); }
         const isWaiting = queueKeys.has(activeGrp.groupKey) || queueKeys.has(activeGrp.senderNumber);
         const subEl = mainPane.querySelector('.wa-header-sub');
         if (subEl) {
@@ -2533,9 +2621,15 @@ async function sendManualChatReply(toJid, inputId) {
   const text = String(inputEl.value || '').trim();
   if (!text) return;
 
+  const activeQuote = window.AppState?.replyingToMessage ? { ...window.AppState.replyingToMessage } : null;
+
   if (window.AppState) {
     window.AppState.suppressReplyDraftRestore = true;
     window.AppState.isSendingManualReply = true;
+    window.AppState.replyingToMessage = null;
+  }
+  if (typeof syncWaReplyBannerUI === 'function') {
+    syncWaReplyBannerUI();
   }
 
   inputEl.value = '';
@@ -2550,11 +2644,20 @@ async function sendManualChatReply(toJid, inputId) {
       body: JSON.stringify({
         to: toJid,
         message: text,
-        skipFooter: true
+        skipFooter: true,
+        quotedMessageId: activeQuote?.waMessageId || '',
+        quotedText: activeQuote?.text || '',
+        quotedSender: activeQuote?.senderName || '',
+        quotedFromMe: activeQuote ? activeQuote.direction === 'out' : false
       })
     });
 
     if (res && res.log && window.AppState) {
+      if (activeQuote) {
+        if (!res.log.quoted_message_id && activeQuote.waMessageId) res.log.quoted_message_id = activeQuote.waMessageId;
+        if (!res.log.quoted_sender && activeQuote.senderName) res.log.quoted_sender = activeQuote.senderName;
+        if (!res.log.quoted_text && activeQuote.text) res.log.quoted_text = activeQuote.text;
+      }
       if (!Array.isArray(window.AppState.rawLogsCache)) {
         window.AppState.rawLogsCache = [];
       }
@@ -2583,6 +2686,10 @@ async function sendManualChatReply(toJid, inputId) {
     sendFailed = true;
     inputEl.value = text;
     autoResizeWaComposer(inputEl);
+    if (activeQuote && window.AppState) {
+      window.AppState.replyingToMessage = activeQuote;
+      if (typeof syncWaReplyBannerUI === 'function') syncWaReplyBannerUI();
+    }
     alert(`Gagal mengirim pesan manual: ${err.message}`);
   } finally {
     if (window.AppState) {
@@ -2760,6 +2867,7 @@ function syncWaShellViewportHeight() {
   const shell = document.querySelector('#tab-chat .wa-shell') || document.querySelector('#groupedChatList .wa-shell');
   const tabChat = document.getElementById('tab-chat');
   const isMobile = window.innerWidth <= 768;
+  const isBasicMode = document.documentElement.classList.contains('ui-mode-basic');
   const hasOpenChat = Boolean(shell && shell.classList.contains('has-open-chat'));
   const isChatVisible = Boolean(
     tabChat &&
@@ -2771,14 +2879,28 @@ function syncWaShellViewportHeight() {
   document.documentElement.classList.toggle('wa-chat-view-active', isChatVisible);
   document.documentElement.classList.toggle('wa-mobile-thread-open', Boolean(isMobile && hasOpenChat && isChatVisible));
 
-  document.documentElement.style.removeProperty('height');
-  document.body.style.removeProperty('height');
-
-  if (shell) {
-    shell.style.removeProperty('height');
-    shell.style.removeProperty('max-height');
-    shell.style.removeProperty('min-height');
+  if (!isChatVisible || !shell) {
+    document.documentElement.style.removeProperty('--wa-shell-height');
+    return;
   }
+
+  const viewportH = window.visualViewport ? window.visualViewport.height : window.innerHeight;
+  const topOffset = Math.max(0, Math.round(shell.getBoundingClientRect().top));
+
+  let bottomOffset = 0;
+  if (isMobile && isBasicMode && !hasOpenChat) {
+    const subnav = document.getElementById('basicChatSubnavBar');
+    if (subnav && subnav.offsetParent !== null) {
+      bottomOffset = Math.round(subnav.getBoundingClientRect().height);
+    }
+  }
+
+  const targetHeight = Math.max(260, Math.floor(viewportH - topOffset - bottomOffset));
+  const pxVal = `${targetHeight}px`;
+  document.documentElement.style.setProperty('--wa-shell-height', pxVal);
+  shell.style.setProperty('height', pxVal, 'important');
+  shell.style.setProperty('max-height', pxVal, 'important');
+  shell.style.setProperty('min-height', '260px', 'important');
 }
 
 window.syncWaShellViewportHeight = syncWaShellViewportHeight;
@@ -2963,3 +3085,535 @@ window.syncWaShellViewportHeight = syncWaShellViewportHeight;
     };
   }
 })();
+
+/* === WA_RESIZE_OBSERVER_SYNC_V1 === */
+(function () {
+  if (typeof ResizeObserver !== 'undefined') {
+    const ro = new ResizeObserver(() => {
+      if (typeof window.syncWaShellViewportHeight === 'function') {
+        window.syncWaShellViewportHeight();
+      }
+    });
+    if (document.body) ro.observe(document.body);
+  }
+  setTimeout(() => {
+    if (typeof window.syncWaShellViewportHeight === 'function') {
+      window.syncWaShellViewportHeight();
+    }
+  }, 150);
+})();
+
+/* === WA_MSG_ACTIONS_UI_V1 === */
+function renderWaReplyBannerHtml() {
+  const q = window.AppState?.replyingToMessage;
+  if (!q) return '';
+  const senderTitle = q.senderName || (q.direction === 'out' ? 'Anda' : 'Pelanggan');
+  const previewText = stripMediaTags(q.text) || (q.mediaFilename ? `\uD83D\uDCCE ${q.mediaFilename}` : '\uD83D\uDCF7 Media');
+  return `
+    <div id="waReplyPreviewBanner" class="wa-reply-banner">
+      <div class="wa-reply-banner-body">
+        <div class="wa-reply-banner-title">&#8617; Membalas ${escapeHtml(senderTitle)}</div>
+        <div class="wa-reply-banner-text">${escapeHtml(previewText)}</div>
+      </div>
+      <button type="button" class="wa-reply-banner-close" title="Batal balas kutip" onclick="cancelWaReplyQuote()">&#10005;</button>
+    </div>
+  `;
+}
+
+function syncWaReplyBannerUI() {
+  const slot = document.getElementById('waReplyBannerSlot');
+  if (!slot) return;
+  slot.innerHTML = renderWaReplyBannerHtml();
+}
+
+function startWaReplyQuote(payload) {
+  if (!payload || !window.AppState) return;
+  window.AppState.replyingToMessage = {
+    logId: Number(payload.logId || 0),
+    waMessageId: String(payload.waMessageId || '').trim(),
+    direction: String(payload.direction || 'in'),
+    senderName: String(payload.senderName || (payload.direction === 'out' ? 'Anda' : 'Pelanggan')).trim(),
+    text: String(payload.text || '').trim(),
+    mediaUrl: String(payload.mediaUrl || '').trim(),
+    mediaFilename: String(payload.mediaFilename || '').trim()
+  };
+  syncWaReplyBannerUI();
+  requestAnimationFrame(() => {
+    const inp = document.getElementById('waManualReplyComposer');
+    if (inp) inp.focus();
+  });
+}
+
+function cancelWaReplyQuote() {
+  if (window.AppState) {
+    window.AppState.replyingToMessage = null;
+  }
+  syncWaReplyBannerUI();
+}
+
+function scrollToQuotedMessage(waMsgId) {
+  const cleanId = String(waMsgId || '').trim();
+  if (!cleanId) return;
+  const openKey = String(window.AppState?.openChatJid || '').trim();
+  const scope = openKey
+    ? document.querySelector(`[data-chat-thread="${CSS.escape(openKey)}"]`)
+    : document;
+  if (!scope) return;
+
+  const targetBubble = scope.querySelector(`.msg-bubble[data-wa-msg-id="${CSS.escape(cleanId)}"]`);
+  if (!targetBubble) return;
+
+  targetBubble.scrollIntoView({ behavior: 'smooth', block: 'center' });
+  targetBubble.classList.remove('wa-msg-highlight');
+  void targetBubble.offsetWidth;
+  targetBubble.classList.add('wa-msg-highlight');
+}
+
+function extractBubbleMessagePayload(bubbleEl) {
+  if (!bubbleEl) return null;
+  const openKey = String(window.AppState?.openChatJid || '').trim();
+  const sourceJid = openKey
+    ? (openKey.includes('@') ? openKey : `${openKey}@s.whatsapp.net`)
+    : '';
+  return {
+    logId: Number(bubbleEl.getAttribute('data-log-id') || 0),
+    waMessageId: String(bubbleEl.getAttribute('data-wa-msg-id') || '').trim(),
+    direction: String(bubbleEl.getAttribute('data-direction') || 'in').trim(),
+    senderName: String(bubbleEl.getAttribute('data-sender-name') || '').trim(),
+    text: String(bubbleEl.getAttribute('data-msg-text') || '').trim(),
+    mediaUrl: String(bubbleEl.getAttribute('data-media-url') || '').trim(),
+    mediaType: String(bubbleEl.getAttribute('data-media-type') || '').trim(),
+    mediaFilename: String(bubbleEl.getAttribute('data-media-filename') || '').trim(),
+    msgTime: String(bubbleEl.getAttribute('data-msg-time') || '').trim(),
+    deliveryStatus: String(bubbleEl.getAttribute('data-delivery-status') || '').trim(),
+    isRevoked: bubbleEl.getAttribute('data-is-revoked') === '1',
+    sourceJid
+  };
+}
+
+function closeWaMessageContextMenu() {
+  const existing = document.getElementById('waMsgContextMenu');
+  if (existing) existing.remove();
+  document.querySelectorAll('.wa-msg-action-trigger.active').forEach((btn) => {
+    btn.classList.remove('active');
+  });
+}
+
+function openWaMessageContextMenu(event, bubbleEl) {
+  if (event) {
+    event.preventDefault();
+    event.stopPropagation();
+  }
+  closeWaMessageContextMenu();
+
+  const payload = extractBubbleMessagePayload(bubbleEl);
+  if (!payload) return;
+
+  window.AppState.activeMessageMenuData = payload;
+  const triggerBtn = bubbleEl.querySelector('.wa-msg-action-trigger');
+  if (triggerBtn) triggerBtn.classList.add('active');
+
+  const menu = document.createElement('div');
+  menu.id = 'waMsgContextMenu';
+  menu.className = 'wa-msg-context-menu';
+  menu.onclick = (e) => e.stopPropagation();
+
+  const canRecall = payload.direction === 'out' && !payload.isRevoked && Boolean(payload.waMessageId || payload.logId > 0);
+  const hasCopyableText = Boolean(payload.text && !payload.isRevoked);
+
+  const itemsHtml = [];
+  if (!payload.isRevoked) {
+    itemsHtml.push(`
+      <button type="button" class="wa-msg-ctx-item" data-ctx-action="reply">
+        <span>&#8617;</span><span>Balas Kutip</span>
+      </button>
+    `);
+    itemsHtml.push(`
+      <button type="button" class="wa-msg-ctx-item" data-ctx-action="forward">
+        <span>&#8618;</span><span>Teruskan Pesan</span>
+      </button>
+    `);
+  }
+  if (hasCopyableText) {
+    itemsHtml.push(`
+      <button type="button" class="wa-msg-ctx-item" data-ctx-action="copy">
+        <span>&#128203;</span><span>Salin Teks</span>
+      </button>
+    `);
+  }
+  itemsHtml.push(`
+    <button type="button" class="wa-msg-ctx-item" data-ctx-action="info">
+      <span>&#8505;</span><span>Info Pesan</span>
+    </button>
+  `);
+  if (canRecall) {
+    itemsHtml.push(`<div class="wa-msg-ctx-divider"></div>`);
+    itemsHtml.push(`
+      <button type="button" class="wa-msg-ctx-item danger" data-ctx-action="recall">
+        <span>&#128465;</span><span>Tarik Pesan</span>
+      </button>
+    `);
+  }
+
+  menu.innerHTML = itemsHtml.join('');
+  document.body.appendChild(menu);
+
+  const rect = event?.currentTarget?.getBoundingClientRect ? event.currentTarget.getBoundingClientRect() : null;
+  const clickX = Number(event?.clientX) || (rect ? rect.right : 120);
+  const clickY = Number(event?.clientY) || (rect ? rect.bottom : 120);
+  const menuW = 212;
+  const menuH = menu.offsetHeight || 195;
+  const left = Math.max(10, Math.min(clickX, window.innerWidth - menuW - 12));
+  const top = Math.max(10, Math.min(clickY, window.innerHeight - menuH - 12));
+  menu.style.left = `${left}px`;
+  menu.style.top = `${top}px`;
+
+  menu.querySelectorAll('[data-ctx-action]').forEach((btn) => {
+    btn.addEventListener('click', async () => {
+      const act = btn.getAttribute('data-ctx-action');
+      const data = window.AppState?.activeMessageMenuData;
+      closeWaMessageContextMenu();
+      if (!data) return;
+
+      if (act === 'reply') {
+        startWaReplyQuote(data);
+      } else if (act === 'forward') {
+        openWaForwardModal(data);
+      } else if (act === 'copy') {
+        try {
+          await navigator.clipboard.writeText(data.text);
+        } catch (_) {}
+      } else if (act === 'info') {
+        openWaMessageInfoModal(data);
+      } else if (act === 'recall') {
+        await revokeWaChatMessage(data);
+      }
+    });
+  });
+}
+
+function closeWaActionModal() {
+  const modal = document.getElementById('waMessageActionModal');
+  if (modal) modal.remove();
+}
+
+function collectForwardTargetCandidates() {
+  const state = window.AppState || {};
+  const botId = state.ACTIVE_BOT_ID || 'bot_utama';
+  const targetMap = new Map();
+
+  for (const row of Array.isArray(state.rawLogsCache) ? state.rawLogsCache : []) {
+    if (!row) continue;
+    const rawJid = String(row.sender_jid || '').trim();
+    if (rawJid === 'status@broadcast' || rawJid.endsWith('@newsletter')) continue;
+    const digits = normalizePhoneLabel(row.sender_number || rawJid).replace(/\D/g, '');
+    const key = rawJid.endsWith('@g.us') ? rawJid : (digits || rawJid);
+    if (!key) continue;
+    const name = String(row.sender_name || '').trim();
+    if (!targetMap.has(key)) {
+      targetMap.set(key, {
+        target: rawJid || (digits ? `${digits}@s.whatsapp.net` : key),
+        name: !isGenericSenderLabel(name, digits) ? name : (digits ? `+${digits}` : key),
+        sub: rawJid.endsWith('@g.us') ? 'Grup WhatsApp' : (digits ? `+${digits}` : rawJid),
+        kind: rawJid.endsWith('@g.us') ? 'group' : 'chat'
+      });
+    }
+  }
+
+  for (const c of getCachedDeviceContacts(botId)) {
+    if (!c) continue;
+    const digits = normalizePhoneLabel(c.phone || c.number || c.jid || '').replace(/\D/g, '');
+    if (!digits || digits.length < 8) continue;
+    const cName = String(c.name || c.push_name || c.notify || '').trim();
+    if (!targetMap.has(digits)) {
+      targetMap.set(digits, {
+        target: String(c.jid || `${digits}@s.whatsapp.net`).trim(),
+        name: !isGenericSenderLabel(cName, digits) ? cName : `+${digits}`,
+        sub: `+${digits}`,
+        kind: 'contact'
+      });
+    }
+  }
+
+  for (const g of Array.isArray(state.waGroupsCache) ? state.waGroupsCache : []) {
+    const gjid = String(g?.jid || g?.group_jid || g?.id || '').trim();
+    if (!gjid) continue;
+    const subj = String(g?.subject || g?.name || gjid).trim();
+    targetMap.set(gjid, {
+      target: gjid,
+      name: subj,
+      sub: 'Grup WhatsApp',
+      kind: 'group'
+    });
+  }
+
+  return Array.from(targetMap.values());
+}
+
+async function openWaForwardModal(payload) {
+  if (!payload) return;
+  closeWaActionModal();
+
+  const state = window.AppState || {};
+  const botId = state.ACTIVE_BOT_ID || 'bot_utama';
+  const selectedTargets = new Set();
+
+  const overlay = document.createElement('div');
+  overlay.id = 'waMessageActionModal';
+  overlay.className = 'wa-action-modal-overlay';
+  overlay.onclick = (e) => {
+    if (e.target === overlay) closeWaActionModal();
+  };
+
+  const previewText = stripMediaTags(payload.text) || (payload.mediaFilename ? `\uD83D\uDCCE ${payload.mediaFilename}` : '\uD83D\uDCF7 Lampiran Media');
+
+  overlay.innerHTML = `
+    <div class="wa-action-modal-card">
+      <div class="wa-action-modal-header">
+        <h3>&#8618; Teruskan Pesan</h3>
+        <button type="button" class="wa-reply-banner-close" onclick="closeWaActionModal()">&#10005;</button>
+      </div>
+      <div class="wa-action-modal-body">
+        <div class="wa-forward-preview-box">${escapeHtml(previewText)}</div>
+        <input
+          type="text"
+          id="waForwardSearchInput"
+          class="wa-forward-search-input"
+          placeholder="Cari nama kontak, nomor WA, atau grup..."
+        />
+        <div id="waForwardTargetList" class="wa-forward-target-list"></div>
+      </div>
+      <div class="wa-action-modal-footer">
+        <span id="waForwardSelectedCount" style="font-size: 12.5px; color: #94a3b8;">0 tujuan dipilih</span>
+        <div style="display: flex; gap: 8px;">
+          <button type="button" class="secondary sm" onclick="closeWaActionModal()">Batal</button>
+          <button type="button" id="waForwardSubmitBtn" class="success sm" disabled>&#8618; Teruskan</button>
+        </div>
+      </div>
+    </div>
+  `;
+
+  document.body.appendChild(overlay);
+
+  const listEl = overlay.querySelector('#waForwardTargetList');
+  const searchEl = overlay.querySelector('#waForwardSearchInput');
+  const countEl = overlay.querySelector('#waForwardSelectedCount');
+  const submitBtn = overlay.querySelector('#waForwardSubmitBtn');
+
+  const updateFooter = () => {
+    countEl.textContent = `${selectedTargets.size} tujuan dipilih`;
+    submitBtn.disabled = selectedTargets.size === 0;
+  };
+
+  const renderTargetList = () => {
+    const q = String(searchEl.value || '').trim().toLowerCase();
+    const candidates = collectForwardTargetCandidates().filter((item) => {
+      if (!q) return true;
+      return `${item.name} ${item.sub} ${item.target}`.toLowerCase().includes(q);
+    });
+
+    if (candidates.length === 0) {
+      listEl.innerHTML = `<div style="padding: 16px; text-align: center; font-size: 12.5px; color: #94a3b8;">Tidak ada kontak atau grup yang cocok.</div>`;
+      return;
+    }
+
+    listEl.innerHTML = candidates.slice(0, 120).map((item) => {
+      const checked = selectedTargets.has(item.target);
+      const badgeIcon = item.kind === 'group' ? '&#128101;' : '&#128100;';
+      return `
+        <label class="wa-forward-target-item ${checked ? 'selected' : ''}" data-fwd-target="${escapeHtml(item.target)}">
+          <input type="checkbox" ${checked ? 'checked' : ''} style="width:16px;height:16px;accent-color:#10b981;flex-shrink:0;" />
+          <div class="wa-forward-target-meta">
+            <span class="wa-forward-target-name">${badgeIcon} ${escapeHtml(item.name)}</span>
+            <span class="wa-forward-target-sub">${escapeHtml(item.sub)}</span>
+          </div>
+        </label>
+      `;
+    }).join('');
+
+    listEl.querySelectorAll('.wa-forward-target-item').forEach((row) => {
+      const tgt = row.getAttribute('data-fwd-target');
+      const cb = row.querySelector('input[type="checkbox"]');
+      cb.addEventListener('change', () => {
+        if (cb.checked) selectedTargets.add(tgt);
+        else selectedTargets.delete(tgt);
+        row.classList.toggle('selected', cb.checked);
+        updateFooter();
+      });
+    });
+  };
+
+  searchEl.addEventListener('input', renderTargetList);
+  renderTargetList();
+  searchEl.focus();
+
+  if (!Array.isArray(state.waGroupsCache) || state.waGroupsCache.length === 0) {
+    apiFetch(`/api/accounts/${encodeURIComponent(botId)}/groups`)
+      .then((res) => {
+        if (Array.isArray(res?.groups)) {
+          state.waGroupsCache = res.groups;
+          if (document.getElementById('waMessageActionModal')) renderTargetList();
+        }
+      })
+      .catch(() => {});
+  }
+
+  submitBtn.addEventListener('click', async () => {
+    if (selectedTargets.size === 0) return;
+    submitBtn.disabled = true;
+    submitBtn.innerHTML = '&#9203; Mengirim...';
+    try {
+      const res = await apiFetch(`/api/accounts/${encodeURIComponent(botId)}/forward-message`, {
+        method: 'POST',
+        body: JSON.stringify({
+          targets: Array.from(selectedTargets),
+          logId: payload.logId || 0,
+          sourceMessageId: payload.waMessageId || '',
+          sourceJid: payload.sourceJid || '',
+          text: payload.text || '',
+          mediaUrl: payload.mediaUrl || '',
+          mediaType: payload.mediaType || '',
+          fileName: payload.mediaFilename || ''
+        })
+      });
+
+      if (Array.isArray(res?.results) && window.AppState) {
+        for (const item of res.results) {
+          if (item?.log) {
+            window.AppState.rawLogsCache.unshift(item.log);
+          }
+        }
+      }
+      closeWaActionModal();
+      renderGroupedWhatsAppView();
+      if (typeof window.pollState === 'function') {
+        window.pollState(false).catch(() => {});
+      }
+    } catch (err) {
+      submitBtn.disabled = false;
+      submitBtn.innerHTML = '&#8618; Teruskan';
+      alert(`Gagal meneruskan pesan: ${err.message}`);
+    }
+  });
+}
+
+async function revokeWaChatMessage(payload) {
+  if (!payload) return;
+  if (!window.confirm('Tarik pesan ini untuk semua orang di WhatsApp?')) return;
+
+  const state = window.AppState || {};
+  const botId = state.ACTIVE_BOT_ID || 'bot_utama';
+
+  try {
+    const res = await apiFetch(`/api/accounts/${encodeURIComponent(botId)}/revoke-message`, {
+      method: 'POST',
+      body: JSON.stringify({
+        logId: payload.logId || 0,
+        messageId: payload.waMessageId || '',
+        targetJid: payload.sourceJid || ''
+      })
+    });
+
+    if (!res?.ok) {
+      throw new Error(res?.error || 'Gagal menarik pesan.');
+    }
+
+    const markRowRevoked = (row) => {
+      if (!row) return;
+      const sameLogId = payload.logId > 0 && Number(row.id) === Number(payload.logId);
+      const sameWaId =
+        payload.waMessageId &&
+        [row.wa_message_id, row.reply_message_id, row.message_id]
+          .map((x) => String(x || '').trim())
+          .includes(payload.waMessageId);
+      if (sameLogId || sameWaId) {
+        row.is_revoked = 1;
+        row.revoked_at = new Date().toISOString();
+      }
+    };
+
+    (Array.isArray(state.rawLogsCache) ? state.rawLogsCache : []).forEach(markRowRevoked);
+    Object.values(state.conversationCache || {}).forEach((list) => {
+      if (Array.isArray(list)) list.forEach(markRowRevoked);
+    });
+
+    renderGroupedWhatsAppView();
+  } catch (err) {
+    alert(`Gagal menarik pesan: ${err.message}`);
+  }
+}
+
+function openWaMessageInfoModal(payload) {
+  if (!payload) return;
+  closeWaActionModal();
+
+  const statusMap = {
+    pending: 'Menunggu terkirim',
+    sent: 'Terkirim ke server WA',
+    delivered: 'Tersampaikan ke perangkat',
+    read: 'Sudah dibaca (Biru)',
+    played: 'Diputar'
+  };
+  const statusLabel = payload.direction === 'in'
+    ? 'Pesan Masuk'
+    : (statusMap[String(payload.deliveryStatus || 'sent').toLowerCase()] || payload.deliveryStatus || 'Terkirim');
+
+  const overlay = document.createElement('div');
+  overlay.id = 'waMessageActionModal';
+  overlay.className = 'wa-action-modal-overlay';
+  overlay.onclick = (e) => {
+    if (e.target === overlay) closeWaActionModal();
+  };
+
+  overlay.innerHTML = `
+    <div class="wa-action-modal-card">
+      <div class="wa-action-modal-header">
+        <h3>&#8505; Informasi Pesan</h3>
+        <button type="button" class="wa-reply-banner-close" onclick="closeWaActionModal()">&#10005;</button>
+      </div>
+      <div class="wa-action-modal-body">
+        <div class="wa-msg-info-grid">
+          <div class="wa-msg-info-label">Pengirim</div>
+          <div class="wa-msg-info-val">${escapeHtml(payload.senderName || (payload.direction === 'out' ? 'Admin / Bot' : 'Pelanggan'))}</div>
+          <div class="wa-msg-info-label">Waktu</div>
+          <div class="wa-msg-info-val">${escapeHtml(formatChatTime(payload.msgTime) || '-')}</div>
+          <div class="wa-msg-info-label">Status</div>
+          <div class="wa-msg-info-val">${payload.isRevoked ? '&#128683; Ditarik (Dihapus untuk semua)' : escapeHtml(statusLabel)}</div>
+          <div class="wa-msg-info-label">ID Pesan WA</div>
+          <div class="wa-msg-info-val" style="font-family:monospace;font-size:12px;">${escapeHtml(payload.waMessageId || '-')}</div>
+        </div>
+      </div>
+      <div class="wa-action-modal-footer" style="justify-content:flex-end;">
+        <button type="button" class="secondary sm" onclick="closeWaActionModal()">Tutup</button>
+      </div>
+    </div>
+  `;
+
+  document.body.appendChild(overlay);
+}
+
+if (!window.__WA_MSG_ACTIONS_BOUND__) {
+  window.__WA_MSG_ACTIONS_BOUND__ = true;
+  document.addEventListener('click', () => closeWaMessageContextMenu());
+  document.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape') {
+      closeWaMessageContextMenu();
+      closeWaActionModal();
+      if (window.AppState?.replyingToMessage) {
+        cancelWaReplyQuote();
+      }
+    }
+  });
+}
+
+window.renderWaReplyBannerHtml = renderWaReplyBannerHtml;
+window.syncWaReplyBannerUI = syncWaReplyBannerUI;
+window.startWaReplyQuote = startWaReplyQuote;
+window.cancelWaReplyQuote = cancelWaReplyQuote;
+window.scrollToQuotedMessage = scrollToQuotedMessage;
+window.openWaMessageContextMenu = openWaMessageContextMenu;
+window.closeWaMessageContextMenu = closeWaMessageContextMenu;
+window.openWaForwardModal = openWaForwardModal;
+window.revokeWaChatMessage = revokeWaChatMessage;
+window.openWaMessageInfoModal = openWaMessageInfoModal;
+window.closeWaActionModal = closeWaActionModal;

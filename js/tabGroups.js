@@ -64,9 +64,10 @@ function getGroupSelectEls() {
 function populateWaGroupsSelect() {
   const { sel } = getGroupSelectEls();
   if (!sel) return;
+  if (document.activeElement === sel) return;
   const cur = sel.value;
   const gs = Array.isArray(window.AppState?.waGroupsCache) ? window.AppState.waGroupsCache : [];
-  sel.innerHTML =
+  const nextHtml =
     '<option value="">-- Pilih Grup WhatsApp (' + gs.length + ' grup) --</option>' +
     gs.map((g) => {
       const jid = String(g.id || g.jid || g.group_jid || '').trim();
@@ -74,7 +75,13 @@ function populateWaGroupsSelect() {
       const sub = String(g.subject || g.name || g.group_name || jid).trim();
       return '<option value="' + escapeHtml(jid) + '">' + escapeHtml(sub) + ' (' + escapeHtml(jid) + ')</option>';
     }).join('');
-  if (cur && Array.from(sel.options).some((o) => o.value === cur)) sel.value = cur;
+  if (sel.__lastOptionsHtml !== nextHtml) {
+    sel.__lastOptionsHtml = nextHtml;
+    sel.innerHTML = nextHtml;
+  }
+  if (cur && Array.from(sel.options).some((o) => o.value === cur) && sel.value !== cur) {
+    sel.value = cur;
+  }
 }
 
 async function refreshWaGroups(silent = false) {
@@ -119,23 +126,25 @@ function renderGroupForwardTargets() {
   const c = document.getElementById('groupForwardTargetsList');
   if (!c) return;
   const t = Array.isArray(window.AppState?.groupForwardTargets) ? window.AppState.groupForwardTargets : [];
-  if (!t.length) {
-    c.innerHTML = '<div style="font-size:0.85rem;color:#64748b;">Belum ada grup tujuan penerusan notifikasi.</div>';
-    return;
+  const nextHtml = !t.length
+    ? '<div style="font-size:0.85rem;color:#64748b;">Belum ada grup tujuan penerusan notifikasi.</div>'
+    : t.map((it, i) => {
+        const tr = getTargetTriggers(it)
+          .map((k) => '<span class="sync-pill ok">' + escapeHtml(formatGroupTriggerBadge(k)) + '</span>')
+          .join(' ');
+        const chk = it.enabled !== false ? 'checked' : '';
+        return '<div class="rule-item" style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;">' +
+          '<div><strong>' + escapeHtml(it.group_name || it.group_jid) + '</strong>' +
+          '<div style="font-size:0.78rem;color:#64748b;">ID: <code>' + escapeHtml(it.group_jid) + '</code></div>' +
+          '<div style="margin-top:6px;display:flex;gap:6px;flex-wrap:wrap;align-items:center;"><span style="font-size:0.78rem;color:#475569;">Pemicu:</span> ' + tr + '</div></div>' +
+          '<div style="display:flex;gap:8px;align-items:center;">' +
+          '<label class="switch-wrap"><input type="checkbox" ' + chk + ' onchange="toggleGroupForwardTargetEnabled(' + i + ',this.checked)" /><span>Aktif</span></label>' +
+          '<button type="button" class="danger sm" onclick="removeGroupForwardTarget(' + i + ')">🗑️ Hapus</button></div></div>';
+      }).join('');
+  if (c.__lastTargetsHtml !== nextHtml) {
+    c.__lastTargetsHtml = nextHtml;
+    c.innerHTML = nextHtml;
   }
-  c.innerHTML = t.map((it, i) => {
-    const tr = getTargetTriggers(it)
-      .map((k) => '<span class="sync-pill ok">' + escapeHtml(formatGroupTriggerBadge(k)) + '</span>')
-      .join(' ');
-    const chk = it.enabled !== false ? 'checked' : '';
-    return '<div class="rule-item" style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;">' +
-      '<div><strong>' + escapeHtml(it.group_name || it.group_jid) + '</strong>' +
-      '<div style="font-size:0.78rem;color:#64748b;">ID: <code>' + escapeHtml(it.group_jid) + '</code></div>' +
-      '<div style="margin-top:6px;display:flex;gap:6px;flex-wrap:wrap;align-items:center;"><span style="font-size:0.78rem;color:#475569;">Pemicu:</span> ' + tr + '</div></div>' +
-      '<div style="display:flex;gap:8px;align-items:center;">' +
-      '<label class="switch-wrap"><input type="checkbox" ' + chk + ' onchange="toggleGroupForwardTargetEnabled(' + i + ',this.checked)" /><span>Aktif</span></label>' +
-      '<button type="button" class="danger sm" onclick="removeGroupForwardTarget(' + i + ')">🗑️ Hapus</button></div></div>';
-  }).join('');
 }
 
 async function saveGroupForwardTargets(silent = false) {
@@ -273,3 +282,110 @@ Object.assign(window, {
   saveGroupForwardTargets,
   saveGroupTargets: saveGroupForwardTargets
 });
+
+// === GROUP_TAB_STRICT_VISIBILITY_START ===
+function isGroupTabSelected() {
+  const tabGroups = document.getElementById('tab-groups');
+  if (tabGroups && (tabGroups.classList.contains('active') || tabGroups.classList.contains('gf-active-tab'))) {
+    return true;
+  }
+  const activeNavBtn = document.querySelector('.tab-btn.active[data-tab="tab-groups"], .fonnte-nav-item.active[data-fn-tab="tab-groups"]');
+  if (activeNavBtn) return true;
+  const pageTitle = (document.getElementById('fonntePageTitle')?.textContent || '').toLowerCase();
+  if (pageTitle.includes('bot & forward grup') || pageTitle.includes('forward grup')) return true;
+  const curTab = String(window.AppState?.ACTIVE_TAB || window.AppState?.activeTab || '').toLowerCase();
+  return curTab === 'tab-groups' || curTab === 'groups' || curTab === 'group';
+}
+
+function syncGroupTabVisibility() {
+  const active = isGroupTabSelected();
+  const tabGroups = document.getElementById('tab-groups');
+  const replyCard = document.getElementById('groupReplySettingsCard');
+  const forwardCard = document.getElementById('groupForwardCard');
+
+  if (tabGroups) {
+    tabGroups.classList.toggle('gf-active-tab', active);
+    tabGroups.classList.toggle('hidden', !active);
+    if (active) {
+      tabGroups.style.removeProperty('display');
+    } else {
+      tabGroups.style.setProperty('display', 'none', 'important');
+    }
+  }
+
+  if (replyCard && tabGroups && replyCard.parentElement !== tabGroups) {
+    tabGroups.insertBefore(replyCard, tabGroups.firstChild);
+  }
+
+  if (forwardCard) {
+    if (tabGroups && forwardCard.parentElement !== tabGroups) {
+      if (replyCard && replyCard.parentElement === tabGroups && replyCard.nextSibling) {
+        tabGroups.insertBefore(forwardCard, replyCard.nextSibling);
+      } else {
+        tabGroups.appendChild(forwardCard);
+      }
+    }
+    forwardCard.classList.remove('hidden');
+    forwardCard.classList.remove('gf-hidden-by-tab');
+    if (active) {
+      forwardCard.style.removeProperty('display');
+    } else {
+      forwardCard.style.setProperty('display', 'block', 'important');
+    }
+  }
+}
+
+document.addEventListener('DOMContentLoaded', () => {
+  syncGroupTabVisibility();
+  setTimeout(syncGroupTabVisibility, 150);
+  setTimeout(syncGroupTabVisibility, 600);
+});
+
+document.addEventListener('click', (ev) => {
+  const trigger = ev.target && ev.target.closest ? ev.target.closest('[data-tab], [data-fn-tab], .tab-btn, .fonnte-nav-item, button, a') : null;
+  if (!trigger) return;
+  const dt = String(trigger.getAttribute('data-tab') || trigger.getAttribute('data-fn-tab') || '').toLowerCase();
+  if (dt === 'tab-groups' || dt === 'groups' || /bots*&s*forwards*grup/i.test(trigger.textContent || '')) {
+    const tabGroups = document.getElementById('tab-groups');
+    document.querySelectorAll('.tab-content').forEach((sec) => {
+      if (sec.id === 'tab-groups') {
+        sec.classList.remove('hidden');
+        sec.classList.add('active', 'gf-active-tab');
+        sec.style.removeProperty('display');
+      } else {
+        sec.classList.remove('active', 'gf-active-tab');
+        sec.classList.add('hidden');
+      }
+    });
+    if (tabGroups && typeof window.ensureWaGroupsLoaded === 'function') {
+      window.ensureWaGroupsLoaded();
+    }
+  }
+  setTimeout(syncGroupTabVisibility, 25);
+  setTimeout(syncGroupTabVisibility, 120);
+});
+
+window.syncGroupTabVisibility = syncGroupTabVisibility;
+// === GROUP_TAB_STRICT_VISIBILITY_END ===
+
+// === GROUP_TAB_VISIBILITY_GUARD ===
+(function initGroupForwardCardStaticGuard() {
+  function ensureGroupCardsVisible() {
+    const tab = document.getElementById('tab-groups');
+    if (!tab || tab.classList.contains('hidden')) return;
+    ['groupReplySettingsCard', 'groupForwardCard'].forEach((id) => {
+      const card = document.getElementById(id);
+      if (!card) return;
+      card.classList.remove('hidden', 'gf-hidden-by-tab');
+      card.removeAttribute('hidden');
+      if (card.style.display !== 'block') {
+        card.style.setProperty('display', 'block', 'important');
+      }
+    });
+  }
+  if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', ensureGroupCardsVisible);
+  } else {
+    ensureGroupCardsVisible();
+  }
+})();

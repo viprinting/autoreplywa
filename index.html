@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>WhatsApp AI &amp; Multi-Account Dashboard</title>
-  <link rel="stylesheet" href="css/dashboard.css" />
+  <link rel="stylesheet" href="css/dashboard.css?v=20261212055704" />
   <!-- PRE-PAINT AUTH GATE (ANTI-FLICKER) -->
   <style>
     html.auth-gate-pending .server-bar,
@@ -511,7 +511,15 @@
     #heldTransfersList,
     #heldTransfersList *,
     .account-header-card,
-    .account-header-card * {
+    .account-header-card *,
+    #tab-groups,
+    #tab-groups *,
+    #groupReplySettingsCard,
+    #groupReplySettingsCard *,
+    #groupForwardCard,
+    #groupForwardCard *,
+    #groupForwardTargetsList,
+    #groupForwardTargetsList * {
       animation: none !important;
       transition: none !important;
     }
@@ -695,109 +703,6 @@
     }
   </style>
   <!-- BASIC_HEADER_POLISH_END -->
-
-<style id="wa-viewport-zoom-fix">
-/* === LOCK_VIEWPORT_NO_OUTER_SCROLL_PRO_AND_ZOOM === */
-.hidden {
-  display: none !important;
-}
-
-html,
-body {
-  height: 100dvh !important;
-  max-height: 100dvh !important;
-  min-height: 0 !important;
-  width: 100% !important;
-  max-width: 100% !important;
-  overflow: hidden !important;
-}
-
-html:not(.auth-gate-pending) body {
-  display: flex !important;
-  flex-direction: column !important;
-}
-
-html:not(.ui-mode-basic) .server-bar {
-  flex: 0 0 auto !important;
-}
-
-html:not(.ui-mode-basic) .container {
-  flex: 1 1 0% !important;
-  min-height: 0 !important;
-  height: auto !important;
-  overflow-x: hidden !important;
-  overflow-y: auto !important;
-  padding-bottom: 16px !important;
-}
-
-/* Kunci tinggi penuh kolom chat dengan Flexbox murni (aman untuk .hidden & konsisten di semua zoom) */
-html.wa-chat-view-active:not(.ui-mode-basic) .container {
-  display: flex !important;
-  flex-direction: column !important;
-  overflow: hidden !important;
-  padding-top: 14px !important;
-  padding-bottom: 14px !important;
-}
-
-html.wa-chat-view-active:not(.ui-mode-basic) #dashboardSection:not(.hidden),
-html.wa-chat-view-active:not(.ui-mode-basic) .dashboard-grid:not(.hidden),
-html.wa-chat-view-active:not(.ui-mode-basic) .dashboard-grid > main:not(.hidden),
-html.wa-chat-view-active:not(.ui-mode-basic) #tab-chat:not(.hidden) {
-  flex: 1 1 0% !important;
-  min-height: 0 !important;
-  height: auto !important;
-  max-height: none !important;
-  display: flex !important;
-  flex-direction: column !important;
-  margin-bottom: 0 !important;
-  padding-bottom: 0 !important;
-  overflow: hidden !important;
-}
-
-html.wa-chat-view-active:not(.ui-mode-basic) #tab-chat:not(.hidden) #chatHistoryCard:not(.hidden) {
-  flex: 1 1 0% !important;
-  min-height: 0 !important;
-  height: auto !important;
-  max-height: none !important;
-  display: flex !important;
-  flex-direction: column !important;
-  margin-bottom: 0 !important;
-  padding-bottom: 0 !important;
-  overflow: hidden !important;
-}
-
-html.wa-chat-view-active:not(.ui-mode-basic) #tab-chat:not(.hidden) #chatHistoryCard:not(.hidden) > *:not(#groupedChatList) {
-  flex: 0 0 auto !important;
-}
-
-html.wa-chat-view-active:not(.ui-mode-basic) #tab-chat:not(.hidden) #groupedChatList:not(.hidden) {
-  flex: 1 1 0% !important;
-  min-height: 0 !important;
-  height: auto !important;
-  max-height: none !important;
-  display: flex !important;
-  flex-direction: column !important;
-  margin-bottom: 0 !important;
-  padding-bottom: 0 !important;
-  overflow: hidden !important;
-}
-
-html.wa-chat-view-active:not(.ui-mode-basic) #tab-chat:not(.hidden) #groupedChatList .wa-shell {
-  flex: 1 1 0% !important;
-  min-height: 0 !important;
-  height: auto !important;
-  max-height: none !important;
-  min-width: 0 !important;
-  max-width: 100% !important;
-  margin-bottom: 0 !important;
-}
-
-@media (max-width: 768px) {
-  html.wa-chat-view-active:not(.ui-mode-basic) .container {
-    padding: 8px 10px 8px !important;
-  }
-}
-</style>
 </head>
 <body>
 
@@ -1390,25 +1295,69 @@ html.wa-chat-view-active:not(.ui-mode-basic) #tab-chat:not(.hidden) #groupedChat
           </section>
 
           <section id="tab-groups" class="tab-content hidden">
-<div id="groupReplySettingsCard" class="card"><div class="card-header"><h3>🤖 Pengaturan Balasan Bot di Grup WhatsApp</h3><button type="button" class="success sm" onclick="saveGroupReplySettings()">💾 Simpan Pengaturan</button></div>
-<div class="info-banner">Atur apakah bot diizinkan merespons pesan di grup WhatsApp serta prefix pemicu yang wajib diketik anggota grup.</div>
-<div class="form-grid"><div class="form-group"><label class="switch-wrap" style="margin-top:8px;"><input type="checkbox" id="allowGroupReplyCheckbox" /><span>Izinkan Bot Membalas di Grup WhatsApp</span></label></div>
-<div class="form-group"><label for="groupTriggerPrefixInput">Prefix Pemicu di Grup (pisahkan koma)</label><input type="text" id="groupTriggerPrefixInput" placeholder="contoh: !bot, /ai" /></div></div></div>
-<div id="groupForwardCard" class="card hidden"><div class="card-header"><h3>📣 Teruskan Notifikasi / Bukti Transfer ke Grup WhatsApp</h3><button type="button" class="secondary sm" onclick="refreshWaGroups()">🔄 Muat Daftar Grup</button></div>
-<div class="form-grid"><div class="form-group"><label for="groupForwardSelect">Pilih Grup WhatsApp Tujuan</label><select id="groupForwardSelect"><option value="">-- Pilih Grup WhatsApp --</option></select></div>
-<div class="form-group"><label for="groupForwardTriggerInput">Kategori / Kata Kunci Pemicu</label><select id="groupForwardTriggerInput">
-  <option value="semua">Semua Notifikasi (Bukti Transfer, Nota &amp; Eskalasi Admin)</option>
-  <option value="bukti_transfer">Bukti Transfer &amp; Pembayaran Masuk</option>
-  <option value="nota_pembelian_operasional">Nota Pembelian &amp; Pengeluaran Operasional</option>
-  <option value="nota_pembelian">Nota Pembelian Barang / Stok</option>
-  <option value="nota_operasional">Nota Pengeluaran Operasional</option>
-  <option value="eskalasi_admin">Eskalasi Chat Pelanggan ke Admin (Takeover)</option>
-  <option value="pesanan">Pesanan &amp; Order Baru</option>
-  <option value="komplain">Komplain &amp; Kendala Pelanggan</option>
-</select></div></div>
-<div class="form-group" style="margin-top:8px;margin-bottom:10px;"><label for="groupForwardManualJidInput">Atau Masukkan ID Grup Manual (opsional jika grup belum muncul di dropdown)</label><input type="text" id="groupForwardManualJidInput" placeholder="Contoh: 120363421730994663@g.us" /></div>
-<div style="display:flex;gap:8px;margin-bottom:12px;flex-wrap:wrap;"><button type="button" class="secondary" onclick="addGroupForwardTarget()">➕ Tambah Target Grup</button><button type="button" class="success" onclick="saveGroupForwardTargets()">💾 Simpan Pengaturan Grup</button></div>
-<div id="groupForwardTargetsList"></div></div></section>
+  <div id="groupReplySettingsCard" class="card">
+    <div class="card-header">
+      <h3>🤖 Pengaturan Balasan Bot di Grup WhatsApp</h3>
+      <button type="button" class="success sm" onclick="saveGroupReplySettings()">💾 Simpan Pengaturan</button>
+    </div>
+    <div class="info-banner">Atur apakah bot diizinkan merespons pesan di grup WhatsApp serta prefix pemicu yang wajib diketik anggota grup.</div>
+    <div class="form-grid">
+      <div class="form-group">
+        <label class="switch-wrap" style="margin-top:8px;">
+          <input type="checkbox" id="allowGroupReplyCheckbox" />
+          <span>Izinkan Bot Membalas di Grup WhatsApp</span>
+        </label>
+      </div>
+      <div class="form-group">
+        <label for="groupTriggerPrefixInput">Prefix Pemicu di Grup (pisahkan koma)</label>
+        <input type="text" id="groupTriggerPrefixInput" placeholder="contoh: !bot, /ai" />
+      </div>
+    </div>
+  </div>
+
+  <div id="groupForwardCard" class="card">
+    <div class="card-header">
+      <h3>📣 Teruskan Ke Grup</h3>
+      <div style="display:flex;gap:8px;flex-wrap:wrap;">
+        <button type="button" class="secondary sm" onclick="refreshWaGroups()">🔄 Muat Daftar Grup</button>
+        <button type="button" class="secondary sm" onclick="sendGroupForwardCountReport()">📊 Kirim Laporan Sekarang</button>
+      </div>
+    </div>
+    <div class="info-banner">
+      Pilih grup WhatsApp tujuan untuk meneruskan notifikasi bukti transfer, nota pembelian/operasional, eskalasi admin, maupun laporan jumlah pesan.
+    </div>
+    <div class="form-grid">
+      <div class="form-group">
+        <label for="groupForwardSelect">Teruskan Ke Grup</label>
+        <select id="groupForwardSelect">
+          <option value="">-- Pilih Grup WhatsApp --</option>
+        </select>
+      </div>
+      <div class="form-group">
+        <label for="groupForwardTriggerInput">Kategori / Kata Kunci Pemicu</label>
+        <select id="groupForwardTriggerInput">
+          <option value="semua">Semua Notifikasi (Bukti Transfer, Nota &amp; Eskalasi Admin)</option>
+          <option value="bukti_transfer">Bukti Transfer &amp; Pembayaran Masuk</option>
+          <option value="nota_pembelian_operasional">Nota Pembelian &amp; Pengeluaran Operasional</option>
+          <option value="nota_pembelian">Nota Pembelian Barang / Stok</option>
+          <option value="nota_operasional">Nota Pengeluaran Operasional</option>
+          <option value="eskalasi_admin">Eskalasi Chat Pelanggan ke Admin (Takeover)</option>
+          <option value="pesanan">Pesanan &amp; Order Baru</option>
+          <option value="komplain">Komplain &amp; Kendala Pelanggan</option>
+        </select>
+      </div>
+    </div>
+    <div class="form-group" style="margin-top:4px;margin-bottom:12px;">
+      <label for="groupForwardManualJidInput">Atau Masukkan ID Grup Manual (opsional jika grup belum muncul di dropdown)</label>
+      <input type="text" id="groupForwardManualJidInput" placeholder="Contoh: 120363421730994663@g.us" />
+    </div>
+    <div style="display:flex;gap:8px;margin-bottom:14px;flex-wrap:wrap;">
+      <button type="button" class="secondary" onclick="addGroupForwardTarget()">➕ Tambah Target Grup</button>
+      <button type="button" class="success" onclick="saveGroupForwardTargets()">💾 Simpan Pengaturan Grup</button>
+    </div>
+    <div id="groupForwardTargetsList"></div>
+  </div>
+</section>
           <!-- TAB 3: KONFIGURASI AI & PROMPT -->
           <section id="tab-ai" class="tab-content hidden">
             <div id="aiConfigCard" class="card">
@@ -2145,27 +2094,27 @@ html.wa-chat-view-active:not(.ui-mode-basic) #tab-chat:not(.hidden) #groupedChat
   </div>
 
   <!-- MODUL JAVASCRIPT TERPISAH (URUTAN SESUAI KETERGANTUNGAN STATE) -->
-  <script src="dashboard-config.js"></script>
-  <script src="js/state.js"></script>
-  <script src="js/api.js"></script>
-  <script src="js/storeVars.js"></script>
-  <script src="js/navigation.js"></script>
-  <script src="js/tabChat.js"></script>
-  <script src="js/tabRules.js"></script>
-  <script src="js/tabGroups.js"></script>
-  <script src="js/tabAi.js"></script>
-  <script src="js/tabPricing.js"></script>
-  <script src="js/tabStore.js"></script>
-  <script src="js/tabBroadcast.js"></script>
-  <script src="js/accountActions.js"></script>
-  <script src="js/contactPicker.js"></script>
-  <script src="js/authProfile.js"></script>
-  <script src="js/app.js"></script>
-  <script src="chat-sync-modal.js"></script>
-  <script src="copy-rules-modal.js"></script>
-  <script src="js/activeBotProfilePatch.js"></script>
-  <script src="js/autoSaveContactSettings.js"></script>
-  <script src="/js/supplier-contacts-ui.js" defer></script>
+  <script src="dashboard-config.js?v=20261212055704"></script>
+  <script src="js/state.js?v=20261212055704"></script>
+  <script src="js/api.js?v=20261212055704"></script>
+  <script src="js/storeVars.js?v=20261212055704"></script>
+  <script src="js/navigation.js?v=20261212055704"></script>
+  <script src="js/tabChat.js?v=20261212055704"></script>
+  <script src="js/tabRules.js?v=20261212055704"></script>
+  <script src="js/tabGroups.js?v=20261212055704"></script>
+  <script src="js/tabAi.js?v=20261212055704"></script>
+  <script src="js/tabPricing.js?v=20261212055704"></script>
+  <script src="js/tabStore.js?v=20261212055704"></script>
+  <script src="js/tabBroadcast.js?v=20261212055704"></script>
+  <script src="js/accountActions.js?v=20261212055704"></script>
+  <script src="js/contactPicker.js?v=20261212055704"></script>
+  <script src="js/authProfile.js?v=20261212055704"></script>
+  <script src="js/app.js?v=20261212055704"></script>
+  <script src="chat-sync-modal.js?v=20261212055704"></script>
+  <script src="copy-rules-modal.js?v=20261212055704"></script>
+  <script src="js/activeBotProfilePatch.js?v=20261212055704"></script>
+  <script src="js/autoSaveContactSettings.js?v=20261212055704"></script>
+  <script src="/js/supplier-contacts-ui.js?v=20261212055704" defer></script>
 <!-- === FITUR BALAS KUTIP, TERUSKAN & TARIK PESAN === -->
 <div id="waMsgContextMenu" class="wa-msg-context-menu" style="display:none;" role="menu">
   <button type="button" class="wa-msg-ctx-item" data-wa-action="reply">
@@ -2222,5 +2171,6 @@ html.wa-chat-view-active:not(.ui-mode-basic) #tab-chat:not(.hidden) #groupedChat
     <div id="chatMsgInfoBody" class="wa-action-modal-body"></div>
   </div>
 </div>
+
 </body>
 </html>

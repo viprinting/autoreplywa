@@ -72,7 +72,7 @@ function renderFeatureSidebar(activeTabId) {
     ],
     'tab-groups': [
       { label: '\u{1F916} Balasan Bot di Grup', target: 'groupReplySettingsCard', badge: cfg.allow_group_reply ? 'AKTIF' : 'OFF', badgeClass: cfg.allow_group_reply ? 'ok' : 'danger' },
-      { label: '\u{1F4E3} Teruskan ke Grup', target: 'groupForwardCard', badge: `${groupCount}`, badgeClass: 'ok' }
+      { label: '\u{1F4E3} Teruskan Ke Grup', target: 'groupForwardCard', badge: `${groupCount}`, badgeClass: 'ok' }
     ],
     'tab-ai': [
       { label: '\u{1F916} Status & Model AI', target: 'aiConfigCard', badge: cfg.ai_enabled ? 'AKTIF' : 'OFF', badgeClass: cfg.ai_enabled ? 'ok' : 'danger' },
@@ -190,7 +190,14 @@ Object.assign(window,{renderAccountSelector,focusFeatureCard,switchTab,renderFea
   if (!document.getElementById(id)) id = defMap[tabId] || cards[0].id;
   a.activeFeatureByTab[tabId] = id;
 
-  cards.forEach((c) => c.classList.toggle('hidden', c.id !== id && c.getAttribute('data-feature-group') !== id));
+  if (tabId === 'tab-groups') {
+    cards.forEach((c) => {
+      c.classList.remove('hidden', 'gf-hidden-by-tab');
+      c.removeAttribute('hidden');
+    });
+  } else {
+    cards.forEach((c) => c.classList.toggle('hidden', c.id !== id && c.getAttribute('data-feature-group') !== id));
+  }
   document.querySelectorAll('#featureSidebarList .sidebar-feature-btn').forEach((b) => {
     const oc = b.getAttribute('onclick') || '';
     b.classList.toggle('active', oc.includes(q + id + q) || oc.includes(Q + id + Q));
@@ -636,7 +643,7 @@ Object.assign(window,{renderAccountSelector,focusFeatureCard,switchTab,renderFea
     'tab-ai:aiConfigCard': 'Konfigurasi Asisten AI',
     'tab-ai:aiPromptCard': 'System Prompt & Knowledge Base',
     'tab-groups:groupReplySettingsCard': 'Pengaturan Bot & Forward Grup',
-    'tab-groups:groupForwardCard': 'Target Penerusan Grup',
+    'tab-groups:groupForwardCard': 'Teruskan Ke Grup',
     'tab-store:storeProfileCard': 'Profil Toko & Pembayaran QRIS',
     'tab-store:storePricingCard': 'Penyesuaian Harga & Promo Katalog',
     'tab-store:offHoursCard': 'Jam Operasional & Luar Jam Kerja',
@@ -846,3 +853,25 @@ Object.assign(window,{renderAccountSelector,focusFeatureCard,switchTab,renderFea
   });
 })();
 /* === FONNTE_PRO_SIDEBAR_SYNC_END === */
+
+// === FIX_GROUP_SYNC_START ===
+(function patchGroupFeatureSync() {
+  const origSync = window.syncTabFeatureCards;
+  window.syncTabFeatureCards = function (t, rTab) {
+    if (typeof origSync === 'function') {
+      origSync.apply(this, arguments);
+    }
+    const activeTab = rTab || window.AppState?.ACTIVE_TAB || localStorage.getItem(window.ACTIVE_TAB_KEY);
+    if (activeTab === 'tab-groups') {
+      ['groupReplySettingsCard', 'groupForwardCard'].forEach((id) => {
+        const el = document.getElementById(id);
+        if (el) {
+          el.classList.remove('hidden', 'gf-hidden-by-tab');
+          el.removeAttribute('hidden');
+          el.style.setProperty('display', 'block', 'important');
+        }
+      });
+    }
+  };
+})();
+// === FIX_GROUP_SYNC_END ===
