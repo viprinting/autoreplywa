@@ -3,14 +3,15 @@ function renderAccountSelector(accounts,currentCfg){
   state.accountsCache=Array.isArray(accounts)&&accounts.length>0?accounts:[{id:safeCfg.id||state.ACTIVE_BOT_ID,name:safeCfg.account_name||safeCfg.name||(state.ACTIVE_BOT_ID==='bot_utama'?'Akun Utama':state.ACTIVE_BOT_ID),status:safeCfg.status||'disconnected',waiting_count:0}];
   if(!state.accountsCache.some(a=>a.id===state.ACTIVE_BOT_ID)){state.ACTIVE_BOT_ID=state.accountsCache[0].id;try{localStorage.setItem(window.ACTIVE_BOT_KEY,state.ACTIVE_BOT_ID);}catch(_){}}
   const selectEl=document.getElementById('accountSelect');
-  if(selectEl){selectEl.innerHTML=state.accountsCache.map(acc=>{const st=String(acc.status||'disconnected'),icon=st==='connected'?'🟢':(st==='qr'||st==='qr_ready')?'🟡':st==='connecting'?'🟠':'⚪',waitInfo=Number(acc.waiting_count||0)>0?` [${acc.waiting_count} antre]`:'',label=acc.name||acc.account_name||acc.id;return `<option value="${escapeHtml(acc.id)}">${icon} ${escapeHtml(label)} (${escapeHtml(acc.id)})${waitInfo}</option>`;}).join('');if(selectEl.value!==state.ACTIVE_BOT_ID)selectEl.value=state.ACTIVE_BOT_ID;}
+  if(selectEl){selectEl.innerHTML=state.accountsCache.map(acc=>{const waitInfo=Number(acc.waiting_count||0)>0?` (${acc.waiting_count} antre)`:'',label=acc.name||acc.account_name||acc.id;return `<option value="${escapeHtml(acc.id)}">${escapeHtml(label)} (${escapeHtml(acc.id)})${waitInfo}</option>`;}).join('');if(selectEl.value!==state.ACTIVE_BOT_ID)selectEl.value=state.ACTIVE_BOT_ID;}
   const connectedCount=state.accountsCache.filter(a=>a.status==='connected').length,summaryEl=document.getElementById('multiAccountSummaryPill');
   if(summaryEl)summaryEl.textContent=`${connectedCount}/${state.accountsCache.length} Akun WA Aktif`;
-  const activeAcc=state.accountsCache.find(a=>a.id===state.ACTIVE_BOT_ID)||state.accountsCache[0],activeName=activeAcc?.name||activeAcc?.account_name||safeCfg.account_name||state.ACTIVE_BOT_ID,statusPill=document.getElementById('accountStatusPill'),headerSubEl=document.getElementById('activeAccountHeaderSub'),currentStatus=String(safeCfg.status||activeAcc?.status||'disconnected');
-  if(statusPill&&headerSubEl){if(currentStatus==='connected'){statusPill.className='sync-pill ok';statusPill.textContent='🟢 Terhubung';headerSubEl.style.color='#16a34a';headerSubEl.textContent=`● Akun ID: ${state.ACTIVE_BOT_ID} • WhatsApp Terhubung ke Server & SQLite Laptop`;}else if(currentStatus==='qr'||currentStatus==='qr_ready'){statusPill.className='sync-pill ai';statusPill.textContent='🟡 Menunggu Scan QR';headerSubEl.style.color='#d97706';headerSubEl.textContent=`● Akun ID: ${state.ACTIVE_BOT_ID} • Menunggu Scan QR (Pengaturan Dashboard Tetap Aktif)`;}else if(currentStatus==='connecting'){statusPill.className='sync-pill ai';statusPill.textContent='🟠 Menghubungkan...';headerSubEl.style.color='#d97706';headerSubEl.textContent=`● Akun ID: ${state.ACTIVE_BOT_ID} • Sedang Menghubungkan Sesi WhatsApp...`;}else{statusPill.className='sync-pill danger';statusPill.textContent='⚪ Terputus';headerSubEl.style.color='#64748b';headerSubEl.textContent=`● Akun ID: ${state.ACTIVE_BOT_ID} • WhatsApp Terputus (Pengaturan Database Tetap Aktif)`;}}
-  const qrHeading=document.getElementById('qrAccountHeading');if(qrHeading)qrHeading.textContent=`Hubungkan WhatsApp — ${activeName}`;
-  const headerTitle=document.getElementById('activeAccountHeaderTitle');if(headerTitle)headerTitle.textContent=`WhatsApp Bot & Broadcast — ${activeName}`;
-  const storeHeading=document.getElementById('storeTabHeading');if(storeHeading)storeHeading.textContent=`🏪 Data Toko / Usaha — ${activeName}`;
+  const activeAcc=state.accountsCache.find(a=>a.id===state.ACTIVE_BOT_ID)||state.accountsCache[0],activeName=activeAcc?.name||activeAcc?.account_name||safeCfg.account_name||state.ACTIVE_BOT_ID,statusPill=document.getElementById('accountStatusPill'),headerSubEl=document.getElementById('activeAccountHeaderSub'),tabStatusBadge=document.getElementById('accountTabStatusBadge'),currentStatus=String(safeCfg.status||activeAcc?.status||'disconnected');
+  if(statusPill&&headerSubEl){if(currentStatus==='connected'){statusPill.className='sync-pill ok';statusPill.innerHTML='<span class="wa-status-dot"></span> Terhubung';headerSubEl.style.color='#16a34a';headerSubEl.textContent=`Akun ID: ${state.ACTIVE_BOT_ID} \u2022 WhatsApp Terhubung ke Server & SQLite Laptop`;}else if(currentStatus==='qr'||currentStatus==='qr_ready'){statusPill.className='sync-pill ai';statusPill.innerHTML='<span class="wa-status-dot"></span> Menunggu Scan QR';headerSubEl.style.color='#d97706';headerSubEl.textContent=`Akun ID: ${state.ACTIVE_BOT_ID} \u2022 Menunggu Scan QR (Pengaturan Dashboard Tetap Aktif)`;}else if(currentStatus==='connecting'){statusPill.className='sync-pill ai';statusPill.innerHTML='<span class="wa-status-dot"></span> Menghubungkan...';headerSubEl.style.color='#d97706';headerSubEl.textContent=`Akun ID: ${state.ACTIVE_BOT_ID} \u2022 Sedang Menghubungkan Sesi WhatsApp...`;}else{statusPill.className='sync-pill danger';statusPill.innerHTML='<span class="wa-status-dot"></span> Terputus';headerSubEl.style.color='#64748b';headerSubEl.textContent=`Akun ID: ${state.ACTIVE_BOT_ID} \u2022 WhatsApp Terputus (Pengaturan Database Tetap Aktif)`;}}
+  if(tabStatusBadge){if(currentStatus==='connected'){tabStatusBadge.className='sync-pill ok';tabStatusBadge.textContent='\u{1F7E2}';}else if(currentStatus==='qr'||currentStatus==='qr_ready'){tabStatusBadge.className='sync-pill ai';tabStatusBadge.textContent='\u{1F7E1} QR';}else if(currentStatus==='connecting'){tabStatusBadge.className='sync-pill ai';tabStatusBadge.textContent='\u{1F7E0}';}else{tabStatusBadge.className='sync-pill danger';tabStatusBadge.textContent='\u{26AA}';}}
+  const qrHeading=document.getElementById('qrAccountHeading');if(qrHeading)qrHeading.textContent=`Hubungkan WhatsApp \u2014 ${activeName}`;
+  const headerTitle=document.getElementById('activeAccountHeaderTitle');if(headerTitle)headerTitle.textContent=`WhatsApp Bot & Broadcast \u2014 ${activeName}`;
+  const storeHeading=document.getElementById('storeTabHeading');if(storeHeading)storeHeading.textContent=`\u{1F3EA} Data Toko / Usaha \u2014 ${activeName}`;
   const storeBadge=document.getElementById('storeAccountBadge');if(storeBadge)storeBadge.textContent=`Akun: ${state.ACTIVE_BOT_ID}`;
   const btnDelete=document.getElementById('btnDeleteAccount');if(btnDelete)btnDelete.classList.toggle('hidden',state.ACTIVE_BOT_ID==='bot_utama');
 }
@@ -56,39 +57,43 @@ function renderFeatureSidebar(activeTabId) {
   const hasOffHours = Boolean(String(cfg.off_hours_reply || '').trim());
 
   const sidebarMap = {
+    'tab-account': [
+      { label: '\u{1F4F1} Akun & Status WA', target: 'accountHeaderCard', badge: '', badgeClass: 'ok' },
+      { label: '\u{1F4F7} Tautkan & QR Code', target: 'qrSection', badge: '', badgeClass: 'ok' }
+    ],
     'tab-chat': [
-      { label: '💬 Riwayat Chat', target: 'chatHistoryCard', badge: `${uniqueChatCount}`, badgeClass: 'ok' },
-      { label: '🙋 Antrean Admin', target: 'adminQueueCard', badge: `${adminQueueCount}`, badgeClass: adminQueueCount > 0 ? 'ai' : 'ok' },
-      { label: '🧾 Bukti Transfer', target: 'heldTransfersCard', badge: `${transferCount}`, badgeClass: transferCount > 0 ? 'ai' : 'ok' }
+      { label: '\u{1F4AC} Riwayat Chat', target: 'chatHistoryCard', badge: `${uniqueChatCount}`, badgeClass: 'ok' },
+      { label: '\u{1F64B} Antrean Admin', target: 'adminQueueCard', badge: `${adminQueueCount}`, badgeClass: adminQueueCount > 0 ? 'ai' : 'ok' },
+      { label: '\u{1F9FE} Bukti Transfer', target: 'heldTransfersCard', badge: `${transferCount}`, badgeClass: transferCount > 0 ? 'ai' : 'ok' }
     ],
     'tab-rules': [
-      { label: '⚡ Daftar Aturan', target: 'rulesListCard', badge: `${(state.currentRules || []).length}`, badgeClass: 'ok' },
-      { label: '➕ Form Auto-Reply', target: 'ruleFormCard', badge: '', badgeClass: 'ok' }
+      { label: '\u26A1 Daftar Aturan', target: 'rulesListCard', badge: `${(state.currentRules || []).length}`, badgeClass: 'ok' },
+      { label: '\u2795 Form Auto-Reply', target: 'ruleFormCard', badge: '', badgeClass: 'ok' }
     ],
     'tab-groups': [
-      { label: '🤖 Balasan Bot di Grup', target: 'groupReplySettingsCard', badge: cfg.allow_group_reply ? 'AKTIF' : 'OFF', badgeClass: cfg.allow_group_reply ? 'ok' : 'danger' },
-      { label: '📣 Teruskan ke Grup', target: 'groupForwardCard', badge: `${groupCount}`, badgeClass: 'ok' }
+      { label: '\u{1F916} Balasan Bot di Grup', target: 'groupReplySettingsCard', badge: cfg.allow_group_reply ? 'AKTIF' : 'OFF', badgeClass: cfg.allow_group_reply ? 'ok' : 'danger' },
+      { label: '\u{1F4E3} Teruskan ke Grup', target: 'groupForwardCard', badge: `${groupCount}`, badgeClass: 'ok' }
     ],
     'tab-ai': [
-      { label: '🤖 Status & Model AI', target: 'aiConfigCard', badge: cfg.ai_enabled ? 'AKTIF' : 'OFF', badgeClass: cfg.ai_enabled ? 'ok' : 'danger' },
-      { label: '📚 Knowledge & Prompt', target: 'aiPromptCard', badge: '', badgeClass: 'ok' }
+      { label: '\u{1F916} Status & Model AI', target: 'aiConfigCard', badge: cfg.ai_enabled ? 'AKTIF' : 'OFF', badgeClass: cfg.ai_enabled ? 'ok' : 'danger' },
+      { label: '\u{1F4DA} Knowledge & Prompt', target: 'aiPromptCard', badge: '', badgeClass: 'ok' }
     ],
     'tab-store': [
-      { label: '🏪 Profil & Alamat Toko', target: 'storeProfileCard', badge: '', badgeClass: 'ok' },
-      { label: '🏷️ Harga & Promo', target: 'storePricingCard', badge: `${((state.pricingConfigCache?.rules) || []).length + Object.keys(state.pricingConfigCache?.productOverrides || {}).length}`, badgeClass: 'ai' },
-      { label: '⏰ Luar Jam Kerja', target: 'offHoursCard', badge: hasOffHours ? 'ON' : 'OFF', badgeClass: hasOffHours ? 'ok' : 'danger' },
-      { label: '🚫 Nomor Dikecualikan', target: 'excludedNumbersCard', badge: '', badgeClass: 'ok' },
-      { label: '✍️ Footer Pesan Bot', target: 'botFooterCard', badge: cfg.bot_footer_enabled ? 'ON' : 'OFF', badgeClass: cfg.bot_footer_enabled ? 'ok' : 'danger' }
+      { label: '\u{1F3EA} Profil & Alamat Toko', target: 'storeProfileCard', badge: '', badgeClass: 'ok' },
+      { label: '\u{1F3F7}\uFE0F Harga & Promo', target: 'storePricingCard', badge: `${((state.pricingConfigCache?.rules) || []).length + Object.keys(state.pricingConfigCache?.productOverrides || {}).length}`, badgeClass: 'ai' },
+      { label: '\u23F0 Luar Jam Kerja', target: 'offHoursCard', badge: hasOffHours ? 'ON' : 'OFF', badgeClass: hasOffHours ? 'ok' : 'danger' },
+      { label: '\u{1F6AB} Nomor Dikecualikan', target: 'excludedNumbersCard', badge: '', badgeClass: 'ok' },
+      { label: '\u270D\uFE0F Footer Pesan Bot', target: 'botFooterCard', badge: cfg.bot_footer_enabled ? 'ON' : 'OFF', badgeClass: cfg.bot_footer_enabled ? 'ok' : 'danger' }
     ],
     'tab-broadcast': [
-      { label: '📢 Buat Broadcast', target: 'broadcastFormCard', badge: '', badgeClass: 'ok' },
-      { label: '📋 Riwayat Kampanye', target: 'broadcastListCard', badge: `${(state.bcCampaignsCache || []).length}`, badgeClass: 'ok' }
+      { label: '\u{1F4E2} Buat Broadcast', target: 'broadcastFormCard', badge: '', badgeClass: 'ok' },
+      { label: '\u{1F4CB} Riwayat Kampanye', target: 'broadcastListCard', badge: `${(state.bcCampaignsCache || []).length}`, badgeClass: 'ok' }
     ],
     'tab-profile': [
-      { label: '👤 Profil & Username', target: 'profileAccountCard', badge: '', badgeClass: 'ok' },
-      { label: '🔑 Ubah Password', target: 'profilePasswordCard', badge: '', badgeClass: 'ok' },
-      { label: '🗄️ Supabase Akun WA', target: 'profileBotSupabaseCard', badge: '', badgeClass: 'ok' },
-      { label: '📱 Akun WA Terdaftar', target: 'profileBotsCard', badge: '', badgeClass: 'ok' }
+      { label: '\u{1F464} Profil & Username', target: 'profileAccountCard', badge: '', badgeClass: 'ok' },
+      { label: '\u{1F511} Ubah Password', target: 'profilePasswordCard', badge: '', badgeClass: 'ok' },
+      { label: '\u{1F5C4}\uFE0F Supabase Akun WA', target: 'profileBotSupabaseCard', badge: '', badgeClass: 'ok' },
+      { label: '\u{1F4F1} Akun WA Terdaftar', target: 'profileBotsCard', badge: '', badgeClass: 'ok' }
     ]
   };
 
@@ -153,7 +158,7 @@ async function switchAccount(newBotId) {
   }
 }
 Object.assign(window,{renderAccountSelector,focusFeatureCard,switchTab,renderFeatureSidebar,switchAccount});
-(function(){const q=String.fromCharCode(39),Q=String.fromCharCode(34),defMap={'tab-chat':'chatHistoryCard','tab-rules':'rulesListCard','tab-groups':'groupReplySettingsCard','tab-ai':'aiConfigCard','tab-store':'storeProfileCard','tab-broadcast':'broadcastFormCard',
+(function(){const q=String.fromCharCode(39),Q=String.fromCharCode(34),defMap={'tab-account':'accountHeaderHost','tab-chat':'chatHistoryCard','tab-rules':'rulesListCard','tab-groups':'groupReplySettingsCard','tab-ai':'aiConfigCard','tab-store':'storeProfileCard','tab-broadcast':'broadcastFormCard',
       'tab-profile': 'profileAccountCard'};function syncTabFeatureCards(targetId, explicitTab) {
   const a = (window.AppState = window.AppState || {});
   if (!a.activeFeatureByTab) a.activeFeatureByTab = {};
@@ -198,7 +203,7 @@ Object.assign(window,{renderAccountSelector,focusFeatureCard,switchTab,renderFea
       requestAnimationFrame(window.syncWaShellViewportHeight);
     }
   }
-}const pRender=window.renderFeatureSidebar,pSwitch=window.switchTab;window.focusFeatureCard=function(t,tab){const tEl=document.getElementById(t),rTab=tab||(tEl&&tEl.closest('.tab-content')?tEl.closest('.tab-content').id:'')||window.AppState?.ACTIVE_TAB||localStorage.getItem(window.ACTIVE_TAB_KEY);if(rTab&&window.AppState?.ACTIVE_TAB!==rTab&&pSwitch)pSwitch(rTab);syncTabFeatureCards(t,rTab);if(t==='groupForwardCard'&&typeof window.ensureWaGroupsLoaded==='function')window.ensureWaGroupsLoaded();const tabEl=document.getElementById(rTab);if(tEl&&tEl.getAttribute('data-feature-group'))tEl.scrollIntoView({behavior:'smooth',block:'start'});else if(tabEl){const y=Math.max(0,tabEl.getBoundingClientRect().top+window.scrollY-72);if(window.scrollY>y+10)window.scrollTo({top:y,behavior:'smooth'});}};window.renderFeatureSidebar=function(tab){if(pRender)pRender.apply(this,arguments);syncTabFeatureCards(null,tab||window.AppState?.ACTIVE_TAB||localStorage.getItem(window.ACTIVE_TAB_KEY));};window.switchTab=function(tab){if(pSwitch)pSwitch.apply(this,arguments);syncTabFeatureCards(null,tab);};window.syncTabFeatureCards=syncTabFeatureCards;window.syncStoreFeatureCards=t=>syncTabFeatureCards(t,'tab-store');document.addEventListener('DOMContentLoaded',()=>syncTabFeatureCards(null,localStorage.getItem(window.ACTIVE_TAB_KEY)||'tab-chat'));})();
+}const pRender=window.renderFeatureSidebar,pSwitch=window.switchTab;window.focusFeatureCard=function(t,tab){const tEl=document.getElementById(t),rTab=tab||(tEl&&tEl.closest('.tab-content')?tEl.closest('.tab-content').id:'')||window.AppState?.ACTIVE_TAB||localStorage.getItem(window.ACTIVE_TAB_KEY);if(rTab&&window.AppState?.ACTIVE_TAB!==rTab&&pSwitch)pSwitch(rTab);syncTabFeatureCards(t,rTab);if(t==='groupForwardCard'&&typeof window.ensureWaGroupsLoaded==='function')window.ensureWaGroupsLoaded();const tabEl=document.getElementById(rTab);if(tEl&&(tEl.getAttribute('data-feature-group')||rTab==='tab-account'))tEl.scrollIntoView({behavior:'smooth',block:'start'});else if(tabEl){const y=Math.max(0,tabEl.getBoundingClientRect().top+window.scrollY-72);if(window.scrollY>y+10)window.scrollTo({top:y,behavior:'smooth'});}};window.renderFeatureSidebar=function(tab){if(pRender)pRender.apply(this,arguments);syncTabFeatureCards(null,tab||window.AppState?.ACTIVE_TAB||localStorage.getItem(window.ACTIVE_TAB_KEY));};window.switchTab=function(tab){if(pSwitch)pSwitch.apply(this,arguments);syncTabFeatureCards(null,tab);};window.syncTabFeatureCards=syncTabFeatureCards;window.syncStoreFeatureCards=t=>syncTabFeatureCards(t,'tab-store');document.addEventListener('DOMContentLoaded',()=>syncTabFeatureCards(null,localStorage.getItem(window.ACTIVE_TAB_KEY)||'tab-chat'));})();
 
 /* === MASTER_NAV_PROFILE_HOOK_V1 === */
 (function () {
@@ -226,6 +231,41 @@ Object.assign(window,{renderAccountSelector,focusFeatureCard,switchTab,renderFea
   const movedElements = [];
   let containerObserver = null;
 
+  function stripLeadingEmojis(str) {
+    return String(str || '')
+      .replace(/^[\s\uD83C-\uDBFF\uDC00-\uDFFF\u2600-\u27BF\uFE0F\u25CF]+/g, '')
+      .replace(/[\uD83C-\uDBFF\uDC00-\uDFFF\u2600-\u27BF\uFE0F]/g, '')
+      .replace(/\s{2,}/g, ' ')
+      .trim();
+  }
+
+  function polishExclusiveBasicSettings(host) {
+    if (!host) return;
+    const buttons = host.querySelectorAll('button');
+    buttons.forEach((btn) => {
+      const rawTxt = btn.textContent || '';
+      const cleanTxt = stripLeadingEmojis(rawTxt);
+      if (cleanTxt && cleanTxt !== rawTxt.trim()) {
+        const svgEl = btn.querySelector('svg');
+        if (svgEl) {
+          const spanEl = btn.querySelector('span');
+          if (spanEl) spanEl.textContent = cleanTxt;
+        } else {
+          btn.textContent = cleanTxt;
+        }
+      }
+    });
+    const badges = host.querySelectorAll('.sync-pill');
+    badges.forEach((b) => {
+      if (b.querySelector('.wa-status-dot')) return;
+      const rawTxt = b.textContent || '';
+      const cleanTxt = stripLeadingEmojis(rawTxt);
+      if (cleanTxt && cleanTxt !== rawTxt.trim()) {
+        b.textContent = cleanTxt;
+      }
+    });
+  }
+
   function ensureBasicSettingsHost() {
     let host = document.getElementById('basicSettingsHost');
     if (host) return host;
@@ -236,7 +276,7 @@ Object.assign(window,{renderAccountSelector,focusFeatureCard,switchTab,renderFea
       card = document.createElement('div');
       card.id = 'basicSettingsCard';
       card.className = 'card hidden';
-      card.innerHTML = '<div class="card-header"><h3>⚙️ Pengaturan Akun, Engine &amp; Koneksi</h3><span class="sync-pill ok">Mode Basic</span></div><div id="basicSettingsHost"></div>';
+      card.innerHTML = '<div class="card-header basic-settings-top-header"><div class="basic-settings-title-wrap"><h3>Pengaturan Akun &amp; Koneksi</h3><p class="basic-settings-subtitle">Kelola perangkat WhatsApp aktif, koneksi server, dan sinkronisasi riwayat pesan.</p></div><span class="sync-pill ok basic-mode-badge"><span class="wa-status-dot"></span> Mode Basic</span></div><div id="basicSettingsHost"></div>';
       tabChat.appendChild(card);
     }
     host = document.getElementById('basicSettingsHost');
@@ -245,6 +285,7 @@ Object.assign(window,{renderAccountSelector,focusFeatureCard,switchTab,renderFea
 
   function moveElementToBasicHost(el, host) {
     if (!el || !host || el.parentNode === host) return;
+    if (el.id === 'fonnteKpiRow') return;
     if (!el.__basicPlaceholder && el.parentNode) {
       const ph = document.createComment('basic-mode-placeholder');
       el.parentNode.insertBefore(ph, el);
@@ -254,13 +295,22 @@ Object.assign(window,{renderAccountSelector,focusFeatureCard,switchTab,renderFea
     host.appendChild(el);
   }
 
-  function collectAndMovePreDashboardNodes() {
-    const host = ensureBasicSettingsHost();
-    if (!host) return;
+  function routePreDashboardNodes() {
+    const isBasic = getDashboardUiMode() === 'basic';
+    const basicHost = isBasic ? ensureBasicSettingsHost() : null;
+    const accountHost = document.getElementById('accountHeaderHost');
 
-    const serverBar = document.querySelector('body > .server-bar');
-    if (serverBar) {
-      moveElementToBasicHost(serverBar, host);
+    if (isBasic && basicHost) {
+      const serverBar = document.querySelector('body > .server-bar');
+      if (serverBar) {
+        moveElementToBasicHost(serverBar, basicHost);
+      }
+      if (accountHost) {
+        const accChildren = Array.from(accountHost.children);
+        for (const child of accChildren) {
+          moveElementToBasicHost(child, basicHost);
+        }
+      }
     }
 
     const container = document.querySelector('.container');
@@ -269,8 +319,22 @@ Object.assign(window,{renderAccountSelector,focusFeatureCard,switchTab,renderFea
       const children = Array.from(container.children);
       for (const child of children) {
         if (child === dash) break;
-        moveElementToBasicHost(child, host);
+        if (child.id === 'fonnteKpiRow') continue;
+        if (isBasic && basicHost) {
+          moveElementToBasicHost(child, basicHost);
+        } else if (accountHost) {
+          const qrEl = document.getElementById('qrSection');
+          if (qrEl && qrEl.parentNode === accountHost) {
+            accountHost.insertBefore(child, qrEl);
+          } else {
+            accountHost.appendChild(child);
+          }
+        }
       }
+    }
+
+    if (isBasic && basicHost) {
+      polishExclusiveBasicSettings(basicHost);
     }
   }
 
@@ -293,27 +357,18 @@ Object.assign(window,{renderAccountSelector,focusFeatureCard,switchTab,renderFea
     const container = document.querySelector('.container');
     if (!container || typeof MutationObserver === 'undefined') return;
     containerObserver = new MutationObserver(() => {
-      if (getDashboardUiMode() === 'basic') {
-        collectAndMovePreDashboardNodes();
-      }
+      routePreDashboardNodes();
     });
     containerObserver.observe(container, { childList: true });
   }
 
-  function stopContainerObserver() {
-    if (containerObserver) {
-      containerObserver.disconnect();
-      containerObserver = null;
-    }
-  }
-
   function syncBasicModeLayout(isBasic) {
+    startContainerObserver();
     if (isBasic) {
-      collectAndMovePreDashboardNodes();
-      startContainerObserver();
+      routePreDashboardNodes();
     } else {
-      stopContainerObserver();
       restoreMovedElements();
+      routePreDashboardNodes();
     }
   }
 
@@ -562,3 +617,232 @@ Object.assign(window,{renderAccountSelector,focusFeatureCard,switchTab,renderFea
   window.addEventListener('load', wrapNavigationFunctions);
 })();
 /* === WA_MOBILE_HARDWARE_BACK_HANDLER_END === */
+
+/* === FONNTE_PRO_SIDEBAR_SYNC_START === */
+(function initFonnteProDashboardSync() {
+  if (window.__FONNTE_PRO_SYNC_INSTALLED__) return;
+  window.__FONNTE_PRO_SYNC_INSTALLED__ = true;
+
+  const MENU_TITLES = {
+    'tab-account:accountHeaderCard': 'Device & Scan QR WhatsApp',
+    'tab-account:qrSection': 'Tautkan Perangkat (QR Code)',
+    'tab-chat:chatHistoryCard': 'Inbox & Riwayat Chat',
+    'tab-chat:adminQueueCard': 'Antrean Bantuan Admin',
+    'tab-chat:heldTransfersCard': 'Verifikasi Bukti Transfer',
+    'tab-broadcast:broadcastFormCard': 'Kirim Kampanye Broadcast',
+    'tab-broadcast:broadcastListCard': 'Riwayat & Status Broadcast',
+    'tab-rules:rulesListCard': 'Daftar Aturan Auto-Reply',
+    'tab-rules:ruleFormCard': 'Tambah / Edit Auto-Reply',
+    'tab-ai:aiConfigCard': 'Konfigurasi Asisten AI',
+    'tab-ai:aiPromptCard': 'System Prompt & Knowledge Base',
+    'tab-groups:groupReplySettingsCard': 'Pengaturan Bot & Forward Grup',
+    'tab-groups:groupForwardCard': 'Target Penerusan Grup',
+    'tab-store:storeProfileCard': 'Profil Toko & Pembayaran QRIS',
+    'tab-store:storePricingCard': 'Penyesuaian Harga & Promo Katalog',
+    'tab-store:offHoursCard': 'Jam Operasional & Luar Jam Kerja',
+    'tab-store:excludedNumbersCard': 'Nomor WhatsApp Dikecualikan',
+    'tab-store:botFooterCard': 'Footer Pesan & Simpan Kontak',
+    'tab-profile:profileAccountCard': 'User Profile & Pengaturan Akun'
+  };
+
+  function cleanLeadingSymbols(str) {
+    return String(str || '')
+      .replace(/^[\s\uD83C-\uDBFF\uDC00-\uDFFF\u2600-\u27BF\uFE0F\u25CF]+/g, '')
+      .replace(/[\uD83C-\uDBFF\uDC00-\uDFFF\u2600-\u27BF\uFE0F]/g, '')
+      .replace(/\s{2,}/g, ' ')
+      .trim();
+  }
+
+  function polishExclusiveProChrome() {
+    if (document.documentElement.classList.contains('ui-mode-basic')) return;
+    const mainEl = document.querySelector('.dashboard-grid > main');
+    if (!mainEl) return;
+
+    mainEl.querySelectorAll('.card-header h2, .card-header h3, #storeExportImportBar strong').forEach((h) => {
+      const raw = h.textContent || '';
+      const cleaned = cleanLeadingSymbols(raw);
+      if (cleaned && cleaned !== raw.trim()) {
+        h.textContent = cleaned;
+      }
+    });
+
+    mainEl.querySelectorAll('.card-header button, #storeExportImportBar button').forEach((btn) => {
+      if (btn.querySelector('svg')) return;
+      const raw = btn.textContent || '';
+      const cleaned = cleanLeadingSymbols(raw);
+      if (cleaned && cleaned !== raw.trim()) {
+        btn.textContent = cleaned;
+      }
+    });
+  }
+
+  function toggleFonnteSidebar(forceOpen) {
+    const root = document.documentElement;
+    const next = typeof forceOpen === 'boolean'
+      ? forceOpen
+      : !root.classList.contains('fonnte-sidebar-open');
+    root.classList.toggle('fonnte-sidebar-open', next);
+  }
+  window.toggleFonnteSidebar = toggleFonnteSidebar;
+
+  function syncDynamicExtraTabsToFonnte() {
+    const host = document.getElementById('fonnteDynamicExtraNav');
+    if (!host) return;
+    const knownTabs = new Set([
+      'tab-account', 'tab-chat', 'tab-rules', 'tab-groups',
+      'tab-ai', 'tab-store', 'tab-broadcast', 'tab-profile'
+    ]);
+    const extraBtns = Array.from(document.querySelectorAll('.tab-nav .tab-btn')).filter((b) => {
+      const t = b.getAttribute('data-tab') || '';
+      return t && !knownTabs.has(t);
+    });
+    if (!extraBtns.length) {
+      if (host.innerHTML !== '') host.innerHTML = '';
+      return;
+    }
+    const extraSvg = '<svg class="pro-nav-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/><rect x="14" y="14" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/></svg>';
+    const html =
+      '<div class="fonnte-nav-group">FITUR TAMBAHAN</div>' +
+      extraBtns
+        .map((b) => {
+          const t = b.getAttribute('data-tab') || '';
+          const label = cleanLeadingSymbols(b.textContent || t) || t;
+          return `<button type="button" class="fonnte-nav-item" data-fn-tab="${escapeHtml(t)}" data-fn-card="" onclick="switchTab('${escapeHtml(t)}'); toggleFonnteSidebar(false);"><span class="fonnte-nav-left">${extraSvg}<span>${escapeHtml(label)}</span></span></button>`;
+        })
+        .join('');
+    if (host.innerHTML !== html) host.innerHTML = html;
+  }
+
+  function updateFonnteProUi() {
+    syncDynamicExtraTabsToFonnte();
+    polishExclusiveProChrome();
+
+    const state = window.AppState || {};
+    const cfg = state.latestBotConfig && typeof state.latestBotConfig === 'object' ? state.latestBotConfig : {};
+    const activeTab = state.ACTIVE_TAB || localStorage.getItem(window.ACTIVE_TAB_KEY) || 'tab-chat';
+    const activeCard = (state.activeFeatureByTab && state.activeFeatureByTab[activeTab]) || '';
+
+    // 1. Sorot menu aktif di Sidebar Pro
+    document.querySelectorAll('#fonnteSidebar .fonnte-nav-item').forEach((btn) => {
+      const bTab = btn.getAttribute('data-fn-tab') || '';
+      const bCard = btn.getAttribute('data-fn-card') || '';
+      const isMatch = bTab === activeTab && (!bCard || !activeCard || bCard === activeCard);
+      btn.classList.toggle('active', isMatch);
+    });
+
+    // 2. Perbarui Judul Halaman di Top Header Bar
+    const titleEl = document.getElementById('fonntePageTitle');
+    if (titleEl) {
+      const key = `${activeTab}:${activeCard}`;
+      const activeBtnLabel = document.querySelector('#fonnteSidebar .fonnte-nav-item.active .fonnte-nav-left span');
+      const fallbackText = activeBtnLabel ? activeBtnLabel.textContent.trim() : 'Dashboard Pro';
+      titleEl.textContent = MENU_TITLES[key] || fallbackText || 'Dashboard Pro';
+    }
+
+    // 3. Sinkronkan Status Device & KPI (tanpa emoji mentah)
+    const accounts = Array.isArray(state.accountsCache) ? state.accountsCache : [];
+    const activeAcc = accounts.find((a) => a.id === state.ACTIVE_BOT_ID) || accounts[0] || {};
+    const accName = activeAcc.name || activeAcc.account_name || cfg.account_name || state.ACTIVE_BOT_ID || 'Akun Utama';
+    const status = String(cfg.status || activeAcc.status || 'disconnected');
+
+    const devNameEl = document.getElementById('fnSidebarDeviceName');
+    const devIdEl = document.getElementById('fnSidebarDeviceId');
+    const devPillEl = document.getElementById('fnSidebarDevicePill');
+    const badgeDevEl = document.getElementById('fnBadgeDevice');
+    const kpiDevName = document.getElementById('fnKpiDeviceName');
+    const kpiDevStatus = document.getElementById('fnKpiDeviceStatus');
+
+    if (devNameEl) devNameEl.textContent = accName;
+    if (devIdEl) devIdEl.textContent = `ID: ${state.ACTIVE_BOT_ID || 'bot_utama'}`;
+    if (kpiDevName) kpiDevName.textContent = accName;
+
+    if (status === 'connected') {
+      if (devPillEl) { devPillEl.className = 'sync-pill ok'; devPillEl.innerHTML = '<span class="wa-status-dot"></span> Terhubung'; }
+      if (badgeDevEl) { badgeDevEl.className = 'fonnte-nav-badge ok'; badgeDevEl.textContent = 'ON'; }
+      if (kpiDevStatus) { kpiDevStatus.innerHTML = '<span class="wa-status-dot"></span> WhatsApp Terhubung'; kpiDevStatus.style.color = '#059669'; }
+    } else if (status === 'qr' || status === 'qr_ready') {
+      if (devPillEl) { devPillEl.className = 'sync-pill ai'; devPillEl.innerHTML = '<span class="wa-status-dot"></span> Scan QR'; }
+      if (badgeDevEl) { badgeDevEl.className = 'fonnte-nav-badge warn'; badgeDevEl.textContent = 'QR'; }
+      if (kpiDevStatus) { kpiDevStatus.innerHTML = '<span class="wa-status-dot"></span> Menunggu Scan QR'; kpiDevStatus.style.color = '#d97706'; }
+    } else if (status === 'connecting') {
+      if (devPillEl) { devPillEl.className = 'sync-pill ai'; devPillEl.innerHTML = '<span class="wa-status-dot"></span> Menghubungkan'; }
+      if (badgeDevEl) { badgeDevEl.className = 'fonnte-nav-badge warn'; badgeDevEl.textContent = '...'; }
+      if (kpiDevStatus) { kpiDevStatus.innerHTML = '<span class="wa-status-dot"></span> Menghubungkan sesi...'; kpiDevStatus.style.color = '#d97706'; }
+    } else {
+      if (devPillEl) { devPillEl.className = 'sync-pill danger'; devPillEl.innerHTML = '<span class="wa-status-dot"></span> Terputus'; }
+      if (badgeDevEl) { badgeDevEl.className = 'fonnte-nav-badge neutral'; badgeDevEl.textContent = 'OFF'; }
+      if (kpiDevStatus) { kpiDevStatus.innerHTML = '<span class="wa-status-dot"></span> Belum terhubung'; kpiDevStatus.style.color = '#64748b'; }
+    }
+
+    // 4. Sinkronkan Badge Angka & Kartu KPI
+    const chatCount = typeof countUniqueChatContacts === 'function' ? countUniqueChatContacts(state.rawLogsCache) : 0;
+    const nowMs = Date.now();
+    const queueCount = Array.isArray(state.adminQueueCache)
+      ? state.adminQueueCache.filter((q) => q && (q.needs_reply !== false || Number(q.paused_until || 0) > nowMs)).length
+      : 0;
+    const transferCount = Array.isArray(state.pendingTransfersCache) ? state.pendingTransfersCache.length : 0;
+    const rulesCount = Array.isArray(state.currentRules) ? state.currentRules.length : 0;
+    const groupsCount = Array.isArray(state.groupForwardTargets) ? state.groupForwardTargets.length : 0;
+    const bcCount = Array.isArray(state.bcCampaignsCache) ? state.bcCampaignsCache.length : 0;
+    const aiOn = Boolean(cfg.ai_enabled);
+
+    const setTxt = (id, val) => { const el = document.getElementById(id); if (el) el.textContent = String(val); };
+    setTxt('fnBadgeChat', chatCount);
+    setTxt('fnBadgeQueue', queueCount);
+    setTxt('fnBadgeTransfer', transferCount);
+    setTxt('fnBadgeRules', rulesCount);
+    setTxt('fnBadgeGroups', groupsCount);
+    setTxt('fnBadgeBroadcast', bcCount);
+
+    const badgeAi = document.getElementById('fnBadgeAi');
+    if (badgeAi) {
+      badgeAi.textContent = aiOn ? 'ON' : 'OFF';
+      badgeAi.className = aiOn ? 'fonnte-nav-badge ok' : 'fonnte-nav-badge neutral';
+    }
+
+    setTxt('fnKpiChatCount', `${chatCount} Kontak`);
+    setTxt('fnKpiQueueCount', `${queueCount} Antrean`);
+    setTxt('fnKpiTransferSub', `${transferCount} bukti transfer pending`);
+    setTxt('fnKpiRulesCount', `${rulesCount} Aturan`);
+    setTxt('fnKpiAiSub', aiOn ? `AI Aktif (${cfg.ai_model || 'Default'})` : 'AI Assistant: Nonaktif');
+  }
+
+  window.updateFonnteProUi = updateFonnteProUi;
+
+  const origFocus = window.focusFeatureCard;
+  if (typeof origFocus === 'function') {
+    window.focusFeatureCard = function wrappedFonnteFocus(targetId, tabId, ...rest) {
+      const res = origFocus.apply(this, [targetId, tabId, ...rest]);
+      toggleFonnteSidebar(false);
+      updateFonnteProUi();
+      return res;
+    };
+  }
+
+  const origRenderSidebar = window.renderFeatureSidebar;
+  if (typeof origRenderSidebar === 'function') {
+    window.renderFeatureSidebar = function wrappedFonnteRenderSidebar(...args) {
+      const res = origRenderSidebar.apply(this, args);
+      updateFonnteProUi();
+      return res;
+    };
+  }
+
+  const origRenderAcc = window.renderAccountSelector;
+  if (typeof origRenderAcc === 'function') {
+    window.renderAccountSelector = function wrappedFonnteRenderAcc(...args) {
+      const res = origRenderAcc.apply(this, args);
+      updateFonnteProUi();
+      return res;
+    };
+  }
+
+  window.addEventListener('wa:ui-mode-changed', () => {
+    setTimeout(updateFonnteProUi, 40);
+  });
+
+  document.addEventListener('DOMContentLoaded', () => {
+    setTimeout(updateFonnteProUi, 80);
+  });
+})();
+/* === FONNTE_PRO_SIDEBAR_SYNC_END === */

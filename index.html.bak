@@ -1,0 +1,2122 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>WhatsApp AI &amp; Multi-Account Dashboard</title>
+  <link rel="stylesheet" href="css/dashboard.css" />
+  <!-- PRE-PAINT AUTH GATE (ANTI-FLICKER) -->
+  <style>
+    html.auth-gate-pending .server-bar,
+    html.auth-gate-pending .container {
+      display: none !important;
+    }
+    html.auth-gate-pending #hostedAuthScreen {
+      display: flex !important;
+    }
+  </style>
+  <script>
+    (function () {
+      try {
+        var host = String(window.location.hostname || "").toLowerCase();
+        var params = new URLSearchParams(window.location.search);
+        var isHosted = host === "autoreplywa.vercel.app" || host.endsWith(".autoreplywa.vercel.app") || params.get("force_auth") === "1";
+        if (!isHosted) return;
+        if (sessionStorage.getItem("wa_hosted_master_all_accounts_v1") === "1") return;
+        var clean = function (v) { return String(v || "").trim().toLowerCase().replace(/[^a-z0-9._-]/g, ""); };
+        var reserved = { css: 1, js: 1, api: 1, uploads: 1, "chat-media": 1, "index.html": 1, "dashboard-config.js": 1, "favicon.ico": 1 };
+        var qUser = clean(params.get("u") || params.get("user") || params.get("username") || "");
+        var urlUser = (qUser && !reserved[qUser]) ? qUser : "";
+        if (!urlUser) {
+          var p = String(window.location.pathname || "").replace(/^\/+|\/+$/g, "");
+          if (p && p.indexOf("/") === -1) {
+            var slug = clean(p);
+            if (slug && !reserved[slug] && slug.indexOf(".html") === -1) urlUser = slug;
+          }
+        }
+        var rawSess = localStorage.getItem("wa_hosted_auth_session_v1");
+        var sess = rawSess ? JSON.parse(rawSess) : null;
+        var valid = Boolean(urlUser && sess && sess.username && clean(sess.username) === urlUser);
+        if (!valid) {
+          document.documentElement.classList.add("auth-gate-pending");
+          window.__INITIAL_AUTH_URL_USER__ = urlUser;
+        }
+      } catch (_) {}
+    })();
+  </script>
+  <!-- END PRE-PAINT AUTH GATE -->
+  <!-- UI MODE BASIC/PRO PRE-PAINT & STYLE -->
+  <style id="dashboardUiModeStyle">
+    .ui-mode-switcher {
+      display: inline-flex;
+      align-items: center;
+      background: rgba(15, 23, 42, 0.55);
+      border: 1px solid rgba(148, 163, 184, 0.35);
+      border-radius: 999px;
+      padding: 2px;
+      gap: 2px;
+    }
+    .ui-mode-btn {
+      border: 0 !important;
+      background: transparent !important;
+      color: #cbd5e1 !important;
+      font-size: 0.75rem !important;
+      font-weight: 600 !important;
+      padding: 4px 10px !important;
+      border-radius: 999px !important;
+      cursor: pointer;
+      line-height: 1.2 !important;
+      min-height: 24px !important;
+      transition: background 0.15s ease, color 0.15s ease;
+    }
+    .ui-mode-btn:hover {
+      color: #ffffff !important;
+      background: rgba(255, 255, 255, 0.08) !important;
+    }
+    .ui-mode-btn.active {
+      background: #10b981 !important;
+      color: #ffffff !important;
+      box-shadow: 0 1px 4px rgba(16, 185, 129, 0.35);
+    }
+
+    /* Mode Basic: hanya tampilkan tab Chat & Antrean */
+    html.ui-mode-basic .tab-nav,
+    body.ui-mode-basic .tab-nav {
+      display: none !important;
+    }
+    html.ui-mode-basic #tab-account,
+    html.ui-mode-basic #tab-rules,
+    html.ui-mode-basic #tab-groups,
+    html.ui-mode-basic #tab-ai,
+    html.ui-mode-basic #tab-store,
+    html.ui-mode-basic #tab-broadcast,
+    html.ui-mode-basic #tab-profile,
+    body.ui-mode-basic #tab-account,
+    body.ui-mode-basic #tab-rules,
+    body.ui-mode-basic #tab-groups,
+    body.ui-mode-basic #tab-ai,
+    body.ui-mode-basic #tab-store,
+    body.ui-mode-basic #tab-broadcast,
+    body.ui-mode-basic #tab-profile {
+      display: none !important;
+    }
+    #accountHeaderHost {
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+    #accountHeaderHost > .card {
+      margin-bottom: 0 !important;
+    }
+    html.ui-mode-basic #tab-chat,
+    body.ui-mode-basic #tab-chat {
+      display: flex !important;
+      flex-direction: column !important;
+      flex: 1 1 auto !important;
+      min-height: 0 !important;
+      overflow: hidden !important;
+    }
+
+    /* Mode Basic disederhanakan: sembunyikan sidebar kiri & seluruh panel di atas navigasi chat */
+    html.ui-mode-basic .feature-sidebar,
+    body.ui-mode-basic .feature-sidebar {
+      display: none !important;
+    }
+    html.ui-mode-basic .dashboard-grid,
+    body.ui-mode-basic .dashboard-grid {
+      display: flex !important;
+      flex-direction: column !important;
+      flex: 1 1 auto !important;
+      min-height: 0 !important;
+      overflow: hidden !important;
+    }
+    html.ui-mode-basic .dashboard-grid > main,
+    body.ui-mode-basic .dashboard-grid > main {
+      width: 100% !important;
+      max-width: 100% !important;
+    }
+    html.ui-mode-basic body > .server-bar,
+    html.ui-mode-basic .container > *:not(#dashboardSection) {
+      display: none !important;
+    }
+    html.ui-mode-basic .container {
+      padding-top: 10px !important;
+    }
+    html:not(.ui-mode-basic) .basic-only-subnav {
+      display: none !important;
+    }
+    #basicSettingsHost {
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+    #basicSettingsHost .server-bar {
+      border-radius: 10px;
+      padding: 10px 14px;
+    }
+    #basicSettingsHost .card {
+      margin-bottom: 0 !important;
+    }
+
+    @media (max-width: 768px) {
+      .server-bar > div:last-child > .ui-mode-switcher {
+        grid-column: 1 / -1;
+        width: 100%;
+        justify-content: center;
+        padding: 3px;
+      }
+      .server-bar > div:last-child > .ui-mode-switcher .ui-mode-btn {
+        flex: 1 1 50%;
+        text-align: center;
+        min-height: 30px !important;
+      }
+    }
+  </style>
+  <script>
+    (function () {
+      try {
+        var savedMode = localStorage.getItem('wa_dashboard_ui_mode_v1');
+        if (savedMode === 'basic') {
+          document.documentElement.classList.add('ui-mode-basic');
+        }
+      } catch (_) {}
+    })();
+  </script>
+  <style id="mobileResponsiveFixStyle">
+/* === MOBILE_RESPONSIVE_AND_TOP_ACCOUNT_CLEANUP_START === */
+#multiAccountSummaryPill,
+#accountQuickList {
+  display: none !important;
+}
+
+*, *::before, *::after {
+  box-sizing: border-box;
+}
+
+@media (max-width: 768px) {
+  html, body {
+    max-width: 100%;
+    overflow-x: hidden;
+  }
+
+  .server-bar {
+    flex-direction: column !important;
+    align-items: stretch !important;
+    gap: 8px !important;
+    padding: 10px 12px !important;
+  }
+
+  .server-bar > div:first-child {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 4px;
+    font-size: 0.8rem !important;
+  }
+
+  .server-bar > div:last-child {
+    display: grid !important;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 6px !important;
+    width: 100%;
+  }
+
+  .server-bar > div:last-child > button,
+  .server-bar > div:last-child > .sync-pill {
+    width: 100%;
+    justify-content: center;
+    text-align: center;
+    min-height: 34px;
+    font-size: 0.76rem !important;
+    padding: 6px 8px !important;
+  }
+
+  .container {
+    width: 100% !important;
+    max-width: 100% !important;
+    padding: 10px !important;
+    margin: 0 auto !important;
+  }
+
+  .card {
+    padding: 12px !important;
+    border-radius: 10px !important;
+    margin-bottom: 12px !important;
+    width: 100% !important;
+    max-width: 100% !important;
+    min-width: 0 !important;
+  }
+
+  .account-header-card {
+    flex-direction: column !important;
+    align-items: stretch !important;
+    gap: 10px !important;
+  }
+
+  #activeAccountHeaderTitle {
+    font-size: 1.02rem !important;
+    line-height: 1.3;
+  }
+
+  #activeAccountHeaderSub {
+    font-size: 0.78rem !important;
+    word-break: break-word;
+  }
+
+  .account-controls {
+    display: grid !important;
+    grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+    gap: 6px !important;
+    width: 100% !important;
+  }
+
+  .account-controls #accountSelect {
+    grid-column: 1 / -1 !important;
+    width: 100% !important;
+    min-height: 38px !important;
+    font-size: 0.88rem !important;
+  }
+
+  .account-controls button,
+  .account-controls .switch-wrap {
+    width: 100% !important;
+    min-height: 36px !important;
+    justify-content: center !important;
+    font-size: 0.78rem !important;
+    padding: 6px 8px !important;
+    margin: 0 !important;
+  }
+
+  /* Navigasi Tab Utama: Geser Horizontal Rapi */
+  .tab-nav {
+    display: flex !important;
+    flex-wrap: nowrap !important;
+    overflow-x: auto !important;
+    -webkit-overflow-scrolling: touch;
+    scrollbar-width: none;
+    gap: 6px !important;
+    padding: 4px 2px 6px !important;
+    margin-bottom: 10px !important;
+  }
+
+  .tab-nav::-webkit-scrollbar {
+    display: none;
+  }
+
+  .tab-btn {
+    flex: 0 0 auto !important;
+    white-space: nowrap !important;
+    padding: 8px 12px !important;
+    font-size: 0.8rem !important;
+    border-radius: 8px !important;
+  }
+
+  /* Grid Dashboard & Sidebar Fitur */
+  .dashboard-grid {
+    display: flex !important;
+    flex-direction: column !important;
+    gap: 10px !important;
+    width: 100% !important;
+  }
+
+  .dashboard-grid > main {
+    width: 100% !important;
+    min-width: 0 !important;
+  }
+
+  .feature-sidebar {
+    width: 100% !important;
+    max-width: 100% !important;
+    position: static !important;
+    padding: 8px !important;
+    border-radius: 10px !important;
+  }
+
+  .feature-sidebar-title {
+    display: none !important;
+  }
+
+  #featureSidebarList {
+    display: flex !important;
+    flex-direction: row !important;
+    flex-wrap: nowrap !important;
+    overflow-x: auto !important;
+    -webkit-overflow-scrolling: touch;
+    scrollbar-width: none;
+    gap: 6px !important;
+  }
+
+  #featureSidebarList::-webkit-scrollbar {
+    display: none;
+  }
+
+  #featureSidebarList button,
+  #featureSidebarList .feature-nav-item {
+    flex: 0 0 auto !important;
+    width: auto !important;
+    white-space: nowrap !important;
+    padding: 7px 11px !important;
+    font-size: 0.79rem !important;
+    margin: 0 !important;
+  }
+
+  /* Header Kartu & Form */
+  .card-header {
+    flex-direction: column !important;
+    align-items: flex-start !important;
+    gap: 8px !important;
+  }
+
+  .card-header h3 {
+    font-size: 0.96rem !important;
+  }
+
+  .form-grid {
+    display: grid !important;
+    grid-template-columns: 1fr !important;
+    gap: 10px !important;
+  }
+
+  .form-grid .switch-wrap {
+    margin-top: 2px !important;
+  }
+
+  input[type="text"],
+  input[type="email"],
+  input[type="url"],
+  input[type="password"],
+  input[type="number"],
+  input[type="time"],
+  input[type="file"],
+  select,
+  textarea {
+    width: 100% !important;
+    max-width: 100% !important;
+    min-width: 0 !important;
+    font-size: 15px !important;
+  }
+
+  #rulesSearchInput {
+    max-width: 100% !important;
+    width: 100% !important;
+  }
+
+  /* Penyesuaian Tinggi Textarea AI di Layar HP */
+  #aiSystemPromptInput,
+  #aiBusinessKnowledgeInput {
+    min-height: 210px !important;
+    height: 220px !important;
+  }
+
+  #aiRuntimePromptInput {
+    min-height: 170px !important;
+    height: 180px !important;
+  }
+
+  #aiAdminPromptInput {
+    min-height: 160px !important;
+  }
+
+  /* Percakapan Chat & Balasan Manual */
+  .chat-group-header {
+    flex-direction: column !important;
+    align-items: flex-start !important;
+    gap: 6px !important;
+    padding: 10px !important;
+  }
+
+  .chat-contact-preview {
+    max-width: 100% !important;
+    overflow-wrap: anywhere;
+    word-break: break-word;
+  }
+
+  .chat-thread-scroll {
+    max-height: 360px !important;
+    padding: 8px !important;
+  }
+
+  .msg-bubble {
+    max-width: 90% !important;
+    font-size: 0.85rem !important;
+    overflow-wrap: anywhere;
+    word-break: break-word;
+  }
+
+  .msg-media-img {
+    max-width: 100% !important;
+    height: auto !important;
+  }
+
+  .inline-reply-row {
+    display: flex !important;
+    gap: 6px !important;
+    width: 100% !important;
+  }
+
+  .inline-reply-row input {
+    flex: 1 1 auto !important;
+    min-width: 0 !important;
+  }
+
+  .inline-reply-row button {
+    flex: 0 0 auto !important;
+    white-space: nowrap !important;
+  }
+
+  /* QRIS Preview & Modal */
+  #storeQrisPreviewBox {
+    flex-direction: column !important;
+    align-items: flex-start !important;
+  }
+
+  .wa-modal-dialog,
+  .hosted-auth-card {
+    width: calc(100vw - 20px) !important;
+    max-width: 100% !important;
+    max-height: 90vh !important;
+    margin: 10px auto !important;
+    padding: 14px !important;
+  }
+
+  .wa-modal-toolbar,
+  .wa-modal-bulk-bar,
+  .wa-modal-footer {
+    flex-direction: column !important;
+    align-items: stretch !important;
+    gap: 6px !important;
+  }
+
+  #qrImage {
+    max-width: 210px !important;
+    height: auto !important;
+  }
+}
+
+@media (max-width: 400px) {
+  .account-controls,
+  .server-bar > div:last-child {
+    grid-template-columns: 1fr !important;
+  }
+}
+/* === MOBILE_RESPONSIVE_AND_TOP_ACCOUNT_CLEANUP_END === */
+  </style>
+  <style id="antiFlickerFixStyle">
+    #groupedChatList,
+    #groupedChatList *,
+    #adminQueueList,
+    #adminQueueList *,
+    #heldTransfersList,
+    #heldTransfersList *,
+    .account-header-card,
+    .account-header-card * {
+      animation: none !important;
+      transition: none !important;
+    }
+    .chat-thread-scroll {
+      overflow-anchor: none;
+    }
+  </style>
+  <script id="antiFlickerFixScript">
+    (function () {
+      const GUARDED_IDS = new Set([
+        'groupedChatList',
+        'adminQueueList',
+        'heldTransfersList',
+        'accountSelect',
+        'featureSidebarList'
+      ]);
+      const desc = Object.getOwnPropertyDescriptor(Element.prototype, 'innerHTML');
+      if (!desc || !desc.set || !desc.get) return;
+
+      Object.defineProperty(Element.prototype, 'innerHTML', {
+        configurable: true,
+        get() {
+          return desc.get.call(this);
+        },
+        set(val) {
+          const id = this.id;
+          if (id && GUARDED_IDS.has(id)) {
+            const nextStr = String(val ?? '');
+            if (this.__lastGuardedHtml === nextStr) {
+              return;
+            }
+            if (
+              id === 'groupedChatList' &&
+              document.activeElement &&
+              this.contains(document.activeElement) &&
+              /^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement.tagName)
+            ) {
+              this.__deferredHtml = nextStr;
+              if (!this.__blurHooked) {
+                this.__blurHooked = true;
+                this.addEventListener(
+                  'focusout',
+                  () => {
+                    setTimeout(() => {
+                      if (
+                        this.__deferredHtml !== undefined &&
+                        (!document.activeElement || !this.contains(document.activeElement))
+                      ) {
+                        const pending = this.__deferredHtml;
+                        this.__deferredHtml = undefined;
+                        this.__lastGuardedHtml = pending;
+                        desc.set.call(this, pending);
+                      }
+                    }, 150);
+                  },
+                  true
+                );
+              }
+              return;
+            }
+            this.__lastGuardedHtml = nextStr;
+          }
+          return desc.set.call(this, val);
+        }
+      });
+    })();
+  </script>
+  
+  <style id="hideSupplierBtnBasicStyle">
+    html.ui-mode-basic [data-supplier-contacts-btn],
+    body.ui-mode-basic [data-supplier-contacts-btn],
+    html.ui-mode-basic #supplierContactsBtn,
+    body.ui-mode-basic #supplierContactsBtn,
+    html.ui-mode-basic #supplierContactsFloatingBtn,
+    body.ui-mode-basic #supplierContactsFloatingBtn,
+    html.ui-mode-basic #btnSupplierContacts,
+    body.ui-mode-basic #btnSupplierContacts,
+    html.ui-mode-basic .supplier-contacts-fab,
+    body.ui-mode-basic .supplier-contacts-fab,
+    html.ui-mode-basic #sup-toast-box,
+    body.ui-mode-basic #sup-toast-box,
+    html.ui-mode-basic #sup-contacts-ui-styles,
+    body.ui-mode-basic #sup-contacts-ui-styles,
+    html.ui-mode-basic #sup-floating-trigger,
+    body.ui-mode-basic #sup-floating-trigger {
+      display: none !important;
+    }
+  </style>
+  <script id="tagSupplierBtnBasicScript">
+    (function () {
+      function tagSupplierButtons(rootNode) {
+        if (!rootNode || !rootNode.querySelectorAll) return false;
+        let found = false;
+        const candidates = rootNode.matches && rootNode.matches('button, a, [role="button"]')
+          ? [rootNode]
+          : Array.from(rootNode.querySelectorAll('button, a, [role="button"]'));
+        for (const el of candidates) {
+          if (/kontak\s+supplier/i.test(el.textContent || '')) {
+            el.setAttribute('data-supplier-contacts-btn', '1');
+            found = true;
+          }
+        }
+        return found;
+      }
+
+      function initSupplierBtnTagger() {
+        tagSupplierButtons(document.body);
+        if (!document.body || typeof MutationObserver === 'undefined') return;
+        const obs = new MutationObserver((mutations) => {
+          for (const m of mutations) {
+            for (const node of m.addedNodes) {
+              if (node && node.nodeType === 1) {
+                tagSupplierButtons(node);
+              }
+            }
+          }
+        });
+        obs.observe(document.body, { childList: true, subtree: true });
+      }
+
+      if (document.readyState === 'loading') {
+        document.addEventListener('DOMContentLoaded', initSupplierBtnTagger);
+      } else {
+        initSupplierBtnTagger();
+      }
+    })();
+  </script>
+  
+  <!-- BASIC_HEADER_POLISH_START -->
+  <style id="basicHeaderPolishStyle">
+    html.ui-mode-basic .container {
+      padding: 10px 14px 14px !important;
+      max-width: 100% !important;
+    }
+    html.ui-mode-basic .basic-chat-subnav {
+      display: flex;
+      align-items: center;
+      justify-content: flex-start;
+      gap: 8px;
+      padding: 8px 12px;
+      margin: 0 0 10px 0;
+      background: #ffffff;
+      border: 1px solid #e2e8f0;
+      border-radius: 10px;
+      box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04);
+    }
+    #chatHistoryCard > .card-header {
+      display: flex !important;
+      flex-direction: row !important;
+      align-items: center !important;
+      justify-content: space-between !important;
+      gap: 10px !important;
+      padding-bottom: 10px !important;
+      margin-bottom: 10px !important;
+      border-bottom: 1px solid #f1f5f9 !important;
+    }
+    #chatHistoryCard > .card-header h3 {
+      margin: 0 !important;
+      font-size: 1rem !important;
+      font-weight: 700 !important;
+      color: #0f172a !important;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+    html.ui-mode-basic .wa-shell {
+      height: 100% !important;
+      max-height: 100% !important;
+      min-height: 0 !important;
+    }
+    @media (max-width: 768px) {
+      html.ui-mode-basic .container {
+        padding: 8px !important;
+      }
+      #chatHistoryCard > .card-header {
+        flex-wrap: wrap !important;
+      }
+      html.ui-mode-basic .wa-shell {
+        height: 100% !important;
+      }
+    }
+  </style>
+  <!-- BASIC_HEADER_POLISH_END -->
+</head>
+<body>
+
+  
+  <!-- HALAMAN SIGN UP & LOGIN KHUSUS autoreplywa.vercel.app -->
+  <div id="hostedAuthScreen" class="hosted-auth-screen hidden">
+    <div class="hosted-auth-card">
+      <div class="hosted-auth-brand">
+        <div class="hosted-auth-logo">🖨️💬</div>
+        <h2 style="margin: 0; font-size: 1.25rem;">WhatsApp Auto-Reply Percetakan</h2>
+        <p id="hostedAuthDomainNotice" style="font-size: 0.84rem; color: #475569; margin: 6px 0 0;">
+          Silakan Sign Up atau Login untuk mengelola bot WhatsApp percetakan Anda.
+        </p>
+      </div>
+
+      <div class="hosted-auth-tabs">
+        <button type="button" id="authTabSignupBtn" class="hosted-auth-tab active" onclick="switchAuthMode('signup')">📝 Sign Up Baru</button>
+        <button type="button" id="authTabLoginBtn" class="hosted-auth-tab" onclick="switchAuthMode('login')">🔐 Login Akun</button>
+      </div>
+
+      <div id="hostedAuthAlert" class="info-banner hidden" style="margin-bottom: 12px;"></div>
+
+      <!-- FORM SIGN UP -->
+      <form id="authSignupForm" onsubmit="handleHostedSignup(event)">
+        <div class="form-group">
+          <label for="signupPrintingNameInput">Nama Percetakan</label>
+          <input type="text" id="signupPrintingNameInput" placeholder="Contoh: Muflih Print" required />
+        </div>
+        <div class="form-group">
+          <label for="signupUsernameInput">Username (akan tampil di URL domain)</label>
+          <input type="text" id="signupUsernameInput" placeholder="Contoh: muflihprint (huruf kecil/angka)" required />
+        </div>
+        <div class="form-group">
+          <label for="signupPasswordInput">Password</label>
+          <input type="password" id="signupPasswordInput" placeholder="Minimal 6 karakter" required />
+        </div>
+        <div class="form-group">
+          <label for="signupConfirmPasswordInput">Konfirmasi Password</label>
+          <input type="password" id="signupConfirmPasswordInput" placeholder="Ulangi password" required />
+        </div>
+        <button type="submit" id="btnSubmitSignup" class="success" style="width: 100%; margin-top: 4px;">
+          🚀 Daftar &amp; Langsung Masuk
+        </button>
+      </form>
+
+      <!-- FORM LOGIN -->
+      <form id="authLoginForm" class="hidden" onsubmit="handleHostedLogin(event)">
+        <div class="form-group">
+          <label for="loginUsernameInput">Username</label>
+          <input type="text" id="loginUsernameInput" placeholder="Masukkan username percetakan" required />
+        </div>
+        <div class="form-group">
+          <label for="loginPasswordInput">Password</label>
+          <input type="password" id="loginPasswordInput" placeholder="Masukkan password" required />
+        </div>
+        <button type="submit" id="btnSubmitLogin" style="width: 100%; margin-top: 4px;">
+          🔓 Masuk ke Dashboard
+        </button>
+      </form>
+    </div>
+  </div>
+  <!-- INLINE AUTH TAB SYNC -->
+  <script>
+    (function () {
+      if (!document.documentElement.classList.contains("auth-gate-pending")) return;
+      var u = window.__INITIAL_AUTH_URL_USER__ || "";
+      if (u) {
+        var lForm = document.getElementById("authLoginForm");
+        var sForm = document.getElementById("authSignupForm");
+        var tLogin = document.getElementById("authTabLoginBtn");
+        var tSignup = document.getElementById("authTabSignupBtn");
+        var lInp = document.getElementById("loginUsernameInput");
+        if (lForm) lForm.classList.remove("hidden");
+        if (sForm) sForm.classList.add("hidden");
+        if (tLogin) tLogin.classList.add("active");
+        if (tSignup) tSignup.classList.remove("active");
+        if (lInp && !lInp.value) lInp.value = u;
+      }
+    })();
+  </script>
+<!-- FONNTE_PRO_SIDEBAR_START -->
+  <div id="fonnteMobileBackdrop" class="fonnte-mobile-backdrop" onclick="toggleFonnteSidebar(false)"></div>
+  <aside id="fonnteSidebar" class="fonnte-sidebar" aria-label="Navigasi Dashboard Pro">
+    <div class="fonnte-sidebar-brand">
+      <div class="fonnte-brand-left">
+        <div class="fonnte-brand-icon" aria-hidden="true">
+          <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 11.5a8.38 8.38 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.38 8.38 0 0 1-3.8-.9L3 21l1.9-5.7a8.38 8.38 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.38 8.38 0 0 1 3.8-.9h.5a8.48 8.48 0 0 1 8 8v.5z"/></svg>
+        </div>
+        <div class="fonnte-brand-text-wrap">
+          <div class="fonnte-brand-title-row">
+            <span class="fonnte-brand-title">WA Gateway</span>
+            <span class="pro-brand-tier-badge">PRO</span>
+          </div>
+          <div class="fonnte-brand-sub">Multi-Device &amp; AI Suite</div>
+        </div>
+      </div>
+      <button type="button" class="fonnte-sidebar-close" onclick="toggleFonnteSidebar(false)" aria-label="Tutup Menu">
+        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+      </button>
+    </div>
+
+    <div class="fonnte-device-card" onclick="focusFeatureCard('accountHeaderCard', 'tab-account')" title="Klik untuk kelola akun &amp; scan QR WhatsApp">
+      <div class="fonnte-device-top">
+        <span class="fonnte-device-label">DEVICE AKTIF</span>
+        <span id="fnSidebarDevicePill" class="sync-pill danger" style="font-size: 0.67rem; padding: 2px 8px;"><span class="wa-status-dot"></span> Terputus</span>
+      </div>
+      <div id="fnSidebarDeviceName" class="fonnte-device-name">Memuat akun...</div>
+      <div class="fonnte-device-foot">
+        <span id="fnSidebarDeviceId" class="fonnte-device-id">ID: bot_utama</span>
+        <span class="fonnte-device-manage">Kelola &rarr;</span>
+      </div>
+    </div>
+
+    <nav class="fonnte-nav-scroll">
+      <div class="fonnte-nav-group">MENU UTAMA</div>
+      <button type="button" class="fonnte-nav-item" data-fn-tab="tab-account" data-fn-card="accountHeaderCard" onclick="focusFeatureCard('accountHeaderCard', 'tab-account')">
+        <span class="fonnte-nav-left">
+          <svg class="pro-nav-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="2" width="14" height="20" rx="2" ry="2"/><line x1="12" y1="18" x2="12.01" y2="18"/></svg>
+          <span>Device &amp; Scan QR</span>
+        </span>
+        <span id="fnBadgeDevice" class="fonnte-nav-badge neutral">WA</span>
+      </button>
+      <button type="button" class="fonnte-nav-item active" data-fn-tab="tab-chat" data-fn-card="chatHistoryCard" onclick="focusFeatureCard('chatHistoryCard', 'tab-chat')">
+        <span class="fonnte-nav-left">
+          <svg class="pro-nav-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>
+          <span>Inbox &amp; Riwayat Chat</span>
+        </span>
+        <span id="fnBadgeChat" class="fonnte-nav-badge">0</span>
+      </button>
+      <button type="button" class="fonnte-nav-item" data-fn-tab="tab-chat" data-fn-card="adminQueueCard" onclick="focusFeatureCard('adminQueueCard', 'tab-chat')">
+        <span class="fonnte-nav-left">
+          <svg class="pro-nav-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>
+          <span>Antrean Admin</span>
+        </span>
+        <span id="fnBadgeQueue" class="fonnte-nav-badge warn">0</span>
+      </button>
+      <button type="button" class="fonnte-nav-item" data-fn-tab="tab-chat" data-fn-card="heldTransfersCard" onclick="focusFeatureCard('heldTransfersCard', 'tab-chat')">
+        <span class="fonnte-nav-left">
+          <svg class="pro-nav-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 2v20l2-1 2 1 2-1 2 1 2-1 2 1 2-1 2 1V2l-2 1-2-1-2 1-2-1-2 1-2-1-2 1-2-1Z"/><path d="M16 8h-6a2 2 0 1 0 0 4h4a2 2 0 1 1 0 4H8"/><path d="M12 17.5v-11"/></svg>
+          <span>Bukti Transfer</span>
+        </span>
+        <span id="fnBadgeTransfer" class="fonnte-nav-badge warn">0</span>
+      </button>
+
+      <div class="fonnte-nav-group">PESAN &amp; BROADCAST</div>
+      <button type="button" class="fonnte-nav-item" data-fn-tab="tab-broadcast" data-fn-card="broadcastFormCard" onclick="focusFeatureCard('broadcastFormCard', 'tab-broadcast')">
+        <span class="fonnte-nav-left">
+          <svg class="pro-nav-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><line x1="22" y1="2" x2="11" y2="13"/><polygon points="22 2 15 22 11 13 2 9 22 2"/></svg>
+          <span>Kirim Broadcast</span>
+        </span>
+      </button>
+      <button type="button" class="fonnte-nav-item" data-fn-tab="tab-broadcast" data-fn-card="broadcastListCard" onclick="focusFeatureCard('broadcastListCard', 'tab-broadcast')">
+        <span class="fonnte-nav-left">
+          <svg class="pro-nav-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><line x1="8" y1="6" x2="21" y2="6"/><line x1="8" y1="12" x2="21" y2="12"/><line x1="8" y1="18" x2="21" y2="18"/><line x1="3" y1="6" x2="3.01" y2="6"/><line x1="3" y1="12" x2="3.01" y2="12"/><line x1="3" y1="18" x2="3.01" y2="18"/></svg>
+          <span>Riwayat Kampanye</span>
+        </span>
+        <span id="fnBadgeBroadcast" class="fonnte-nav-badge neutral">0</span>
+      </button>
+
+      <div class="fonnte-nav-group">AUTO-REPLY &amp; AI</div>
+      <button type="button" class="fonnte-nav-item" data-fn-tab="tab-rules" data-fn-card="rulesListCard" onclick="focusFeatureCard('rulesListCard', 'tab-rules')">
+        <span class="fonnte-nav-left">
+          <svg class="pro-nav-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg>
+          <span>Daftar Auto-Reply</span>
+        </span>
+        <span id="fnBadgeRules" class="fonnte-nav-badge">0</span>
+      </button>
+      <button type="button" class="fonnte-nav-item" data-fn-tab="tab-rules" data-fn-card="ruleFormCard" onclick="focusFeatureCard('ruleFormCard', 'tab-rules')">
+        <span class="fonnte-nav-left">
+          <svg class="pro-nav-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="16"/><line x1="8" y1="12" x2="16" y2="12"/></svg>
+          <span>Tambah Auto-Reply</span>
+        </span>
+      </button>
+      <button type="button" class="fonnte-nav-item" data-fn-tab="tab-ai" data-fn-card="aiConfigCard" onclick="focusFeatureCard('aiConfigCard', 'tab-ai')">
+        <span class="fonnte-nav-left">
+          <svg class="pro-nav-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="4" width="16" height="16" rx="2" ry="2"/><rect x="9" y="9" width="6" height="6"/><line x1="9" y1="1" x2="9" y2="4"/><line x1="15" y1="1" x2="15" y2="4"/><line x1="9" y1="20" x2="9" y2="23"/><line x1="15" y1="20" x2="15" y2="23"/><line x1="20" y1="9" x2="23" y2="9"/><line x1="20" y1="14" x2="23" y2="14"/><line x1="1" y1="9" x2="4" y2="9"/><line x1="1" y1="14" x2="4" y2="14"/></svg>
+          <span>Konfigurasi AI</span>
+        </span>
+        <span id="fnBadgeAi" class="fonnte-nav-badge neutral">OFF</span>
+      </button>
+      <button type="button" class="fonnte-nav-item" data-fn-tab="tab-ai" data-fn-card="aiPromptCard" onclick="focusFeatureCard('aiPromptCard', 'tab-ai')">
+        <span class="fonnte-nav-left">
+          <svg class="pro-nav-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M2 3h6a4 4 0 0 1 4 4v14a3 3 0 0 0-3-3H2z"/><path d="M22 3h-6a4 4 0 0 0-4 4v14a3 3 0 0 1 3-3h7z"/></svg>
+          <span>Prompt &amp; Knowledge</span>
+        </span>
+      </button>
+      <button type="button" class="fonnte-nav-item" data-fn-tab="tab-groups" data-fn-card="groupReplySettingsCard" onclick="focusFeatureCard('groupReplySettingsCard', 'tab-groups')">
+        <span class="fonnte-nav-left">
+          <svg class="pro-nav-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>
+          <span>Bot &amp; Forward Grup</span>
+        </span>
+        <span id="fnBadgeGroups" class="fonnte-nav-badge neutral">0</span>
+      </button>
+
+      <div class="fonnte-nav-group">TOKO &amp; PENGATURAN</div>
+      <button type="button" class="fonnte-nav-item" data-fn-tab="tab-store" data-fn-card="storeProfileCard" onclick="focusFeatureCard('storeProfileCard', 'tab-store')">
+        <span class="fonnte-nav-left">
+          <svg class="pro-nav-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><polyline points="9 22 9 12 15 12 15 22"/></svg>
+          <span>Profil &amp; QRIS Toko</span>
+        </span>
+      </button>
+      <button type="button" class="fonnte-nav-item" data-fn-tab="tab-store" data-fn-card="storePricingCard" onclick="focusFeatureCard('storePricingCard', 'tab-store')">
+        <span class="fonnte-nav-left">
+          <svg class="pro-nav-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M20.59 13.41l-7.17 7.17a2 2 0 0 1-2.83 0L2 12V2h10l8.59 8.59a2 2 0 0 1 0 2.82z"/><line x1="7" y1="7" x2="7.01" y2="7"/></svg>
+          <span>Harga &amp; Promo Katalog</span>
+        </span>
+      </button>
+      <button type="button" class="fonnte-nav-item" data-fn-tab="tab-store" data-fn-card="offHoursCard" onclick="focusFeatureCard('offHoursCard', 'tab-store')">
+        <span class="fonnte-nav-left">
+          <svg class="pro-nav-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>
+          <span>Jam Kerja &amp; Libur</span>
+        </span>
+      </button>
+      <button type="button" class="fonnte-nav-item" data-fn-tab="tab-store" data-fn-card="excludedNumbersCard" onclick="focusFeatureCard('excludedNumbersCard', 'tab-store')">
+        <span class="fonnte-nav-left">
+          <svg class="pro-nav-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><line x1="4.93" y1="4.93" x2="19.07" y2="19.07"/></svg>
+          <span>Nomor Dikecualikan</span>
+        </span>
+      </button>
+      <button type="button" class="fonnte-nav-item" data-fn-tab="tab-store" data-fn-card="botFooterCard" onclick="focusFeatureCard('botFooterCard', 'tab-store')">
+        <span class="fonnte-nav-left">
+          <svg class="pro-nav-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"/><path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"/></svg>
+          <span>Footer &amp; Simpan Kontak</span>
+        </span>
+      </button>
+      <button type="button" class="fonnte-nav-item" data-fn-tab="tab-profile" data-fn-card="profileAccountCard" onclick="focusFeatureCard('profileAccountCard', 'tab-profile')">
+        <span class="fonnte-nav-left">
+          <svg class="pro-nav-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>
+          <span>User Profile &amp; API</span>
+        </span>
+      </button>
+
+      <div id="fonnteDynamicExtraNav"></div>
+    </nav>
+  </aside>
+  <!-- FONNTE_PRO_SIDEBAR_END -->
+  <!-- BAR KONEKSI SERVER & API SECRET -->
+  <div class="server-bar">
+    <div class="fonnte-topbar-left" style="font-size: 0.84rem;">
+      <button type="button" id="btnFonnteMobileMenu" class="fonnte-mobile-menu-btn" onclick="toggleFonnteSidebar()" aria-label="Buka Menu">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="3" y1="12" x2="21" y2="12"/><line x1="3" y1="6" x2="21" y2="6"/><line x1="3" y1="18" x2="21" y2="18"/></svg>
+      </button>
+      <span id="fonntePageTitle" class="fonnte-page-title">Inbox &amp; Riwayat Chat</span>
+      <span class="pro-topbar-divider" aria-hidden="true"></span>
+      <div class="pro-server-pill">
+        <span class="server-bar-title-group"><svg class="excl-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="3" width="20" height="14" rx="2"/><line x1="8" y1="21" x2="16" y2="21"/><line x1="12" y1="17" x2="12" y2="21"/></svg><strong>Server Laptop</strong></span>
+        <span id="serverConnBadge" style="color: #d97706;">Menghubungkan...</span>
+      </div>
+    </div>
+    <div style="display: flex; gap: 7px; align-items: center; flex-wrap: wrap;">
+      <div id="uiModeSwitcherGroup" class="ui-mode-switcher" role="group" aria-label="Mode Tampilan Dashboard" title="Pilih tampilan Basic (Chat & Antrean) atau Pro (Semua Fitur)">
+        <button type="button" id="btnUiModeBasic" class="ui-mode-btn" onclick="setDashboardUiMode('basic')">Basic</button>
+        <button type="button" id="btnUiModePro" class="ui-mode-btn active" onclick="setDashboardUiMode('pro')">Pro</button>
+      </div>
+      <span id="topBarStorePill" class="sync-pill ai hidden">Toko</span>
+      <span id="multiAccountSummaryPill" class="sync-pill ok hidden" style="display: none !important;">1 Akun WA</span>
+      <button type="button" id="btnChangeApiSecret" class="secondary sm" onclick="changeServerApiSecret()"><svg class="excl-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><circle cx="7.5" cy="15.5" r="5.5"/><path d="m21 2-9.6 9.6"/><path d="m15.5 7.5 3 3L22 7l-3-3"/></svg><span>API Secret</span></button>
+      <button type="button" class="secondary sm" onclick="syncServerUrlFromSupabase().then(() => pollState(true))"><svg class="excl-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a9 9 0 0 0-9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/><path d="M3 12a9 9 0 0 0 9 9 9.75 9.75 0 0 0 6.74-2.74L21 16"/><path d="M16 16h5v5"/></svg><span>Segarkan</span></button>
+      <button type="button" id="btnLogoutStoreTop" class="danger sm hidden" onclick="logoutHostedUser()" title="Keluar dari akun toko saat ini">Logout Toko</button>
+    </div>
+  </div>
+
+  <div class="container">
+    <!-- FONNTE_PRO_KPI_START -->
+    <div id="fonnteKpiRow" class="fonnte-kpi-grid">
+      <div class="fonnte-kpi-card" onclick="focusFeatureCard('accountHeaderCard', 'tab-account')">
+        <div class="fonnte-kpi-icon slate">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="2" width="14" height="20" rx="2" ry="2"/><line x1="12" y1="18" x2="12.01" y2="18"/></svg>
+        </div>
+        <div class="fonnte-kpi-body">
+          <div class="fonnte-kpi-top-row">
+            <span class="fonnte-kpi-label">Device WhatsApp</span>
+            <span class="fonnte-kpi-arrow">&nearr;</span>
+          </div>
+          <div id="fnKpiDeviceName" class="fonnte-kpi-value">Akun Utama</div>
+          <div id="fnKpiDeviceStatus" class="fonnte-kpi-sub">Memeriksa status...</div>
+        </div>
+      </div>
+      <div class="fonnte-kpi-card" onclick="focusFeatureCard('chatHistoryCard', 'tab-chat')">
+        <div class="fonnte-kpi-icon emerald">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>
+        </div>
+        <div class="fonnte-kpi-body">
+          <div class="fonnte-kpi-top-row">
+            <span class="fonnte-kpi-label">Kontak Percakapan</span>
+            <span class="fonnte-kpi-arrow">&nearr;</span>
+          </div>
+          <div id="fnKpiChatCount" class="fonnte-kpi-value">0 Kontak</div>
+          <div class="fonnte-kpi-sub">Riwayat chat aktif</div>
+        </div>
+      </div>
+      <div class="fonnte-kpi-card" onclick="focusFeatureCard('adminQueueCard', 'tab-chat')">
+        <div class="fonnte-kpi-icon amber">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round"><path d="M4 2v20l2-1 2 1 2-1 2 1 2-1 2 1 2-1 2 1V2l-2 1-2-1-2 1-2-1-2 1-2-1-2 1-2-1Z"/><path d="M16 8h-6a2 2 0 1 0 0 4h4a2 2 0 1 1 0 4H8"/><path d="M12 17.5v-11"/></svg>
+        </div>
+        <div class="fonnte-kpi-body">
+          <div class="fonnte-kpi-top-row">
+            <span class="fonnte-kpi-label">Antrean &amp; Transfer</span>
+            <span class="fonnte-kpi-arrow">&nearr;</span>
+          </div>
+          <div id="fnKpiQueueCount" class="fonnte-kpi-value">0 Antrean</div>
+          <div id="fnKpiTransferSub" class="fonnte-kpi-sub">0 bukti transfer pending</div>
+        </div>
+      </div>
+      <div class="fonnte-kpi-card" onclick="focusFeatureCard('rulesListCard', 'tab-rules')">
+        <div class="fonnte-kpi-icon indigo">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg>
+        </div>
+        <div class="fonnte-kpi-body">
+          <div class="fonnte-kpi-top-row">
+            <span class="fonnte-kpi-label">Auto-Reply &amp; AI</span>
+            <span class="fonnte-kpi-arrow">&nearr;</span>
+          </div>
+          <div id="fnKpiRulesCount" class="fonnte-kpi-value">0 Aturan</div>
+          <div id="fnKpiAiSub" class="fonnte-kpi-sub">AI Assistant: Nonaktif</div>
+        </div>
+      </div>
+    </div>
+    <!-- FONNTE_PRO_KPI_END -->
+    <!-- DASHBOARD UTAMA (SELALU TAMPIL AGAR BISA DIEDIT SEBELUM SCAN QR) -->
+    <div id="dashboardSection">
+      <!-- NAVIGASI TAB UTAMA -->
+      <div class="tab-nav" role="tablist">
+        <button type="button" id="tabBtnAccount" class="tab-btn" data-tab="tab-account" onclick="switchTab('tab-account')">&#128241; Akun &amp; Koneksi <span id="accountTabStatusBadge" class="sync-pill danger" style="padding: 1px 7px; font-size: 0.7rem;">&#9898;</span></button>
+        <button type="button" class="tab-btn active" data-tab="tab-chat" onclick="switchTab('tab-chat')">💬 Chat &amp; Antrean</button>
+        <button type="button" class="tab-btn" data-tab="tab-rules" onclick="switchTab('tab-rules')">⚡ Auto-Reply</button>
+        <button type="button" class="tab-btn" data-tab="tab-groups" onclick="switchTab('tab-groups')">👥 Grup</button>
+        <button type="button" class="tab-btn" data-tab="tab-ai" onclick="switchTab('tab-ai')">🤖 AI &amp; Prompt</button>
+        <button type="button" class="tab-btn" data-tab="tab-store" onclick="switchTab('tab-store')">🏪 Data Toko &amp; Jam Kerja</button>
+        <button type="button" class="tab-btn" data-tab="tab-broadcast" onclick="switchTab('tab-broadcast')">📢 Broadcast</button>
+        <button type="button" class="tab-btn" data-tab="tab-profile" onclick="switchTab('tab-profile')">👤 User Profile</button>
+      </div>
+
+      <div class="dashboard-grid">
+        <!-- SIDEBAR SUB-FITUR PER TAB -->
+        <aside class="feature-sidebar">
+          <div class="feature-sidebar-title">Navigasi Fitur</div>
+          <div id="featureSidebarList"></div>
+        </aside>
+
+        <!-- KONTEN TAB -->
+        <main>
+          <!-- TAB 0: AKUN WHATSAPP, ENGINE & TAUTAN QR -->
+          <section id="tab-account" class="tab-content hidden">
+            <div id="accountHeaderHost">
+    <!-- HEADER AKUN & SAKLAR UTAMA -->
+    <div id="accountHeaderCard" class="card account-header-card">
+      <div>
+        <div style="display: flex; align-items: center; gap: 8px; flex-wrap: wrap;">
+          <h1 id="activeAccountHeaderTitle" style="margin: 0; font-size: 1.2rem;">WhatsApp Bot &amp; Broadcast</h1>
+          <span id="accountStatusPill" class="sync-pill danger"><span class="wa-status-dot"></span> Terputus</span>
+          <span id="adminAssistActiveBadge" class="sync-pill ai hidden">Admin Assist Aktif</span>
+          <span id="contactCountPill" class="sync-pill">0 Kontak</span>
+        </div>
+        <div id="activeAccountHeaderSub" style="font-size: 0.82rem; color: #64748b; margin-top: 4px;">
+          Memuat status akun dari server SQLite laptop...
+        </div>
+        <div id="accountQuickList" class="hidden" style="display: none !important;"></div>
+      </div>
+
+      <div class="account-controls">
+        <select id="accountSelect" onchange="switchAccount(this.value)" title="Pilih Akun WhatsApp"></select>
+        <button type="button" class="secondary sm" onclick="addNewAccount()"><svg class="excl-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg><span>Akun Baru</span></button>
+        <button type="button" id="btnLogoutAccount" class="warn sm" onclick="logoutActiveAccount()" title="Putuskan tautan WhatsApp akun ini &amp; hapus sesi login"><svg class="excl-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" y1="12" x2="9" y2="12"/></svg><span>Logout WA</span></button>
+        <button type="button" id="btnDeleteAccount" class="danger sm hidden" onclick="deleteActiveAccount()"><svg class="excl-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><polyline points="3 6 5 6 21 6"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></svg><span>Hapus Akun</span></button>
+        <label class="switch-wrap" title="Aktifkan atau nonaktifkan balasan otomatis bot untuk akun ini">
+          <input type="checkbox" id="toggleActive" onchange="toggleBotEnabled(this.checked)" />
+          <span>Bot Aktif</span>
+        </label>
+      </div>
+    </div>
+
+    <!-- PANEL QR CODE (MUNCUL SAAT BELUM TERHUBUNG, TIDAK MENYEMBUNYIKAN DASHBOARD) -->
+    <div id="qrSection" class="card qr-box">
+      <h2 id="qrAccountHeading" style="margin-top: 0; font-size: 1.05rem;">Hubungkan WhatsApp</h2>
+      <img id="qrImage" src="" alt="QR Code WhatsApp" style="display: none;" />
+      <p id="statusText" style="font-size: 0.88rem; color: #475569; margin: 8px 0 12px;">
+        Menunggu QR Code dari Server Laptop...
+      </p>
+      <div style="display: flex; justify-content: center; gap: 8px; flex-wrap: wrap;">
+        <button type="button" class="secondary sm" onclick="restartAccountSession()">Minta QR Baru</button>
+        <button type="button" class="secondary sm" onclick="pollState(true)">Cek Status Sekarang</button>
+        <button type="button" class="secondary sm" onclick="triggerChatHistorySync()">Sync Riwayat WA</button>
+      </div>
+    </div>
+            </div>
+          </section>
+          <!-- TAB 1: RIWAYAT CHAT, ANTREAN ADMIN, & BUKTI TRANSFER -->
+          <section id="tab-chat" class="tab-content active">
+            <!-- Antrean Admin / Takeover -->
+            <div id="adminQueueCard" class="card hidden">
+              <div class="card-header">
+                <h3>🙋 Antrean Bantuan Admin (Human Takeover)</h3>
+                <div style="display: flex; gap: 6px; align-items: center; flex-wrap: wrap;">
+                  <span id="adminQueuePausedNotice" class="sync-pill ai hidden">Bot dijeda sementara untuk pelanggan di antrean</span>
+                  <button type="button" id="btnReleaseAllQueue" class="secondary sm hidden" onclick="releaseAllAdminTakeovers()">✅ Aktifkan Semua Bot</button>
+                </div>
+              </div>
+              <div id="adminQueueList">
+                <div style="font-size: 0.85rem; color: #64748b;">Tidak ada pelanggan yang menunggu balasan admin.</div>
+              </div>
+            </div>
+
+            <!-- Bukti Transfer Tertahan / Pending -->
+            <div id="heldTransfersCard" class="card hidden">
+              <div class="card-header">
+                <h3>🧾 Verifikasi Bukti Transfer Masuk</h3>
+                <span class="sync-pill ok">Otomatis terdeteksi dari chat pelanggan</span>
+              </div>
+              <div id="heldTransfersList">
+                <div style="font-size: 0.85rem; color: #64748b;">Belum ada bukti transfer yang menunggu verifikasi.</div>
+              </div>
+            </div>
+
+            <!-- Riwayat Chat Pelanggan -->
+            <div id="chatHistoryCard" class="card">
+              <div class="card-header">
+                <h3>💬 Riwayat Percakapan WhatsApp</h3>
+              </div>
+
+              <div class="form-grid" style="margin-bottom: 12px;">
+                <div>
+                  <input type="text" id="chatSearchInput" placeholder="Cari nomor, nama pelanggan, atau isi pesan..." oninput="renderGroupedWhatsAppView()" />
+                </div>
+                <div>
+                  <select id="chatFilterSelect" onchange="renderGroupedWhatsAppView()">
+                    <option value="all">Semua Percakapan</option>
+                    <option value="waiting_admin">Butuh Balasan Admin / Takeover</option>
+                    <option value="in">Pesan Masuk Pelanggan</option>
+                    <option value="out">Balasan Bot / Admin</option>
+                  </select>
+                </div>
+              </div>
+
+              <div id="groupedChatList">
+                <div style="font-size: 0.85rem; color: #64748b;">Belum ada riwayat chat untuk akun ini.</div>
+              </div>
+            </div>
+
+            <!-- Pengaturan Akun, Engine, & Koneksi (Mode Basic) -->
+            <div id="basicSettingsCard" class="card hidden">
+              <div class="card-header basic-settings-top-header">
+                <div class="basic-settings-title-wrap">
+                  <h3>Pengaturan Akun &amp; Koneksi</h3>
+                  <p class="basic-settings-subtitle">Kelola perangkat WhatsApp aktif, koneksi server, dan sinkronisasi riwayat pesan.</p>
+                </div>
+                <span class="sync-pill ok basic-mode-badge"><span class="wa-status-dot"></span> Mode Basic</span>
+              </div>
+              <div id="basicSettingsHost">
+                <div id="settingChatSyncCard" class="card">
+                  <div class="basic-sync-card-top">
+                    <div class="basic-sync-info">
+                      <div class="basic-sync-title-row">
+                        <span class="basic-sync-title">Sinkronisasi Riwayat Chat</span>
+                        <span id="chatSyncStatusBadge" class="sync-pill">Siap</span>
+                      </div>
+                      <p class="basic-sync-desc">
+                        Tarik riwayat percakapan &amp; media terbaru dari perangkat WhatsApp ke dashboard.
+                      </p>
+                    </div>
+                    <div class="basic-sync-actions">
+                      <button type="button" class="success sm" onclick="triggerChatHistorySync()"><svg class="excl-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a9 9 0 0 0-9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/><path d="M3 12a9 9 0 0 0 9 9 9.75 9.75 0 0 0 6.74-2.74L21 16"/><path d="M16 16h5v5"/></svg><span>Sync Riwayat WA</span></button>
+                    </div>
+                  </div>
+                  <div id="chatSyncProgressBox" class="chat-sync-progress-box hidden" style="margin-top: 10px; margin-bottom: 0;">
+                    <div class="chat-sync-progress-head">
+                      <span id="chatSyncProgressStage">Menyiapkan sinkronisasi...</span>
+                      <span id="chatSyncProgressPercent">0%</span>
+                    </div>
+                    <div class="chat-sync-progress-track">
+                      <div id="chatSyncProgressFill" class="chat-sync-progress-fill"></div>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </section>
+
+          <!-- TAB 2: ATURAN AUTO-REPLY & PENERUSAN GRUP -->
+          <section id="tab-rules" class="tab-content hidden">
+            <!-- Form Tambah / Edit Aturan -->
+            <div id="ruleFormCard" class="card hidden">
+              <div class="card-header">
+                <h3 id="ruleFormTitle">➕ Tambah / Edit Aturan Auto-Reply</h3>
+                <div style="display: flex; gap: 6px; flex-wrap: wrap;">
+                  <button type="button" class="secondary sm" onclick="openCopyAutoReplyModal()">📋 Salin Antar Bot</button>
+                  <button type="button" class="secondary sm" onclick="exportRulesJson()">📤 Export JSON</button>
+                  <button type="button" class="secondary sm" onclick="document.getElementById('importRulesFile').click()">📥 Import JSON</button>
+                  <input type="file" id="importRulesFile" accept=".json" class="hidden" onchange="importRulesJson(event)" />
+                </div>
+              </div>
+
+              <input type="hidden" id="ruleEditId" value="" />
+
+              <div class="form-grid">
+                <div class="form-group">
+                  <label for="ruleExactKeywordsInput">Kata Kunci Sama Persis / Exact (pisah koma)</label>
+                  <input type="text" id="ruleExactKeywordsInput" placeholder="contoh: 1, 1., norek, bca" />
+                </div>
+                <div class="form-group">
+                  <label for="ruleContainsKeywordsInput">Kata Kunci Mengandung Kata / Contains (pisah koma)</label>
+                  <input type="text" id="ruleContainsKeywordsInput" placeholder="contoh: harga, daftar harga, katalog, lokasi" />
+                </div>
+                <div class="form-group">
+                  <label for="ruleTargetRoleSelect">Target Pengirim</label>
+                  <select id="ruleTargetRoleSelect">
+                    <option value="all">Semua (Pelanggan &amp; Admin)</option>
+                    <option value="customer">Khusus Pelanggan</option>
+                    <option value="admin">Khusus Admin</option>
+                  </select>
+                </div>
+                <div class="form-group">
+                  <label for="rulePriorityInput">Urutan Prioritas (Angka kecil didahulukan)</label>
+                  <input type="number" id="rulePriorityInput" value="10" min="0" max="999" />
+                </div>
+              </div>
+
+              <div class="form-group">
+                <label class="switch-wrap">
+                  <input type="checkbox" id="ruleIsDefaultCheckbox" />
+                  <span>⭐ Jadikan Balasan Default / Fallback (aktif jika pesan tidak cocok dengan kata kunci mana pun)</span>
+                </label>
+              </div>
+
+              <div class="form-group">
+                <label for="replyInput">Balasan Utama</label>
+                <textarea id="replyInput" placeholder="Tulis balasan otomatis... Gunakan variabel toko di bawah agar sinkron otomatis."></textarea>
+                <div id="ruleReplyLivePreview" class="live-preview-box hidden"></div>
+              </div>
+
+              <div class="form-grid">
+                <div class="form-group">
+                  <label for="followupKeywordsInput">Kata Kunci Follow-Up (Opsional, pisahkan koma)</label>
+                  <input type="text" id="followupKeywordsInput" placeholder="contoh: ya, lanjut, mau, pesan" />
+                </div>
+                <div class="form-group">
+                  <label for="ruleMediaUrlInput">URL Gambar / Brosur Lampiran (Opsional)</label>
+                  <input type="text" id="ruleMediaUrlInput" placeholder="https://... atau path /uploads/..." />
+                </div>
+                <div class="form-group">
+                  <label for="ruleMediaFileInput">Atau Unggah File Gambar / PDF</label>
+                  <input type="file" id="ruleMediaFileInput" accept="image/*,application/pdf" onchange="handleMediaUpload(event, 'ruleMediaUrlInput')" />
+                </div>
+              </div>
+
+              <div class="form-group">
+                <label for="followupReplyInput">Balasan Lanjutan / Follow-Up (Opsional)</label>
+                <textarea id="followupReplyInput" placeholder="Pesan lanjutan jika pelanggan membalas kata kunci follow-up..."></textarea>
+                <div id="followupReplyLivePreview" class="live-preview-box hidden"></div>
+                <label class="switch-wrap" style="margin-top: 8px;">
+                  <input type="checkbox" id="ruleFollowupPauseCheckbox" checked />
+                  <span>Jeda Bot &amp; Teruskan ke Admin saat kata kunci Follow-Up cocok</span>
+                </label>
+              </div>
+
+              <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px; margin-top: 8px;">
+                <div style="display: flex; gap: 14px; flex-wrap: wrap;">
+                  <label class="switch-wrap">
+                    <input type="checkbox" id="ruleActiveCheckbox" checked />
+                    <span>Aturan Aktif</span>
+                  </label>
+                  <label class="switch-wrap">
+                    <input type="checkbox" id="ruleHandoverAdminCheckbox" />
+                    <span>Jeda Bot &amp; Teruskan ke Antrean Admin setelah membalas</span>
+                  </label>
+                </div>
+
+                <div style="display: flex; gap: 8px;">
+                  <button type="button" class="secondary" onclick="resetRuleForm()">Batal / Reset</button>
+                  <button type="button" class="success" onclick="saveRule()">💾 Simpan Aturan</button>
+                </div>
+              </div>
+            </div>
+
+            <!-- Daftar Aturan Auto-Reply -->
+            <div id="rulesListCard" class="card">
+              <div class="card-header">
+                <h3>⚡ Daftar Aturan Auto-Reply</h3>
+                <div style="display: flex; gap: 8px; align-items: center; flex-wrap: wrap;">
+                  <button type="button" class="secondary sm" onclick="openCopyAutoReplyModal()" title="Salin semua aturan &amp; pengaturan auto-reply dari bot utama ke bot lain">📋 Salin dari Bot Utama</button>
+                  <input type="text" id="rulesSearchInput" placeholder="Filter kata kunci atau isi balasan..." style="max-width: 260px;" oninput="renderRulesList()" />
+                </div>
+              </div>
+              <div id="rulesListContainer">
+                <div style="font-size: 0.85rem; color: #64748b;">Belum ada aturan auto-reply tersimpan.</div>
+              </div>
+            </div>
+
+            
+          </section>
+
+          <section id="tab-groups" class="tab-content hidden">
+<div id="groupReplySettingsCard" class="card"><div class="card-header"><h3>🤖 Pengaturan Balasan Bot di Grup WhatsApp</h3><button type="button" class="success sm" onclick="saveGroupReplySettings()">💾 Simpan Pengaturan</button></div>
+<div class="info-banner">Atur apakah bot diizinkan merespons pesan di grup WhatsApp serta prefix pemicu yang wajib diketik anggota grup.</div>
+<div class="form-grid"><div class="form-group"><label class="switch-wrap" style="margin-top:8px;"><input type="checkbox" id="allowGroupReplyCheckbox" /><span>Izinkan Bot Membalas di Grup WhatsApp</span></label></div>
+<div class="form-group"><label for="groupTriggerPrefixInput">Prefix Pemicu di Grup (pisahkan koma)</label><input type="text" id="groupTriggerPrefixInput" placeholder="contoh: !bot, /ai" /></div></div></div>
+<div id="groupForwardCard" class="card hidden"><div class="card-header"><h3>📣 Teruskan Notifikasi / Bukti Transfer ke Grup WhatsApp</h3><button type="button" class="secondary sm" onclick="refreshWaGroups()">🔄 Muat Daftar Grup</button></div>
+<div class="form-grid"><div class="form-group"><label for="groupForwardSelect">Pilih Grup WhatsApp Tujuan</label><select id="groupForwardSelect"><option value="">-- Pilih Grup WhatsApp --</option></select></div>
+<div class="form-group"><label for="groupForwardTriggerInput">Kategori / Kata Kunci Pemicu</label><select id="groupForwardTriggerInput">
+  <option value="semua">Semua Notifikasi (Bukti Transfer, Nota &amp; Eskalasi Admin)</option>
+  <option value="bukti_transfer">Bukti Transfer &amp; Pembayaran Masuk</option>
+  <option value="nota_pembelian_operasional">Nota Pembelian &amp; Pengeluaran Operasional</option>
+  <option value="nota_pembelian">Nota Pembelian Barang / Stok</option>
+  <option value="nota_operasional">Nota Pengeluaran Operasional</option>
+  <option value="eskalasi_admin">Eskalasi Chat Pelanggan ke Admin (Takeover)</option>
+  <option value="pesanan">Pesanan &amp; Order Baru</option>
+  <option value="komplain">Komplain &amp; Kendala Pelanggan</option>
+</select></div></div>
+<div class="form-group" style="margin-top:8px;margin-bottom:10px;"><label for="groupForwardManualJidInput">Atau Masukkan ID Grup Manual (opsional jika grup belum muncul di dropdown)</label><input type="text" id="groupForwardManualJidInput" placeholder="Contoh: 120363421730994663@g.us" /></div>
+<div style="display:flex;gap:8px;margin-bottom:12px;flex-wrap:wrap;"><button type="button" class="secondary" onclick="addGroupForwardTarget()">➕ Tambah Target Grup</button><button type="button" class="success" onclick="saveGroupForwardTargets()">💾 Simpan Pengaturan Grup</button></div>
+<div id="groupForwardTargetsList"></div></div></section>
+          <!-- TAB 3: KONFIGURASI AI & PROMPT -->
+          <section id="tab-ai" class="tab-content hidden">
+            <div id="aiConfigCard" class="card">
+              <div class="card-header">
+                <h3>🤖 Konfigurasi Asisten AI</h3>
+                <div style="display: flex; gap: 6px; flex-wrap: wrap;">
+                  <button type="button" id="btnSaveAiTop" class="success sm" onclick="saveAiSettings()">💾 Simpan Pengaturan AI</button>
+                  <button type="button" class="secondary sm" onclick="testAiSandbox()">🧪 Uji Coba AI</button>
+                  <button type="button" class="secondary sm" onclick="exportAiConfigJson()">📤 Export AI</button>
+                  <button type="button" class="secondary sm" onclick="document.getElementById('importAiFile').click()">📥 Import AI</button>
+                  <input type="file" id="importAiFile" accept=".json" class="hidden" onchange="importAiConfigJson(event)" />
+                </div>
+              </div>
+
+              <div id="aiConnectedStoreBanner" class="info-banner"></div>
+
+              <div class="form-grid">
+                <div class="form-group">
+                  <label class="switch-wrap" style="margin-top: 22px;">
+                    <input type="checkbox" id="aiEnabledCheckbox" />
+                    <span>Aktifkan Balasan Cerdas AI</span>
+                  </label>
+                </div>
+                <div class="form-group">
+                  <label for="aiModeSelect">Mode Respon AI</label>
+                  <select id="aiModeSelect">
+                    <option value="auto">Auto (Balas Otomatis Semua Chat Masuk)</option>
+                    <option value="manual">Manual / Fallback (Hanya jika tidak cocok Auto-Reply)</option>
+                  </select>
+                </div>
+                <div class="form-group">
+                  <label for="aiModelInput">Nama Model AI</label>
+                  <input type="text" id="aiModelInput" list="aiModelSuggestions" placeholder="contoh: gemini-2.5-flash atau openai/gpt-oss-120b" />
+                  <datalist id="aiModelSuggestions">
+                    <option value="gemini-2.5-flash"></option>
+                    <option value="gemini-2.0-flash"></option>
+                    <option value="openai/gpt-oss-120b"></option>
+                    <option value="llama-3.3-70b-versatile"></option>
+                    <option value="openai/gpt-4o-mini"></option>
+                  </datalist>
+                </div>
+              </div>
+
+              <div class="form-grid">
+                <div class="form-group">
+                  <label for="geminiApiKeyInput">Gemini API Key (Opsional, kosongkan untuk .env)</label>
+                  <input type="password" id="geminiApiKeyInput" placeholder="AIza..." />
+                </div>
+                <div class="form-group">
+                  <label for="groqApiKeyInput">Groq API Key (Opsional, kosongkan untuk .env)</label>
+                  <input type="password" id="groqApiKeyInput" placeholder="gsk_..." />
+                </div>
+                <div class="form-group">
+                  <label for="openrouterApiKeyInput">OpenRouter API Key (Opsional, kosongkan untuk .env)</label>
+                  <input type="password" id="openrouterApiKeyInput" placeholder="sk-or-..." />
+                </div>
+              </div>
+
+              <div class="form-grid">
+                <div class="form-group">
+                  <label for="adminAssistPolicySelect">Kebijakan Mode Admin Assist</label>
+                  <select id="adminAssistPolicySelect">
+                    <option value="off">Off (Bot membalas normal)</option>
+                    <option value="rules_only">Rules Only (Hanya auto-reply saat admin aktif)</option>
+                    <option value="ai_and_rules">AI &amp; Rules (Tetap bantu jawab semua)</option>
+                  </select>
+                </div>
+                <div class="form-group">
+                  <label for="aiHandoverReplyModeSelect">Respon AI Saat Pengalihan ke Admin</label>
+                  <select id="aiHandoverReplyModeSelect">
+                    <option value="pause">Jeda AI (Tunggu Balasan Admin)</option>
+                    <option value="smart_clear_only">Tetap Balas Jika Jawaban Jelas &amp; Bukan Pengalihan Admin</option>
+                  </select>
+                </div>
+                <div class="form-group">
+                  <label for="businessFieldSelect">Bidang Usaha / Industri AI</label>
+                  <select id="businessFieldSelect" onchange="handleBusinessFieldSelectChange(this)">
+                    <option value="Percetakan &amp; Digital Printing">&#128424;&#65039; Percetakan &amp; Digital Printing</option>
+                    <option value="Kuliner &amp; F&amp;B">&#127869;&#65039; Kuliner &amp; F&amp;B (Warung / Kafe / Resto)</option>
+                    <option value="Otomotif &amp; Bengkel">&#127949;&#65039; Otomotif &amp; Bengkel / Sparepart</option>
+                    <option value="Fashion &amp; Pakaian">&#128085; Fashion, Konveksi &amp; Pakaian</option>
+                    <option value="Retail &amp; Toko Kelontong">&#128722; Retail, Sembako &amp; Toko Kelontong</option>
+                    <option value="Elektronik &amp; Servis HP/Laptop">&#128241; Elektronik, Gadget &amp; Servis HP/Laptop</option>
+                    <option value="Kesehatan, Klinik &amp; Kecantikan">&#127973; Kesehatan, Klinik, Apotek &amp; Kecantikan</option>
+                    <option value="Properti &amp; Kontraktor">&#127968; Properti, Kos &amp; Bahan Bangunan</option>
+                    <option value="Jasa, Ekspedisi &amp; Travel">&#128666; Jasa, Laundry, Ekspedisi &amp; Travel</option>
+                    <option value="Pendidikan &amp; Kursus">&#127891; Pendidikan, Bimbel &amp; Lembaga Kursus</option>
+                    <option value="Umum / Multi-Bidang">&#127970; Umum / Multi-Bidang Usaha</option>
+                    <option value="__custom__">&#9999;&#65039; Ketik Bidang Usaha Kustom...</option>
+                  </select>
+                </div>
+                <div class="form-group">
+                  <label for="botRoleNameInput">Peran Bot (Role Name)</label><select id="botRoleNameInput" onchange="handleBotRoleSelectChange(this)"><option value="Customer Service">Customer Service</option><option value="Admin Toko &amp; Kasir">Admin Toko &amp; Kasir</option><option value="Admin Desain &amp; Produksi">Admin Desain &amp; Produksi</option><option value="Sales &amp; Konsultan Produk">Sales &amp; Konsultan Produk</option><option value="Sekretaris &amp; Asisten Admin">Sekretaris &amp; Asisten Admin</option><option value="Support &amp; Komplain">Support &amp; Komplain</option><option value="__custom__">&#9999;&#65039; Ketik Peran Kustom...</option></select></div>
+                <div class="form-group">
+                  <label for="adminNumbersInput">Nomor WA Admin (pisahkan koma)</label>
+                  <div style="display: flex; gap: 6px; align-items: center;">
+                    <input type="text" id="adminNumbersInput" placeholder="6281574009621, 62812..." style="flex: 1;" />
+                    <button
+                      type="button"
+                      class="secondary sm"
+                      onclick="openWaContactPicker('admin')"
+                      title="Pilih nomor admin dari daftar seluruh kontak WhatsApp"
+                    >
+                      📇 Pilih Kontak
+                    </button>
+                  </div>
+                </div>
+              </div>
+
+              
+            </div>
+
+            <div id="aiPromptCard" class="card hidden">
+              <div class="card-header">
+                <h3>📚 System Prompt &amp; Knowledge Base Usaha</h3>
+                <button type="button" class="secondary sm" onclick="applyRoleDefaultPrompts(true)" title="Isi otomatis template System Prompt &amp; Knowledge Base sesuai Bidang Usaha dan Peran Bot yang dipilih">&#10024; Isi Default Sesuai Bidang &amp; Peran</button>
+              </div>
+
+              <div class="form-group">
+                <label for="aiSystemPromptInput">System Prompt Utama (Gaya Bahasa &amp; Peran CS)</label>
+                <textarea id="aiSystemPromptInput" class="prompt-textarea-lg" placeholder="Contoh: Kamu adalah admin CS ramah dari {{store_name}}..."></textarea>
+              </div>
+
+              <div class="form-group">
+                <label for="aiBusinessKnowledgeInput">Knowledge Base Produk, Harga, SOP &amp; Promo</label>
+                <textarea id="aiBusinessKnowledgeInput" class="prompt-textarea-lg" placeholder="Masukkan detail layanan, syarat DP, estimasi pengerjaan, daftar harga, dan info rekening..."></textarea>
+              </div>
+
+              <div class="col-span-full w-full h-auto col-span-full w-full form-grid" style="grid-column:1/-1!important;width:100%!important;max-width:100%!important;height:auto!important;min-height:0!important;display:block!important;margin-bottom:16px!important;grid-column:1/-1;width:100%;">
+                <div class="col-span-full w-full h-auto form-group" style="grid-column:1/-1!important;width:100%!important;max-width:100%!important;height:auto!important;min-height:0!important;display:block!important;margin-bottom:16px!important;">
+                  <label for="aiRuntimePromptInput">Instruksi Tambahan Runtime / Kondisi Khusus</label>
+                  <textarea id="aiRuntimePromptInput" class="prompt-textarea-md" placeholder="Instruksi tambahan saat pelanggan bertanya di luar topik atau minta negosiasi..."></textarea>
+                </div>
+                <div class="col-span-full w-full form-group" style="grid-column:1/-1;width:100%;">
+                  <div style="grid-column:1/-1!important;width:100%!important;margin-top:18px!important;clear:both!important;position:relative!important;display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:6px;"><label for="aiAdminPromptInput" style="margin:0;">Instruksi Khusus Mode Admin / Sekretaris</label><button type="button" class="secondary sm" onclick="insertAdminTaskMenuTemplate()">📋 Sisipkan Daftar Poin Tugas ke Prompt</button></div><div class="admin-prompt-split"><div id="adminTaskOptionsBox" class="info-banner" style="margin-bottom:8px;line-height:1.55;"><strong>📌 Daftar Opsi Tugas AI untuk Admin (Format Poin):</strong><ol style="margin:6px 0 0 20px;padding:0;">
+                  <li>Keuangan, Kasir &amp; Utang/Piutang</li>
+                  <li>Produk, Harga &amp; Kalkulasi Pesanan</li>
+                  <li>Stok Inventaris &amp; Sinkronisasi Data</li>
+                  <li>Kontrol Bot &amp; Jeda Pelanggan</li>
+                  <li>Kelola Nomor Admin &amp; Dikecualikan</li>
+                  <li>Grup: Bukti Transfer &amp; Auto-Forward</li>
+                  <li>Teruskan Pesan, Tarik Chat &amp; Alarm</li>
+                  <li>Pengaturan Data Toko &amp; Jam Operasional</li>
+                  <li>Kelola Aturan Auto-Reply &amp; Knowledge Base</li>
+                </ol></div>
+                  <textarea id="aiAdminPromptInput" class="prompt-textarea-md" placeholder="Instruksi khusus saat admin mengirim perintah ke bot..."></textarea></div>
+                </div>
+              </div>
+
+              <div id="btnSaveAiBottomWrap" class="hidden" style="text-align: right;">
+                <button type="button" class="success" onclick="saveAiSettings()">💾 Simpan Pengaturan AI</button>
+              </div>
+            </div>
+          </section>
+
+          <!-- TAB 4: DATA TOKO, JAM OPERASIONAL, PENGECUALIAN, & FOOTER -->
+          <section id="tab-store" class="tab-content hidden">
+                        <!-- STORE_EXPORT_IMPORT_BAR_START -->
+            <div id="storeExportImportBar" class="store-backup-bar" style="background: #ffffff; border: 1px solid #e2e8f0; border-radius: 10px; padding: 10px 14px; margin-bottom: 12px; display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap;">
+              <div style="font-size: 0.84rem; color: #334155;">
+                <strong>📦 Export &amp; Import Semua Data Toko &amp; Jam Kerja</strong>
+                <span style="display: block; font-size: 0.76rem; color: #64748b;">Mencakup Data Toko, QRIS, Jam Kerja, Nomor Dikecualikan, Footer Bot, Penyesuaian Harga, &amp; Simpan Nomor Otomatis.</span>
+              </div>
+              <div style="display: flex; gap: 6px; align-items: center; flex-wrap: wrap;">
+                <button type="button" class="secondary sm" onclick="exportStoreTabJson()">📤 Export JSON</button>
+                <button type="button" class="secondary sm" onclick="document.getElementById('importStoreTabFile').click()">📥 Import JSON</button>
+                <input type="file" id="importStoreTabFile" accept=".json" class="hidden" onchange="importStoreTabJson(event)" />
+              </div>
+            </div>
+            <!-- STORE_EXPORT_IMPORT_BAR_END -->
+            <div id="storeProfileCard" class="card">
+              <div class="card-header">
+                <h3 id="storeTabHeading">🏪 Data Toko / Usaha</h3>
+                <span id="storeAccountBadge" class="sync-pill ok">Akun: bot_utama</span>
+              </div>
+
+              <div class="info-banner">
+                Setiap perubahan pada <strong>Data Toko</strong> di bawah ini otomatis terhubung ke variabel
+                <code>{{store_name}}</code>, <code>{{store_address}}</code>, <code>{{store_maps}}</code>,
+                <code>{{store_whatsapp}}</code>, <code>{{store_website}}</code>, dan <code>{{admin_name}}</code>
+                pada Auto-Reply, AI Prompt, Pesan Luar Jam Kerja, dan Broadcast.
+              </div>
+
+              <div class="form-grid">
+                <div class="form-group">
+                  <label for="storeNameInput">Nama Toko / Usaha (<code>{{store_name}}</code>)</label>
+                  <input type="text" id="storeNameInput" placeholder="Contoh: Muflih Print" oninput="refreshAllStoreLivePreviews()" />
+                </div>
+                <div class="form-group">
+                  <label for="storeAdminNameInput">Nama Admin / CS (<code>{{admin_name}}</code>)</label>
+                  <input type="text" id="storeAdminNameInput" placeholder="Contoh: Admin Muflih Print" oninput="refreshAllStoreLivePreviews()" />
+                </div>
+                <div class="form-group">
+                  <label for="storeWhatsappInput">Nomor WhatsApp Toko (<code>{{store_whatsapp}}</code>)</label>
+                  <input type="text" id="storeWhatsappInput" placeholder="Contoh: 6281574009621" oninput="refreshAllStoreLivePreviews()" />
+                </div>
+                <div class="form-group">
+                  <label for="storeWebsiteInput">Website / Katalog Online (<code>{{store_website}}</code>)</label>
+                  <input type="text" id="storeWebsiteInput" placeholder="Contoh: https://muflihprint.vercel.app" oninput="refreshAllStoreLivePreviews()" />
+                </div>
+              </div>
+
+              <div class="form-grid">
+                <div class="form-group">
+                  <label for="storeAddressInput">Alamat Lengkap Toko (<code>{{store_address}}</code>)</label>
+                  <input type="text" id="storeAddressInput" placeholder="Alamat lengkap toko..." oninput="refreshAllStoreLivePreviews()" />
+                </div>
+                <div class="form-group">
+                  <label for="storeMapsUrlInput">Link Google Maps (<code>{{store_maps}}</code>)</label>
+                  <input type="text" id="storeMapsUrlInput" placeholder="https://maps.google.com/..." oninput="refreshAllStoreLivePreviews()" />
+                </div>
+                <div class="form-group">
+                  <label for="storeHoursTextInput">Teks Jam Buka (<code>{{store_hours}}</code>)</label>
+                  <input type="text" id="storeHoursTextInput" placeholder="Senin - Sabtu, 08:00 - 18:00 WITA (Minggu Tutup)" oninput="refreshAllStoreLivePreviews()" />
+                </div>
+              </div>
+
+              <div class="form-grid">
+                <div class="form-group">
+                  <label for="storeBankNameInput">Bank Utama Toko</label>
+                  <input type="text" id="storeBankNameInput" placeholder="Contoh: BCA / BRI / Mandiri" />
+                </div>
+                <div class="form-group">
+                  <label for="storeAccountNumberInput">Nomor Rekening Utama</label>
+                  <input type="text" id="storeAccountNumberInput" placeholder="Contoh: 1234567890" />
+                </div>
+                <div class="form-group">
+                  <label for="storeAccountHolderInput">Atas Nama Rekening</label>
+                  <input type="text" id="storeAccountHolderInput" placeholder="Contoh: Maulvi Dzibyan Syaib" />
+                </div>
+              </div>
+
+              <hr style="border: 0; border-top: 1px solid #e2e8f0; margin: 14px 0;" /><div style="display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap; margin-bottom: 10px;"><div><strong style="font-size: 0.94rem;">💳 Metode Pembayaran QRIS</strong><div style="font-size: 0.8rem; color: #64748b;">Otomatis dikirim berupa gambar beserta caption merchant &amp; nominal saat pelanggan memilih bayar via QRIS.</div></div><span id="storeQrisStatusBadge" class="sync-pill">Belum Diatur</span></div><div class="form-grid"><div class="form-group"><label for="storeQrisMerchantInput">Nama Merchant QRIS (Opsional)</label><input type="text" id="storeQrisMerchantInput" placeholder="Contoh: MUFLIH PRINT / VI PRINTING" /></div><div class="form-group"><label for="storeQrisImageUrlInput">URL / Path Gambar QRIS</label><input type="text" id="storeQrisImageUrlInput" placeholder="/uploads/qris/... atau https://..." oninput="updateStoreQrisPreview()" /></div><div class="form-group"><label for="storeQrisFileInput">Unggah Gambar Kode QRIS</label><input type="file" id="storeQrisFileInput" accept="image/*" onchange="handleStoreQrisUpload(event)" /></div></div><div id="storeQrisPreviewBox" class="hidden" style="display: none; gap: 14px; align-items: center; flex-wrap: wrap; background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 10px; padding: 12px; margin-bottom: 12px;"><img id="storeQrisPreviewImg" src="" alt="Preview QRIS Toko" style="width: 128px; height: 128px; object-fit: contain; background: #ffffff; border: 1px solid #cbd5e1; border-radius: 8px; padding: 4px;" /><div style="flex: 1; min-width: 220px;"><div style="font-weight: 600; font-size: 0.88rem; margin-bottom: 4px;">Preview Gambar QRIS Aktif</div><div id="storeQrisPreviewCaption" style="font-size: 0.8rem; color: #475569; margin-bottom: 10px; word-break: break-all;"></div><div style="display: flex; gap: 8px; flex-wrap: wrap;"><button type="button" class="secondary sm" onclick="applyQrisToAllAccounts()">📋 Terapkan QRIS ke Semua Akun</button><button type="button" class="danger sm" onclick="clearStoreQrisImage()">🗑️ Hapus Gambar QRIS</button></div></div></div>
+              <div style="text-align: right;">
+                <button type="button" class="success" onclick="saveStoreProfile()">💾 Simpan Data Toko</button>
+              </div>
+            </div>
+
+            <!-- Jam Operasional & Balasan Luar Jam Kerja -->
+            <div id="offHoursCard" class="card hidden">
+              <div class="card-header">
+                <h3>⏰ Pengaturan Luar Jam Kerja</h3>
+              </div>
+
+              <div class="form-grid">
+                <div class="form-group">
+                  <label class="switch-wrap" style="margin-top: 22px;">
+                    <input type="checkbox" id="offHoursEnabledCheckbox" />
+                    <span>Aktifkan Balasan Otomatis Luar Jam Kerja</span>
+                  </label>
+                </div>
+                <div class="form-group">
+                  <label for="offHoursEndInput">Jam Buka Operasional</label>
+                  <input type="time" id="offHoursEndInput" value="08:00" />
+                </div>
+                <div class="form-group">
+                  <label for="offHoursStartInput">Jam Tutup Operasional</label>
+                  <input type="time" id="offHoursStartInput" value="18:00" />
+                </div>
+                <div class="form-group">
+                  <label for="offHoursCooldownInput">Jeda Balasan Ulang (Menit)</label>
+                  <input type="number" id="offHoursCooldownInput" value="60" min="5" max="1440" />
+                </div>
+              </div>
+
+              <div class="form-group">
+                <label class="switch-wrap" style="margin-bottom: 8px;">
+                  <input type="checkbox" id="offHoursCloseSundayCheckbox" checked />
+                  <span>Tutup Hari Minggu (Hari Libur Mingguan)</span>
+                </label>
+              </div>
+
+              <div class="form-group">
+                <label for="offHoursReplyInput">Pesan Otomatis Saat Toko Tutup / Luar Jam Kerja</label>
+                <textarea id="offHoursReplyInput" placeholder="Halo Kak, terima kasih telah menghubungi {{store_name}}. Saat ini di luar jam operasional ({{store_hours}})..."></textarea>
+                <div id="offHoursReplyLivePreview" class="live-preview-box hidden"></div>
+              </div>
+
+              <div style="text-align: right;">
+                <button type="button" class="success" onclick="saveOffHoursSettings()">💾 Simpan Jam Operasional</button>
+              </div>
+            </div>
+
+            <!-- Nomor Dikecualikan -->
+            <div id="excludedNumbersCard" class="card hidden">
+              <div class="card-header">
+                <h3>🚫 Nomor WhatsApp yang Dikecualikan dari Bot</h3>
+                <div style="display: flex; gap: 6px; flex-wrap: wrap;">
+                  <button
+                    type="button"
+                    class="secondary sm"
+                    onclick="syncDeviceContacts()"
+                    title="Tarik dan sinkronkan seluruh kontak yang tersimpan di perangkat WhatsApp"
+                  >
+                    🔄 Sync Kontak Perangkat
+                  </button>
+                  <button
+                    type="button"
+                    class="secondary sm"
+                    onclick="openWaContactPicker('excluded')"
+                    title="Pilih nomor yang dikecualikan dari daftar seluruh kontak WhatsApp"
+                  >
+                    📇 Pilih dari Kontak WA
+                  </button>
+                </div>
+              </div>
+
+              <textarea id="excludedNumbersInput" class="hidden" oninput="renderExcludedNumbersPreview()"></textarea>
+              <div id="excludedNumbersVisualList" class="excluded-contacts-grid"></div>
+
+              <div style="text-align: right; margin-top: 10px;">
+                <button type="button" class="success" onclick="saveExcludedNumbers()">💾 Simpan Nomor Dikecualikan</button>
+              </div>
+            </div>
+
+            <!-- Footer Pesan Bot -->
+            <div id="botFooterCard" class="card hidden">
+              <div class="card-header">
+                <h3>✍️ Footer Otomatis Pesan Bot</h3>
+              </div>
+              <div class="form-group">
+                <label class="switch-wrap">
+                  <input type="checkbox" id="botFooterEnabledCheckbox" />
+                  <span>Sertakan Footer di Akhir Balasan Otomatis</span>
+                </label>
+              </div>
+              <div class="form-group">
+                <label for="botFooterTextInput">Teks Footer</label>
+                <textarea id="botFooterTextInput" rows="2" placeholder="— {{store_name}} | Katalog: {{store_website}}"></textarea>
+                <div id="botFooterLivePreview" class="live-preview-box hidden"></div>
+              </div>
+              <div style="text-align: right;">
+                <button type="button" class="success" onclick="saveBotFooter()">💾 Simpan Footer Bot</button>
+              </div>
+            </div>
+            <div id="pricingStatusAlert" class="info-banner hidden" style="background:#fef2f2;color:#b91c1c;"></div>
+            <div id="storePricingCard" class="card hidden">
+              <div class="card-header"><h3>🏷️ Penyesuaian Harga Katalog &amp; Promo (Tanpa Ubah Database)</h3><button type="button" id="btnSyncPricingCatalog" class="secondary sm" onclick="loadPricingConfig(true)">🔄 Sinkron Katalog</button></div>
+              <div class="info-banner">Penyesuaian di bawah ini <strong>hanya berlaku pada tampilan &amp; perhitungan bot/katalog akun ini</strong> dan <strong>tidak mengubah data harga di database Supabase</strong>.</div>
+              <div class="form-grid">
+                <div class="form-group"><label for="prRuleName">Nama Aturan</label><input type="text" id="prRuleName" placeholder="Contoh: Potongan Katalog Vi Printing" /></div>
+                <div class="form-group"><label for="prRuleTargetType">Target Produk</label><select id="prRuleTargetType" onchange="togglePricingTargetInput()"><option value="all">Semua Produk</option><option value="category" selected>Kategori Tertentu</option><option value="product">Produk Tertentu</option></select></div>
+                <div id="prRuleTargetValueWrap" class="form-group"><label for="prRuleTargetValue">Nama Kategori / Produk (pisah koma)</label><input type="text" id="prRuleTargetValue" placeholder="contoh: undangan, premium" /></div>
+                <div class="form-group"><label for="prRuleAdjustType">Jenis Penyesuaian</label><select id="prRuleAdjustType"><option value="subtract">Kurangi Nominal (-Rp)</option><option value="add">Tambah Nominal (+Rp)</option><option value="percent_discount">Diskon Persen (%)</option><option value="percent_markup">Markup Persen (%)</option><option value="set_price">Set Harga Tetap (Rp)</option></select></div>
+                <div class="form-group"><label for="prRuleAmount">Nilai Nominal / Persen</label><input type="number" id="prRuleAmount" placeholder="contoh: 500" min="0" /></div>
+                <div class="form-group"><label for="prRuleApplyTo">Berlaku Pada</label><select id="prRuleApplyTo"><option value="both">Harga Normal &amp; Promo</option><option value="normal_only">Harga Normal Saja</option><option value="promo_only">Harga Promo Saja</option></select></div>
+              </div>
+              <div style="text-align:right;margin-bottom:12px;"><button type="button" class="success" onclick="savePricingRuleItem()">➕ Tambah &amp; Simpan Aturan</button></div>
+              <div id="prRulesListBox"></div>
+            </div>
+          
+            <div id="pricingProductOverrideCard" data-feature-group="storePricingCard" class="card hidden">
+              <div class="card-header"><h3>🎯 Pengaturan Harga &amp; Promo Khusus per Produk (Lokal)</h3></div>
+              <div class="form-grid">
+                <div class="form-group"><label for="prOvProductSelect">Pilih Produk</label><select id="prOvProductSelect" onchange="selectProductForOverride(this.value)"><option value="">-- Pilih Produk Katalog --</option></select></div>
+                <div class="form-group"><label for="prOvCustomPrice">Harga Normal Tampil (Kosongkan = Ikuti Aturan)</label><input type="number" id="prOvCustomPrice" placeholder="Opsional, contoh: 1500" min="0" /></div>
+                <div class="form-group"><label for="prOvPromoMode">Status Promo Lokal</label><select id="prOvPromoMode" onchange="toggleOvPromoFields()"><option value="inherit">Ikuti Database &amp; Aturan</option><option value="override">Atur Promo Khusus Lokal</option><option value="disable">Nonaktifkan Promo</option></select></div>
+              </div>
+              <div id="prOvDbInfo" style="font-size:0.82rem;color:#475569;margin-bottom:10px;">Pilih produk untuk melihat harga asli database.</div>
+              <div id="prOvPromoFieldsBox" class="form-grid hidden">
+                <div class="form-group"><label for="prOvPromoPrice">Harga Promo Lokal (Rp)</label><input type="number" id="prOvPromoPrice" min="0" /></div>
+                <div class="form-group"><label for="prOvMinPromo">Min. Pemesanan Promo</label><input type="number" id="prOvMinPromo" value="1" min="1" /></div>
+                <div class="form-group"><label for="prOvMaxPromo">Maks. Pemesanan Promo (Opsional)</label><input type="number" id="prOvMaxPromo" min="1" /></div>
+                <div class="form-group"><label for="prOvPromoTerms">S&amp;K Promo Lokal</label><input type="text" id="prOvPromoTerms" placeholder="contoh: Berlaku kelipatan 100 pcs" /></div>
+              </div>
+              <div style="text-align:right;margin-bottom:12px;"><button type="button" class="success" onclick="saveProductOverrideItem()">💾 Simpan Pengaturan Produk</button></div>
+              <div id="prOverridesListBox"></div>
+            </div>
+
+            <div id="pricingPreviewCard" data-feature-group="storePricingCard" class="card hidden">
+              <div class="card-header"><h3>📊 Perbandingan Harga Database vs Katalog Tampil</h3></div>
+              <div class="form-grid" style="margin-bottom:10px;">
+                <div><input type="text" id="prSearchInput" placeholder="Cari nama atau kategori produk..." oninput="renderPricingTab()" /></div>
+                <div><select id="prFilterSelect" onchange="renderPricingTab()"><option value="all">Semua Produk</option><option value="adjusted">Hanya yang Disesuaikan</option><option value="promo">Hanya Produk Promo</option><option value="override">Hanya Override Khusus</option></select></div>
+              </div>
+              <div style="overflow-x:auto;"><table style="width:100%;border-collapse:collapse;font-size:0.84rem;"><thead><tr style="background:#f8fafc;text-align:left;border-bottom:2px solid #e2e8f0;"><th style="padding:8px;">Produk</th><th style="padding:8px;">Harga DB</th><th style="padding:8px;">Harga Tampil</th><th style="padding:8px;">Promo Tampil</th><th style="padding:8px;">Aksi</th></tr></thead><tbody id="prComparisonTbody"></tbody></table></div>
+            </div>
+          
+            <!-- Simpan Nomor Otomatis -->
+            <div id="autoSaveContactCard" class="card hidden">
+              <div class="card-header">
+                <h3>📇 Simpan Nomor Otomatis</h3>
+                <span id="autoSaveGoogleBadge" class="sync-pill">Akun Google: Belum Terhubung</span>
+              </div>
+
+              <div class="info-banner">
+                Setiap nomor WhatsApp baru yang mengirim chat pribadi akan otomatis disimpan ke daftar kontak (tanpa duplikasi) sesuai pengaturan akun Google yang terhubung.
+              </div>
+
+              <div class="form-grid">
+                <div class="form-group">
+                  <label class="switch-wrap" style="margin-top: 22px;">
+                    <input type="checkbox" id="autoSaveContactEnabledCheckbox" onchange="toggleAutoSaveContactState(this.checked)" />
+                    <span>Aktifkan Simpan Nomor Otomatis</span>
+                  </label>
+                </div>
+                <div class="form-group">
+                  <label for="autoSaveContactTargetSelect">Tujuan Penyimpanan Kontak</label>
+                  <select id="autoSaveContactTargetSelect">
+                    <option value="both">Akun Google Contacts &amp; Database Lokal</option>
+                    <option value="google_only">Akun Google Contacts Saja</option>
+                    <option value="local_only">Database Kontak Lokal Saja</option>
+                  </select>
+                </div>
+                <div class="form-group">
+                  <label for="autoSaveContactPrefixInput">Awalan Nama Kontak Otomatis</label>
+                  <input type="text" id="autoSaveContactPrefixInput" placeholder="Contoh: Pelanggan - " />
+                </div>
+              </div>
+
+              <div class="form-group">
+                <label class="switch-wrap">
+                  <input type="checkbox" id="autoSaveSkipGroupsCheckbox" checked />
+                  <span>Abaikan Pesan Grup (Hanya simpan nomor dari chat pribadi)</span>
+                </label>
+              </div>
+
+              <div style="display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap; margin-top: 10px;">
+                <button type="button" class="secondary sm" onclick="openGoogleAccountSettingsSection()">
+                  🔗 Pengaturan Akun Google
+                </button>
+                <button type="button" class="success" onclick="saveAutoSaveContactSettings()">
+                  💾 Simpan Pengaturan Kontak
+                </button>
+              </div>
+            </div>
+          </section>
+
+          <!-- TAB 5: BROADCAST WHATSAPP -->
+          <section id="tab-broadcast" class="tab-content hidden">
+            <div id="broadcastFormCard" class="card">
+              <div class="card-header">
+                <h3>📢 Buat Kampanye Broadcast WhatsApp</h3>
+              </div>
+
+              <div class="form-grid">
+                <div class="form-group">
+                  <label for="bcTitleInput">Judul Kampanye</label>
+                  <input type="text" id="bcTitleInput" placeholder="Contoh: Promo Cetak Undangan Akhir Tahun" />
+                </div>
+                <div class="form-group">
+                  <label for="bcTargetSelect">Target Penerima</label>
+                  <select id="bcTargetSelect" onchange="toggleBcManualNumbers()">
+                    <option value="all_contacts">Semua Kontak Tersimpan</option>
+                    <option value="recent_30d">Pelanggan Aktif 30 Hari Terakhir</option>
+                    <option value="manual_numbers">Input Daftar Nomor Manual</option>
+                  </select>
+                </div>
+                <div class="form-group">
+                  <label for="bcMinDelaySecInput">Jeda Minimum Antar Pesan (Detik)</label>
+                  <input type="number" id="bcMinDelaySecInput" value="15" min="5" max="300" />
+                </div>
+                <div class="form-group">
+                  <label for="bcMaxDelaySecInput">Jeda Maksimum Antar Pesan (Detik)</label>
+                  <input type="number" id="bcMaxDelaySecInput" value="35" min="5" max="600" />
+                </div>
+              </div>
+
+              <div class="form-grid">
+                <div class="form-group">
+                  <label for="bcBatchSizeInput">Ukuran Batch (Pesan per Sesi)</label>
+                  <input type="number" id="bcBatchSizeInput" value="15" min="1" max="100" />
+                </div>
+                <div class="form-group">
+                  <label for="bcBatchPauseMinInput">Jeda Antar Batch (Menit)</label>
+                  <input type="number" id="bcBatchPauseMinInput" value="5" min="1" max="120" />
+                </div>
+                <div class="form-group">
+                  <label class="switch-wrap" style="margin-top: 22px;">
+                    <input type="checkbox" id="bcSafeHoursCheckbox" checked />
+                    <span>Kirim Hanya di Jam Aman (08:00 - 21:00)</span>
+                  </label>
+                </div>
+              </div>
+
+              <div id="bcManualNumbersWrapper" class="form-group hidden">
+                <label for="bcManualNumbersInput">Daftar Nomor Tujuan (satu nomor per baris atau pisah koma)</label>
+                <textarea id="bcManualNumbersInput" rows="3" placeholder="6281234567890&#10;081574009621"></textarea>
+              </div>
+
+              <div class="form-group">
+                <label for="bcMessageInput">Isi Pesan Broadcast (mendukung <code>{{name}}</code> dan variabel toko)</label>
+                <textarea id="bcMessageInput" rows="4" placeholder="Halo Kak {{name}}, ada info terbaru dari {{store_name}}..."></textarea>
+              </div>
+
+              <div class="form-grid">
+                <div class="form-group">
+                  <label for="bcMediaUrlInput">URL Gambar Promo (Opsional)</label>
+                  <input type="text" id="bcMediaUrlInput" placeholder="https://... atau /uploads/..." />
+                </div>
+                <div class="form-group">
+                  <label for="bcMediaFileInput">Atau Unggah Poster / Gambar</label>
+                  <input type="file" id="bcMediaFileInput" accept="image/*" onchange="handleMediaUpload(event, 'bcMediaUrlInput')" />
+                </div>
+              </div>
+
+              <div style="text-align: right;">
+                <button type="button" class="success" onclick="createBroadcastCampaign()">🚀 Mulai Kirim Broadcast</button>
+              </div>
+            </div>
+
+            <div id="broadcastListCard" class="card hidden">
+              <div class="card-header">
+                <h3>📋 Riwayat &amp; Status Broadcast</h3>
+              </div>
+              <div id="broadcastListContainer">
+                <div style="font-size: 0.85rem; color: #64748b;">Belum ada riwayat broadcast.</div>
+              </div>
+            </div>
+          </section>
+
+          <!-- TAB 7: USER PROFILE -->
+          <section id="tab-profile" class="tab-content hidden">
+            <div id="profileAccountCard" class="card">
+              <div class="card-header">
+                <h3>👤 Profil Percetakan &amp; Username</h3>
+                <div class="header-actions-group">
+                  <span id="profileUsernameBadge" class="sync-pill ok">@username</span>
+                  <button type="button" class="danger sm" onclick="logoutHostedUser()">🚪 Logout Akun</button>
+                </div>
+              </div>
+
+              <div class="info-banner">
+                URL Dashboard Anda: <strong id="profileDomainUrlText">https://autoreplywa.vercel.app/</strong><br />
+                Perubahan username otomatis memperbarui alamat URL dan menjaga daftar akun WhatsApp yang terhubung.
+              </div>
+
+              <div class="form-grid">
+                <div class="form-group">
+                  <label for="profilePrintingNameInput">Nama Percetakan</label>
+                  <input type="text" id="profilePrintingNameInput" placeholder="Nama percetakan Anda" />
+                </div>
+                <div class="form-group">
+                  <label for="profileUsernameInput">Username Login &amp; URL Domain</label>
+                  <input type="text" id="profileUsernameInput" placeholder="username (huruf kecil/angka)" />
+                </div>
+              </div>
+
+              <div class="form-actions-right">
+                <button type="button" class="success" onclick="saveUserProfileChanges()">💾 Simpan Perubahan Profil</button>
+              </div>
+            </div>
+
+            <div id="profilePasswordCard" class="card hidden">
+              <div class="card-header">
+                <h3>🔑 Ubah Password Login</h3>
+              </div>
+
+              <div class="form-grid">
+                <div class="form-group">
+                  <label for="profileOldPasswordInput">Password Lama</label>
+                  <input type="password" id="profileOldPasswordInput" placeholder="Masukkan password saat ini" />
+                </div>
+                <div class="form-group">
+                  <label for="profileNewPasswordInput">Password Baru</label>
+                  <input type="password" id="profileNewPasswordInput" placeholder="Minimal 6 karakter" />
+                </div>
+                <div class="form-group">
+                  <label for="profileConfirmPasswordInput">Konfirmasi Password Baru</label>
+                  <input type="password" id="profileConfirmPasswordInput" placeholder="Ulangi password baru" />
+                </div>
+              </div>
+
+              <div class="form-actions-right">
+                <button type="button" class="success" onclick="saveUserPasswordChange()">🔐 Perbarui Password</button>
+              </div>
+            </div>
+
+            
+            <div id="profileBotSupabaseCard" class="card hidden">
+              <div class="card-header">
+                <h3>🗄️ Konfigurasi Supabase Akun WA Aktif</h3>
+                <span id="profileActiveBotSbBadge" class="sync-pill ok">-</span>
+              </div>
+              <div class="info-banner">
+                Pengaturan ini berlaku <strong>khusus untuk akun WA yang sedang dipilih</strong> (terpisah untuk setiap akun WA).
+              </div>
+              <div class="form-grid">
+                <div class="form-group">
+                  <label for="botSpecificSbUrlInput">Supabase Project URL (Akun WA Ini)</label>
+                  <input type="url" id="botSpecificSbUrlInput" placeholder="https://project-akun-wa.supabase.co" />
+                </div>
+                <div class="form-group">
+                  <label for="botSpecificSbAnonInput">Supabase Anon Key (Akun WA Ini)</label>
+                  <input type="password" id="botSpecificSbAnonInput" placeholder="Masukkan Anon Key milik akun WA ini" />
+                </div>
+                <div class="form-group">
+                  <label for="botSpecificSbServiceInput">Supabase Service Role Key (Opsional)</label>
+                  <input type="password" id="botSpecificSbServiceInput" placeholder="Opsional untuk sinkronisasi backend" />
+                </div>
+              </div>
+              <div class="form-actions-right">
+                <button type="button" class="success" onclick="saveBotSpecificSupabaseConfig()">💾 Simpan Supabase Akun WA Ini</button>
+              </div>
+            </div>
+
+            <div id="profileBotsCard" class="card hidden">
+              <div class="card-header">
+                <h3>📱 Akun WhatsApp Terdaftar pada Profil Ini</h3>
+              </div>
+              <div id="profileRegisteredBotsList" style="margin-bottom: 12px;"></div>
+              <div class="form-grid">
+                <div class="form-group">
+                  <label for="profileLinkBotIdInput">Tautkan ID Akun WA yang Sudah Ada di Server (Opsional)</label>
+                  <div class="input-with-btn">
+                    <input type="text" id="profileLinkBotIdInput" placeholder="Contoh: bot_vi_printing" />
+                    <button type="button" class="secondary sm" onclick="linkExistingBotToCurrentUser()">🔗 Tautkan Akun</button>
+                  </div>
+                </div>
+              </div>
+            </div>
+          
+            <!-- Pengaturan Akun Google -->
+            <div id="googleAccountCard" class="card hidden">
+              <div class="card-header">
+                <h3>🔗 Pengaturan Akun Google (Google Contacts)</h3>
+                <span id="googleAccountStatusBadge" class="sync-pill">Belum Terhubung</span>
+              </div>
+
+              <div class="info-banner">
+                Hubungkan akun Google untuk sinkronisasi <strong>Simpan Nomor Otomatis</strong>. Gunakan <strong>Google Apps Script Web App URL</strong> (paling stabil &amp; gratis tanpa batas waktu token) atau kredensial OAuth Google People API.
+              </div>
+
+              <div class="form-grid">
+                <div class="form-group">
+                  <label for="googleAccountEmailInput">Email Akun Google Tujuan</label>
+                  <input type="email" id="googleAccountEmailInput" placeholder="contoh: admin.toko@gmail.com" />
+                </div>
+                <div class="form-group">
+                  <label for="googleSyncMethodSelect">Metode Koneksi Google Contacts</label>
+                  <select id="googleSyncMethodSelect" onchange="toggleGoogleSyncMethodFields()">
+                    <option value="apps_script">Google Apps Script Web App (Direkomendasikan)</option>
+                    <option value="oauth_people_api">Google Cloud OAuth 2.0 (People API)</option>
+                  </select>
+                </div>
+              </div>
+
+              <div id="googleAppsScriptFieldsBox" class="form-group">
+                <label for="googleContactsWebhookUrlInput">URL Web App Google Apps Script</label>
+                <div style="display: flex; gap: 6px; flex-wrap: wrap;">
+                  <input type="url" id="googleContactsWebhookUrlInput" placeholder="https://script.google.com/macros/s/.../exec" style="flex: 1; min-width: 240px;" />
+                  <button type="button" class="secondary sm" onclick="copyGoogleAppsScriptTemplate()">
+                    📋 Salin Kode Apps Script
+                  </button>
+                </div>
+              </div>
+
+              <div id="googleOAuthFieldsBox" class="form-grid hidden">
+                <div class="form-group">
+                  <label for="googleOAuthClientIdInput">Google Client ID</label>
+                  <input type="text" id="googleOAuthClientIdInput" placeholder="xxxx.apps.googleusercontent.com" />
+                </div>
+                <div class="form-group">
+                  <label for="googleOAuthClientSecretInput">Google Client Secret</label>
+                  <input type="password" id="googleOAuthClientSecretInput" placeholder="GOCSPX-..." />
+                </div>
+                <div class="form-group">
+                  <label for="googleOAuthRefreshTokenInput">Google Refresh Token</label>
+                  <input type="password" id="googleOAuthRefreshTokenInput" placeholder="1//0g..." />
+                </div>
+              </div>
+
+              <div style="display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap; margin-top: 10px;">
+                <div style="display: flex; gap: 8px; flex-wrap: wrap;">
+                  <button type="button" class="secondary sm" onclick="testGoogleContactSync()">🧪 Tes Simpan ke Google</button>
+                  <button type="button" class="danger sm" onclick="disconnectGoogleAccount()">🔌 Putuskan Akun Google</button>
+                </div>
+                <button type="button" class="success" onclick="saveAutoSaveContactSettings()">💾 Simpan Akun Google</button>
+              </div>
+            </div>
+          </section>
+        </main>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL PEMILIH KONTAK WHATSAPP -->
+  <div
+    id="waContactPickerModal"
+    class="wa-modal-backdrop hidden"
+    onclick="if (event.target === this) closeWaContactPicker();"
+  >
+    <div class="wa-modal-dialog" role="dialog" aria-modal="true" aria-labelledby="waContactPickerTitle">
+      <div class="wa-modal-header">
+        <div>
+          <h3 id="waContactPickerTitle" style="margin: 0; font-size: 1.02rem;">📇 Daftar Kontak WhatsApp</h3>
+          <div id="waContactPickerSubtitle" style="font-size: 0.8rem; color: #64748b; margin-top: 2px;">
+            Pilih kontak untuk ditambahkan ke daftar nomor
+          </div>
+        </div>
+        <button type="button" class="secondary sm" onclick="closeWaContactPicker()">✕ Tutup</button>
+      </div>
+
+      <div class="wa-modal-toolbar">
+        <input
+          type="text"
+          id="waContactPickerSearch"
+          placeholder="🔍 Cari nama kontak atau nomor WA (contoh: 0812 / Andi)..."
+          oninput="renderWaContactPickerList()"
+        />
+        <button type="button" id="btnSyncDeviceContactsModal" class="secondary sm" onclick="syncDeviceContacts(true)">
+          🔄 Sync Perangkat
+        </button>
+      </div>
+
+      <div class="wa-modal-bulk-bar">
+        <span id="waContactPickerCountInfo" style="font-size: 0.8rem; color: #475569;">Memuat kontak...</span>
+        <div style="display: flex; gap: 6px; flex-wrap: wrap;">
+          <button type="button" class="secondary sm" onclick="toggleSelectAllFilteredContacts(true)">
+            ☑️ Pilih Semua (Filter)
+          </button>
+          <button type="button" class="secondary sm" onclick="toggleSelectAllFilteredContacts(false)">
+            ⬜ Bersihkan Pilihan
+          </button>
+        </div>
+      </div>
+
+      <div id="waContactPickerList" class="wa-modal-list">
+        <div style="padding: 16px; text-align: center; color: #64748b; font-size: 0.85rem;">
+          Memuat daftar kontak WhatsApp...
+        </div>
+      </div>
+
+      <div class="wa-modal-footer">
+        <span id="waContactPickerSelectedBadge" class="sync-pill ai">0 kontak dipilih</span>
+        <div style="display: flex; gap: 8px;">
+          <button type="button" class="secondary sm" onclick="closeWaContactPicker()">Batal</button>
+          <button type="button" class="success sm" onclick="applySelectedWaContacts()">
+            ✅ Tambahkan ke Daftar
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODUL JAVASCRIPT TERPISAH (URUTAN SESUAI KETERGANTUNGAN STATE) -->
+  <script src="dashboard-config.js"></script>
+  <script src="js/state.js"></script>
+  <script src="js/api.js"></script>
+  <script src="js/storeVars.js"></script>
+  <script src="js/navigation.js"></script>
+  <script src="js/tabChat.js"></script>
+  <script src="js/tabRules.js"></script>
+  <script src="js/tabGroups.js"></script>
+  <script src="js/tabAi.js"></script>
+  <script src="js/tabPricing.js"></script>
+  <script src="js/tabStore.js"></script>
+  <script src="js/tabBroadcast.js"></script>
+  <script src="js/accountActions.js"></script>
+  <script src="js/contactPicker.js"></script>
+  <script src="js/authProfile.js"></script>
+  <script src="js/app.js"></script>
+  <script src="chat-sync-modal.js"></script>
+  <script src="copy-rules-modal.js"></script>
+  <script src="js/activeBotProfilePatch.js"></script>
+  <script src="js/autoSaveContactSettings.js"></script>
+  <script src="/js/supplier-contacts-ui.js" defer></script>
+<!-- === FITUR BALAS KUTIP, TERUSKAN & TARIK PESAN === -->
+<div id="waMsgContextMenu" class="wa-msg-context-menu" style="display:none;" role="menu">
+  <button type="button" class="wa-msg-ctx-item" data-wa-action="reply">
+    <span>↩️</span><span>Balas Pesan</span>
+  </button>
+  <button type="button" class="wa-msg-ctx-item" data-wa-action="copy">
+    <span>📋</span><span>Salin Teks</span>
+  </button>
+  <button type="button" class="wa-msg-ctx-item" data-wa-action="forward">
+    <span>↪️</span><span>Teruskan Pesan</span>
+  </button>
+  <button type="button" class="wa-msg-ctx-item" data-wa-action="info">
+    <span>ℹ️</span><span>Info Pesan</span>
+  </button>
+  <div id="waMsgCtxRevokeDivider" class="wa-msg-ctx-divider"></div>
+  <button type="button" id="waMsgCtxRevokeBtn" class="wa-msg-ctx-item danger" data-wa-action="revoke">
+    <span>🗑️</span><span>Hapus untuk Semua Orang</span>
+  </button>
+</div>
+
+<div id="chatForwardModal" class="wa-action-modal-overlay" style="display:none;" role="dialog" aria-modal="true">
+  <div class="wa-action-modal-card">
+    <div class="wa-action-modal-header">
+      <h3>↪️ Teruskan Pesan</h3>
+      <button type="button" id="chatForwardCloseBtn" class="wa-reply-banner-close" title="Tutup">✕</button>
+    </div>
+    <div class="wa-action-modal-body">
+      <div id="chatForwardPreview" class="wa-forward-preview-box"></div>
+      <input
+        type="text"
+        id="chatForwardSearch"
+        class="wa-forward-search-input"
+        placeholder="Cari nama kontak, nomor WA (628...), atau grup..."
+        autocomplete="off"
+      />
+      <div id="chatForwardList" class="wa-forward-target-list"></div>
+    </div>
+    <div class="wa-action-modal-footer">
+      <span id="chatForwardSelectedCount" style="font-size:12.5px;opacity:0.85;">0 tujuan dipilih</span>
+      <div style="display:flex;gap:8px;">
+        <button type="button" id="chatForwardCancelBtn" class="btn btn-secondary btn-sm">Batal</button>
+        <button type="button" id="chatForwardSubmitBtn" class="btn btn-primary btn-sm">Kirim Terusan</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div id="chatMsgInfoModal" class="wa-action-modal-overlay" style="display:none;" role="dialog" aria-modal="true">
+  <div class="wa-action-modal-card" style="max-width:420px;">
+    <div class="wa-action-modal-header">
+      <h3>ℹ️ Info Detail Pesan</h3>
+      <button type="button" id="chatMsgInfoCloseBtn" class="wa-reply-banner-close" title="Tutup">✕</button>
+    </div>
+    <div id="chatMsgInfoBody" class="wa-action-modal-body"></div>
+  </div>
+</div>
+</body>
+</html>

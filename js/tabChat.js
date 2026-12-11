@@ -1,3 +1,96 @@
+// [AUTHED-CHAT-FETCH-HELPER]
+async function _authedChatFetch(url, options = {}, botIdHint = '') {
+  const urlStr = String(url || '').trim();
+  const pathMatch = urlStr.match(/\/api\/accounts\/([^/?]+)/);
+  const queryMatch = urlStr.match(/[?&](?:bot_id|botId)=([^&]+)/);
+  const targetBotId = String(
+    botIdHint ||
+    (pathMatch ? decodeURIComponent(pathMatch[1]) : '') ||
+    (queryMatch ? decodeURIComponent(queryMatch[1]) : '') ||
+    window.AppState?.ACTIVE_BOT_ID ||
+    'bot_utama'
+  ).trim();
+
+  let secret = typeof window.getAccountServerSecret === 'function'
+    ? window.getAccountServerSecret(targetBotId)
+    : (window.AppState?.SERVER_SECRET || '');
+
+  if (!secret && typeof window.autoFetchServerSecret === 'function') {
+    secret = await window.autoFetchServerSecret();
+  }
+  if (!secret && typeof window.ensureServerSecret === 'function') {
+    secret = window.ensureServerSecret();
+  }
+
+  const targetEngine = typeof window.getAccountWaEngine === 'function'
+    ? window.getAccountWaEngine(targetBotId)
+    : 'wwebjs';
+
+  const headers = {
+    'Content-Type': 'application/json',
+    ...(options.headers || {})
+  };
+  if (secret) {
+    headers['x-api-secret'] = secret;
+    headers['x-api-key'] = secret;
+    headers['Authorization'] = `Bearer ${secret}`;
+  }
+  headers['x-wa-engine'] = targetEngine;
+  headers['x-target-port'] = targetEngine === 'wwebjs' ? '3001' : '3000';
+
+  if (/^https?:\/\//i.test(urlStr)) {
+    return window.fetch(urlStr, { ...options, headers });
+  }
+
+  const finalEndpoint = typeof window.appendBotQuery === 'function'
+    ? window.appendBotQuery(urlStr, targetBotId)
+    : urlStr;
+
+  const isLocalHost = window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1';
+  const wwebjsBase = targetEngine === 'wwebjs'
+    ? (typeof window.getWwebjsServerUrl === 'function'
+        ? window.getWwebjsServerUrl()
+        : (isLocalHost ? 'http://localhost:3001' : ''))
+    : '';
+  const mainBase = (typeof window.getAccountServerUrl === 'function'
+    ? window.getAccountServerUrl(targetBotId)
+    : '') || window.AppState?.SERVER_URL || (isLocalHost ? window.location.origin : '');
+
+  const candidateBases = [];
+  const rawBases = targetEngine === 'wwebjs'
+    ? [wwebjsBase, mainBase, isLocalHost ? window.location.origin : '']
+    : [mainBase, isLocalHost ? window.location.origin : ''];
+
+  for (const b of rawBases) {
+    const cleanB = String(b || '').trim().replace(/\/+$/, '');
+    if (cleanB && !candidateBases.includes(cleanB)) {
+      candidateBases.push(cleanB);
+    }
+  }
+  if (candidateBases.length === 0) {
+    candidateBases.push(window.location.origin);
+  }
+
+  let lastResponse = null;
+  let lastError = null;
+  for (let i = 0; i < candidateBases.length; i++) {
+    try {
+      const res = await window.fetch(`${candidateBases[i]}${finalEndpoint}`, {
+        ...options,
+        headers
+      });
+      lastResponse = res;
+      if (res.ok || i === candidateBases.length - 1) {
+        return res;
+      }
+    } catch (err) {
+      lastError = err;
+      if (i === candidateBases.length - 1) throw err;
+    }
+  }
+  if (lastResponse) return lastResponse;
+  throw lastError || new Error('Gagal terhubung ke server WhatsApp.');
+}
 // ============================================================================
 // TAB 1: RIWAYAT CHAT (WHATSAPP STYLE DESKTOP & MOBILE), ANTREAN, & TRANSFER
 // ============================================================================
@@ -1732,24 +1825,7 @@ function ensureAutoDeviceContactsLoaded(botId, force = false) {
   apiFetch(`/api/contacts?bot_id=${encodeURIComponent(id)}`)
     .then(async (res) => {
       let contacts = Array.isArray(res?.contacts) ? res.contacts : [];
-      const waStatus = String(state.latestBotConfig?.status || '');
-      const hasDeviceSource = contacts.some(
-        (c) => c && (c.source === 'device_contact' || c.source === 'contacts')
-      );
-      if (!hasDeviceSource && waStatus === 'connected' && !state._autoDeviceSyncAttempted?.[id]) {
-        state._autoDeviceSyncAttempted = state._autoDeviceSyncAttempted || {};
-        state._autoDeviceSyncAttempted[id] = true;
-        try {
-          const syncRes = await apiFetch('/api/contacts/sync', {
-            method: 'POST',
-            timeoutMs: 25000,
-            body: JSON.stringify({ bot_id: id })
-          });
-          if (Array.isArray(syncRes?.contacts) && syncRes.contacts.length > 0) {
-            contacts = syncRes.contacts;
-          }
-        } catch (_) {}
-      }
+      // [AUTO-SYNC DISABLED] Auto-trigger POST /api/contacts/sync dinonaktifkan
 
       state.waContactsCache[id] = contacts;
       if (id === (state.ACTIVE_BOT_ID || 'bot_utama')) {
@@ -1786,18 +1862,10 @@ function renderGroupedWhatsAppView(options = {}) {
     state.openChatBotId = currentBotId;
     state.chatUserScrolledUp = false;
   }
-
-  // Deteksi transisi koneksi WA menjadi 'connected' -> jalankan sinkronisasi otomatis agar chat saat offline tidak terlewat
+  // [AUTO-SYNC DISABLED] Pemicu otomatis history & kontak saat status connected dinonaktifkan
   const currentWaStatus = String(state.latestBotConfig?.status || '');
   state.lastKnownWaStatusByBot = state.lastKnownWaStatusByBot || {};
-  const prevWaStatus = state.lastKnownWaStatusByBot[currentBotId] || '';
-  if (currentWaStatus === 'connected' && prevWaStatus !== 'connected') {
-    state.lastKnownWaStatusByBot[currentBotId] = 'connected';
-    setTimeout(() => ensureAutoDeviceContactsLoaded(currentBotId, true), 3500);
-    if (typeof window.triggerAutoBackgroundHistorySync === 'function') {
-      setTimeout(() => window.triggerAutoBackgroundHistorySync(currentBotId, '7d'), 1200);
-    }
-  } else if (currentWaStatus) {
+  if (currentWaStatus) {
     state.lastKnownWaStatusByBot[currentBotId] = currentWaStatus;
   }
   ensureAutoDeviceContactsLoaded(currentBotId, false);
@@ -3323,7 +3391,7 @@ window.syncWaShellViewportHeight = syncWaShellViewportHeight;
 
     try {
       const botId = getActiveBotId();
-      const res = await origFetch(`/api/accounts/${encodeURIComponent(botId)}/forward-message`, {
+      const res = await _authedChatFetch(`/api/accounts/${encodeURIComponent(botId)}/forward-message`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
@@ -3346,7 +3414,7 @@ window.syncWaShellViewportHeight = syncWaShellViewportHeight;
       showToastNotice(`Pesan berhasil diteruskan ke ${data.count || targets.length} tujuan.`, false);
 
       if (forwardedToCurrent && state.currentJid) {
-        window.fetch(`/api/conversations/${encodeURIComponent(state.currentJid)}?botId=${encodeURIComponent(botId)}&limit=120`).catch(() => {});
+        _authedChatFetch(`/api/conversations/${encodeURIComponent(state.currentJid)}?botId=${encodeURIComponent(botId)}&limit=120`).catch(() => {});
       }
     } catch (err) {
       showToastNotice(err.message || 'Gagal meneruskan pesan.', true);
@@ -3366,7 +3434,7 @@ window.syncWaShellViewportHeight = syncWaShellViewportHeight;
 
     const botId = getActiveBotId();
     try {
-      const res = await origFetch(`/api/accounts/${encodeURIComponent(botId)}/revoke-message`, {
+      const res = await _authedChatFetch(`/api/accounts/${encodeURIComponent(botId)}/revoke-message`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({

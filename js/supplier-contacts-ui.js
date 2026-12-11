@@ -1,4 +1,4 @@
-/* SUPPLIER_CONTACTS_UI_STAGE4_CLEAN_LIGHT */
+/* SUPPLIER_CONTACTS_UI_TAB_PAGE */
 (function () {
   'use strict';
 
@@ -11,7 +11,7 @@
     search: '',
     category: 'ALL',
     loading: false,
-    modalOpen: false,
+    tabActive: false,
     editingItem: null
   };
 
@@ -192,259 +192,100 @@
     return data;
   }
 
-  function injectStyles() {
-    if (document.getElementById('sup-contacts-ui-styles')) return;
-    const style = document.createElement('style');
-    style.id = 'sup-contacts-ui-styles';
-    style.textContent = `
-      .sup-modal-backdrop {
-        position: fixed;
-        inset: 0;
-        background: rgba(15, 23, 42, 0.52);
-        backdrop-filter: blur(2px);
-        z-index: 100000;
-        display: flex;
-        align-items: center;
-        justify-content: center;
-        padding: 20px;
-        box-sizing: border-box;
-      }
-      .sup-modal-dialog {
-        width: 100%;
-        max-width: 920px;
-        max-height: 88vh;
-        display: flex;
-        flex-direction: column;
-        background: #ffffff;
-        color: #0f172a;
-        border: 1px solid #e2e8f0;
-        border-radius: 16px;
-        box-shadow: 0 24px 50px rgba(15, 23, 42, 0.22);
-        overflow: hidden;
-        font-family: inherit;
-      }
-      .sup-modal-header {
-        display: flex;
-        flex-wrap: wrap;
-        align-items: center;
-        justify-content: space-between;
-        gap: 12px;
-        padding: 18px 22px;
-        background: #f8fafc;
-        border-bottom: 1px solid #e2e8f0;
-      }
-      .sup-modal-body {
-        padding: 20px 22px;
-        overflow-y: auto;
-        flex: 1;
-      }
-      .sup-title {
-        font-size: 16.5px;
-        font-weight: 700;
-        color: #0f172a;
-        display: flex;
-        align-items: center;
-        gap: 8px;
-        margin: 0;
-      }
-      .sup-subtitle {
-        font-size: 12px;
-        color: #64748b;
-        margin: 3px 0 0 0;
-      }
-      .sup-badge {
-        display: inline-flex;
-        align-items: center;
-        padding: 2px 9px;
-        border-radius: 999px;
-        font-size: 11px;
-        font-weight: 700;
-        white-space: nowrap;
-      }
-      .sup-badge-count {
-        background: #dcfce7;
-        color: #15803d;
-        border: 1px solid #bbf7d0;
-      }
-      .sup-badge-pending {
-        background: #fef3c7;
-        color: #b45309;
-        border: 1px solid #fde68a;
-      }
-      .sup-badge-pembelian {
-        background: #ecfdf5;
-        color: #047857;
-        border: 1px solid #a7f3d0;
-      }
-      .sup-badge-operasional {
-        background: #eff6ff;
-        color: #1d4ed8;
-        border: 1px solid #bfdbfe;
-      }
-      .sup-badge-umum {
-        background: #f1f5f9;
-        color: #475569;
-        border: 1px solid #cbd5e1;
-      }
-      .sup-btn {
-        border: 1px solid transparent;
-        border-radius: 8px;
-        padding: 7px 13px;
-        font-size: 12.5px;
-        font-weight: 600;
-        cursor: pointer;
-        display: inline-flex;
-        align-items: center;
-        justify-content: center;
-        gap: 6px;
-        white-space: nowrap;
-        transition: background 0.15s ease, border-color 0.15s ease;
-      }
-      .sup-btn-primary {
-        background: #10b981;
-        color: #ffffff;
-      }
-      .sup-btn-primary:hover {
-        background: #059669;
-      }
-      .sup-btn-secondary {
-        background: #ffffff;
-        color: #334155;
-        border-color: #cbd5e1;
-      }
-      .sup-btn-secondary:hover {
-        background: #f1f5f9;
-      }
-      .sup-btn-danger {
-        background: #fef2f2;
-        color: #dc2626;
-        border-color: #fecaca;
-      }
-      .sup-btn-danger:hover {
-        background: #fee2e2;
-      }
-      .sup-btn-sm {
-        padding: 5px 10px;
-        font-size: 12px;
-      }
-      .sup-toolbar {
-        display: flex;
-        flex-wrap: wrap;
-        gap: 10px;
-        margin-bottom: 14px;
-      }
-      .sup-input, .sup-select {
-        background: #ffffff;
-        color: #0f172a;
-        border: 1px solid #cbd5e1;
-        border-radius: 8px;
-        padding: 8px 12px;
-        font-size: 13px;
-        outline: none;
-        box-sizing: border-box;
-      }
-      .sup-input:focus, .sup-select:focus {
-        border-color: #10b981;
-        box-shadow: 0 0 0 3px rgba(16, 185, 129, 0.14);
-      }
-      .sup-pending-box {
-        background: #fffbeb;
-        border: 1px solid #fde68a;
-        border-radius: 12px;
-        padding: 14px;
-        margin-bottom: 16px;
-      }
-      .sup-pending-item {
-        display: flex;
-        flex-wrap: wrap;
-        align-items: center;
-        justify-content: space-between;
-        gap: 10px;
-        padding: 10px 12px;
-        border-radius: 9px;
-        background: #ffffff;
-        border: 1px solid #fef3c7;
-        margin-top: 8px;
-      }
-      .sup-form-grid {
-        display: grid;
-        grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
-        gap: 12px;
-        background: #f8fafc;
-        border: 1px solid #e2e8f0;
-        padding: 14px;
-        border-radius: 12px;
-        margin-bottom: 16px;
-      }
-      .sup-table-wrap {
-        width: 100%;
-        overflow-x: auto;
-        border: 1px solid #e2e8f0;
-        border-radius: 10px;
-      }
-      .sup-table {
-        width: 100%;
-        border-collapse: collapse;
-        font-size: 13px;
-        background: #ffffff;
-      }
-      .sup-table th {
-        background: #f8fafc;
-        color: #475569;
-        font-size: 11px;
-        font-weight: 700;
-        text-transform: uppercase;
-        letter-spacing: 0.04em;
-        text-align: left;
-        padding: 10px 12px;
-        border-bottom: 1px solid #e2e8f0;
-        white-space: nowrap;
-      }
-      .sup-table td {
-        padding: 10px 12px;
-        border-bottom: 1px solid #f1f5f9;
-        color: #1e293b;
-        vertical-align: middle;
-      }
-      .sup-table tbody tr:hover {
-        background: #f8fafc;
-      }
-      .sup-floating-trigger {
-        position: fixed;
-        bottom: 18px;
-        left: 18px;
-        z-index: 9990;
-        background: #ffffff;
-        color: #0f172a;
-        border: 1px solid #cbd5e1;
-        border-radius: 999px;
-        padding: 8px 15px;
-        font-size: 12.5px;
-        font-weight: 700;
-        cursor: pointer;
-        box-shadow: 0 6px 18px rgba(15, 23, 42, 0.14);
-        display: inline-flex;
-        align-items: center;
-        gap: 8px;
-        transition: transform 0.12s ease, box-shadow 0.15s ease;
-      }
-      .sup-floating-trigger:hover {
-        background: #f8fafc;
-        border-color: #10b981;
-        box-shadow: 0 8px 22px rgba(15, 23, 42, 0.18);
-      }
-    `;
-    document.head.appendChild(style);
+  function cleanupLegacyElements() {
+    ['sup-floating-trigger', 'sup-contacts-modal-wrap', 'sup-contacts-inline-card', 'sup-contacts-ui-styles'].forEach((id) => {
+      const el = document.getElementById(id);
+      if (el) el.remove();
+    });
   }
 
-  function renderModalContent() {
+  function ensureTabMounts() {
+    const tabNav = document.querySelector('.tab-nav');
+    if (tabNav && !document.getElementById('tabBtnSupplier')) {
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.id = 'tabBtnSupplier';
+      btn.className = 'tab-btn';
+      btn.setAttribute('data-tab', 'supplier');
+      btn.innerHTML = `
+        <span>📇 Kontak Supplier</span>
+        <span id="supTabPendingBadge" class="sup-tab-badge hidden">0</span>
+      `;
+      tabNav.appendChild(btn);
+    }
+
+    const existingTabContent = document.querySelector('.tab-content');
+    const mainHost = existingTabContent
+      ? existingTabContent.parentElement
+      : document.querySelector('.dashboard-grid > main') || document.querySelector('.container');
+
+    if (mainHost && !document.getElementById('tab-supplier')) {
+      const section = document.createElement('div');
+      section.id = 'tab-supplier';
+      section.className = 'tab-content hidden';
+      mainHost.appendChild(section);
+    }
+  }
+
+  function updateTabBadge() {
+    const badge = document.getElementById('supTabPendingBadge');
+    if (!badge) return;
+    const pCount = state.pending.length;
+    if (pCount > 0) {
+      badge.textContent = `${pCount} Pending`;
+      badge.classList.remove('hidden');
+    } else {
+      badge.textContent = '0';
+      badge.classList.add('hidden');
+    }
+  }
+
+  function activateSupplierTab() {
+    ensureTabMounts();
+    state.tabActive = true;
+
+    document.querySelectorAll('.tab-nav .tab-btn').forEach((btn) => {
+      btn.classList.toggle('active', btn.getAttribute('data-tab') === 'supplier');
+    });
+
+    document.querySelectorAll('.tab-content').forEach((pane) => {
+      if (pane.id === 'tab-supplier') {
+        pane.classList.remove('hidden');
+      } else {
+        pane.classList.add('hidden');
+      }
+    });
+
+    const sidebarList = document.getElementById('featureSidebarList');
+    if (sidebarList) {
+      sidebarList.innerHTML = `
+        <button type="button" class="sidebar-feature-btn active" data-feature="supplier-list">
+          <span>📇 Daftar & Antrean Supplier</span>
+        </button>
+      `;
+    }
+
+    renderAll();
+    loadSupplierData();
+  }
+
+  function deactivateSupplierTab() {
+    state.tabActive = false;
+    state.editingItem = null;
+    const btn = document.getElementById('tabBtnSupplier');
+    if (btn) btn.classList.remove('active');
+    const pane = document.getElementById('tab-supplier');
+    if (pane) pane.classList.add('hidden');
+  }
+
+  function renderPageContent() {
     const pendingCount = state.pending.length;
     const isFormOpen = Boolean(state.editingItem);
 
     const pendingHtml = pendingCount > 0
       ? `
         <div class="sup-pending-box">
-          <div style="display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px;">
+          <div class="sup-pending-head">
             <strong style="font-size:13.5px;color:#b45309;">
               ⏳ Antrean Konfirmasi Kontak Supplier (${pendingCount})
             </strong>
@@ -463,23 +304,22 @@
                     Nota: <b>${escapeHtml(item.nota_supplier_name || '-')}</b> • Profil WA: <b>${escapeHtml(item.wa_push_name || '-')}</b>
                   </div>
                 </div>
-                <div style="display:flex;flex-wrap:wrap;align-items:center;gap:6px;">
+                <div class="sup-pending-actions">
                   <input
                     type="text"
                     class="sup-input sup-pending-name"
                     value="${escapeHtml(item.proposed_name || '')}"
                     placeholder="Nama Kontak Supplier"
-                    style="min-width:170px;padding:6px 10px;"
                   />
-                  <select class="sup-select sup-pending-cat" style="padding:6px 10px;">
+                  <select class="sup-select sup-pending-cat">
                     <option value="PEMBELIAN" ${cat === 'PEMBELIAN' ? 'selected' : ''}>PEMBELIAN</option>
                     <option value="OPERASIONAL" ${cat === 'OPERASIONAL' ? 'selected' : ''}>OPERASIONAL</option>
                     <option value="UMUM" ${cat === 'UMUM' ? 'selected' : ''}>UMUM</option>
                   </select>
-                  <button type="button" class="sup-btn sup-btn-primary sup-btn-sm" data-action="approve-pending" data-id="${item.id}">
+                  <button type="button" class="success sm" data-action="approve-pending" data-id="${item.id}">
                     ✓ Simpan
                   </button>
-                  <button type="button" class="sup-btn sup-btn-danger sup-btn-sm" data-action="reject-pending" data-id="${item.id}">
+                  <button type="button" class="danger sm" data-action="reject-pending" data-id="${item.id}">
                     ✕ Abaikan
                   </button>
                 </div>
@@ -494,39 +334,39 @@
       ? `
         <form class="sup-form-grid" id="sup-editor-form">
           <div>
-            <label style="display:block;font-size:11.5px;font-weight:600;color:#475569;margin-bottom:4px;">Nama Supplier / Toko *</label>
-            <input type="text" name="name" class="sup-input" style="width:100%;" required
+            <label>Nama Supplier / Toko *</label>
+            <input type="text" name="name" required
               placeholder="Contoh: Toko Kertas Jaya"
               value="${escapeHtml(state.editingItem?.name || '')}" />
           </div>
           <div>
-            <label style="display:block;font-size:11.5px;font-weight:600;color:#475569;margin-bottom:4px;">Nomor WhatsApp *</label>
-            <input type="text" name="phone" class="sup-input" style="width:100%;" required
+            <label>Nomor WhatsApp *</label>
+            <input type="text" name="phone" required
               placeholder="Contoh: 081234567890"
               value="${escapeHtml(state.editingItem?.phone || '')}" />
           </div>
           <div>
-            <label style="display:block;font-size:11.5px;font-weight:600;color:#475569;margin-bottom:4px;">Kategori</label>
-            <select name="category" class="sup-select" style="width:100%;">
+            <label>Kategori</label>
+            <select name="category">
               <option value="PEMBELIAN" ${(state.editingItem?.category || 'PEMBELIAN') === 'PEMBELIAN' ? 'selected' : ''}>PEMBELIAN (Bahan / Stok)</option>
               <option value="OPERASIONAL" ${state.editingItem?.category === 'OPERASIONAL' ? 'selected' : ''}>OPERASIONAL (Listrik / Servis / Biaya)</option>
               <option value="UMUM" ${state.editingItem?.category === 'UMUM' ? 'selected' : ''}>UMUM</option>
             </select>
           </div>
           <div>
-            <label style="display:block;font-size:11.5px;font-weight:600;color:#475569;margin-bottom:4px;">Catatan (Opsional)</label>
-            <input type="text" name="notes" class="sup-input" style="width:100%;"
+            <label>Catatan (Opsional)</label>
+            <input type="text" name="notes"
               placeholder="Misal: Kertas Art Paper, Tinta, dll"
               value="${escapeHtml(state.editingItem?.notes || '')}" />
           </div>
-          <div style="grid-column:1/-1;display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px;padding-top:4px;border-top:1px solid #e2e8f0;">
-            <label style="display:inline-flex;align-items:center;gap:6px;font-size:12.5px;color:#334155;cursor:pointer;">
+          <div class="sup-form-footer">
+            <label class="sup-checkbox-label">
               <input type="checkbox" name="syncGoogle" checked />
               Sinkronkan ke Google Contacts (jika terhubung)
             </label>
-            <div style="display:flex;gap:8px;">
-              <button type="button" class="sup-btn sup-btn-secondary sup-btn-sm" data-action="cancel-edit">Batal</button>
-              <button type="submit" class="sup-btn sup-btn-primary sup-btn-sm">
+            <div style="display:flex;gap:8px;flex-wrap:wrap;">
+              <button type="button" class="secondary sm" data-action="cancel-edit">Batal</button>
+              <button type="submit" class="success sm">
                 ${state.editingItem?.id ? '💾 Simpan Perubahan' : '➕ Simpan Kontak Supplier'}
               </button>
             </div>
@@ -565,10 +405,10 @@
               <td style="font-size:12px;color:#64748b;white-space:nowrap;">${formatDateShort(sup.last_nota_at || sup.updated_at)}</td>
               <td style="white-space:nowrap;">
                 <div style="display:flex;gap:6px;">
-                  <button type="button" class="sup-btn sup-btn-secondary sup-btn-sm" data-action="edit-supplier" data-id="${sup.id}">
+                  <button type="button" class="secondary sm" data-action="edit-supplier" data-id="${sup.id}">
                     ✏️ Edit
                   </button>
-                  <button type="button" class="sup-btn sup-btn-danger sup-btn-sm" data-action="delete-supplier" data-id="${sup.id}" data-name="${escapeHtml(sup.name)}">
+                  <button type="button" class="danger sm" data-action="delete-supplier" data-id="${sup.id}" data-name="${escapeHtml(sup.name)}">
                     🗑️
                   </button>
                 </div>
@@ -585,42 +425,38 @@
       `;
 
     return `
-      <div class="sup-modal-header">
-        <div>
-          <h3 class="sup-title">
-            📇 Kontak Supplier & Toko
-            <span class="sup-badge sup-badge-count">${state.suppliers.length} Tersimpan</span>
-            ${pendingCount > 0 ? `<span class="sup-badge sup-badge-pending">${pendingCount} Menunggu Konfirmasi</span>` : ''}
-          </h3>
-          <p class="sup-subtitle">Daftar nomor WhatsApp supplier pembelian bahan & operasional terpisah dari kontak pelanggan</p>
+      <div class="card" id="supplierContactsCard">
+        <div class="card-header">
+          <div>
+            <h3 class="sup-title">
+              📇 Kontak Supplier & Toko
+              <span class="sup-badge sup-badge-count">${state.suppliers.length} Tersimpan</span>
+              ${pendingCount > 0 ? `<span class="sup-badge sup-badge-pending">${pendingCount} Menunggu Konfirmasi</span>` : ''}
+            </h3>
+            <p class="sup-subtitle">Daftar nomor WhatsApp supplier pembelian bahan & operasional terpisah dari kontak pelanggan</p>
+          </div>
+          <div class="header-actions-group">
+            <button type="button" class="success sm" data-action="open-add">
+              ➕ Tambah Supplier
+            </button>
+            <button type="button" class="secondary sm" data-action="refresh">
+              🔄 Refresh
+            </button>
+          </div>
         </div>
-        <div style="display:flex;flex-wrap:wrap;gap:8px;align-items:center;">
-          <button type="button" class="sup-btn sup-btn-primary sup-btn-sm" data-action="open-add">
-            ➕ Tambah Supplier
-          </button>
-          <button type="button" class="sup-btn sup-btn-secondary sup-btn-sm" data-action="refresh">
-            🔄 Refresh
-          </button>
-          <button type="button" class="sup-btn sup-btn-secondary sup-btn-sm" data-action="close-modal">
-            ✕ Tutup
-          </button>
-        </div>
-      </div>
 
-      <div class="sup-modal-body">
         ${pendingHtml}
         ${formHtml}
 
         <div class="sup-toolbar">
           <input
             type="text"
-            class="sup-input"
+            class="sup-search-input"
             data-role="search-input"
             placeholder="Cari nama supplier, nomor WA, atau catatan..."
             value="${escapeHtml(state.search)}"
-            style="flex:1;min-width:220px;"
           />
-          <select class="sup-select" data-role="category-filter" style="min-width:170px;">
+          <select class="sup-category-select" data-role="category-filter">
             <option value="ALL" ${state.category === 'ALL' ? 'selected' : ''}>Semua Kategori</option>
             <option value="PEMBELIAN" ${state.category === 'PEMBELIAN' ? 'selected' : ''}>PEMBELIAN</option>
             <option value="OPERASIONAL" ${state.category === 'OPERASIONAL' ? 'selected' : ''}>OPERASIONAL</option>
@@ -649,11 +485,11 @@
     `;
   }
 
-  function bindModalEvents(dialog) {
-    if (!dialog || dialog._supBound) return;
-    dialog._supBound = true;
+  function bindTabEvents(container) {
+    if (!container || container._supBound) return;
+    container._supBound = true;
 
-    dialog.addEventListener('click', async (e) => {
+    container.addEventListener('click', async (e) => {
       const btn = e.target.closest('[data-action]');
       if (!btn) return;
       const action = btn.getAttribute('data-action');
@@ -669,12 +505,6 @@
         return;
       }
       if (action === 'cancel-edit') {
-        state.editingItem = null;
-        renderAll();
-        return;
-      }
-      if (action === 'close-modal') {
-        state.modalOpen = false;
         state.editingItem = null;
         renderAll();
         return;
@@ -733,7 +563,7 @@
       }
     });
 
-    dialog.addEventListener('submit', async (e) => {
+    container.addEventListener('submit', async (e) => {
       const form = e.target.closest('form');
       if (!form) return;
       e.preventDefault();
@@ -767,7 +597,7 @@
     });
 
     let searchTimer = null;
-    dialog.addEventListener('input', (e) => {
+    container.addEventListener('input', (e) => {
       if (e.target.matches('[data-role="search-input"]')) {
         state.search = e.target.value;
         clearTimeout(searchTimer);
@@ -775,7 +605,7 @@
       }
     });
 
-    dialog.addEventListener('change', (e) => {
+    container.addEventListener('change', (e) => {
       if (e.target.matches('[data-role="category-filter"]')) {
         state.category = e.target.value;
         loadSupplierData();
@@ -784,67 +614,25 @@
   }
 
   function renderAll() {
-    if (isBasicUiMode() && !state.modalOpen) {
-      const oldTrigger = document.getElementById('sup-floating-trigger');
-      if (oldTrigger) oldTrigger.remove();
-      return;
-    }
-    injectStyles();
+    cleanupLegacyElements();
+    ensureTabMounts();
+    updateTabBadge();
 
-    // Pastikan kartu lama yang sempat masuk ke modal lain dihapus bersih
-    const strayCard = document.getElementById('sup-contacts-inline-card');
-    if (strayCard) strayCard.remove();
+    const pane = document.getElementById('tab-supplier');
+    if (!pane) return;
 
-    // Tombol akses cepat di pojok kiri bawah
-    let trigger = document.getElementById('sup-floating-trigger');
-    if (!trigger) {
-      trigger = document.createElement('button');
-      trigger.id = 'sup-floating-trigger';
-      trigger.type = 'button';
-      trigger.className = 'sup-floating-trigger';
-      trigger.addEventListener('click', (e) => {
-        e.preventDefault();
-        e.stopPropagation();
-        state.modalOpen = true;
-        renderAll();
-        loadSupplierData();
-      });
-      document.body.appendChild(trigger);
-    }
-
-    const pCount = state.pending.length;
-    trigger.innerHTML = `
-      <span>📇 Kontak Supplier (${state.suppliers.length})</span>
-      ${pCount > 0 ? `<span class="sup-badge sup-badge-pending">${pCount} Pending</span>` : ''}
-    `;
-
-    // Modal khusus Kontak Supplier
-    let modalWrap = document.getElementById('sup-contacts-modal-wrap');
-    if (state.modalOpen) {
-      if (!modalWrap) {
-        modalWrap = document.createElement('div');
-        modalWrap.id = 'sup-contacts-modal-wrap';
-        modalWrap.className = 'sup-modal-backdrop';
-        modalWrap.addEventListener('click', (e) => {
-          if (e.target === modalWrap) {
-            state.modalOpen = false;
-            state.editingItem = null;
-            renderAll();
-          }
-        });
-        document.body.appendChild(modalWrap);
-      }
-      modalWrap.innerHTML = `<div class="sup-modal-dialog">${renderModalContent()}</div>`;
-      bindModalEvents(modalWrap.firstElementChild);
-    } else if (modalWrap) {
-      modalWrap.remove();
+    if (state.tabActive) {
+      pane.classList.remove('hidden');
+      pane.innerHTML = renderPageContent();
+      bindTabEvents(pane);
+    } else {
+      pane.classList.add('hidden');
     }
   }
 
   async function loadSupplierData() {
-    if (isBasicUiMode() && !state.modalOpen) return;
     state.loading = true;
-    if (state.modalOpen) renderAll();
+    if (state.tabActive) renderAll();
     try {
       const qs = new URLSearchParams();
       if (state.search) qs.set('search', state.search);
@@ -861,17 +649,43 @@
     }
   }
 
+  function hookTabNavigation() {
+    document.addEventListener('click', (e) => {
+      const tabBtn = e.target.closest('.tab-nav .tab-btn');
+      if (!tabBtn) return;
+      const targetTab = tabBtn.getAttribute('data-tab');
+      if (targetTab === 'supplier') {
+        e.preventDefault();
+        e.stopPropagation();
+        activateSupplierTab();
+      } else if (state.tabActive) {
+        deactivateSupplierTab();
+      }
+    }, true);
+
+    if (typeof window.switchTab === 'function' && !window.switchTab._supWrapped) {
+      const origSwitchTab = window.switchTab;
+      const wrapped = function (tabName) {
+        if (tabName === 'supplier') {
+          activateSupplierTab();
+          return;
+        }
+        if (state.tabActive) {
+          deactivateSupplierTab();
+        }
+        return origSwitchTab.apply(this, arguments);
+      };
+      wrapped._supWrapped = true;
+      window.switchTab = wrapped;
+    }
+
+    window.openSupplierContactsTab = activateSupplierTab;
+  }
+
   function init() {
     renderAll();
+    hookTabNavigation();
     loadSupplierData();
-
-    document.addEventListener('keydown', (e) => {
-      if (e.key === 'Escape' && state.modalOpen) {
-        state.modalOpen = false;
-        state.editingItem = null;
-        renderAll();
-      }
-    });
 
     document.addEventListener('change', (e) => {
       if (e.target && e.target.matches('#accountSelect, #botIdSelect, #activeBotSelect, #botSelector, #selectBotId, select[name="botId"]')) {
@@ -881,14 +695,14 @@
 
     window.addEventListener('wa:ui-mode-changed', (ev) => {
       const nextMode = ev && ev.detail ? ev.detail.mode : '';
-      renderAll();
-      if (nextMode !== 'basic') {
-        loadSupplierData();
+      if (nextMode === 'basic' && state.tabActive) {
+        deactivateSupplierTab();
       }
+      renderAll();
     });
 
     setInterval(() => {
-      if (!document.hidden && !state.editingItem && (!isBasicUiMode() || state.modalOpen)) {
+      if (!document.hidden && !state.editingItem && (!isBasicUiMode() || state.tabActive)) {
         loadSupplierData();
       }
     }, 30000);
