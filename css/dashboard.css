@@ -4772,3 +4772,90 @@ html.wa-chat-view-active:not(.ui-mode-basic) #tab-chat:not(.hidden) #groupedChat
     padding: 8px 10px 8px !important;
   }
 }
+
+/* === FIX_PRO_VIEWPORT_FILL_ALL_ZOOM_LEVELS_START === */
+@media (min-width: 769px) {
+  /* 1. Lock viewport to 100dvh without outer page scroll */
+  html:not(.ui-mode-basic),
+  html:not(.ui-mode-basic) body {
+    height: 100dvh !important;
+    max-height: 100dvh !important;
+    min-height: 0 !important;
+    overflow: hidden !important;
+  }
+
+  html:not(.ui-mode-basic):not(.auth-gate-pending) body {
+    display: flex !important;
+    flex-direction: column !important;
+  }
+
+  /* 2. Keep topbar at its natural height (whether 1 row or wrapped onto 2 rows when zoomed in) */
+  html:not(.ui-mode-basic) body > .server-bar {
+    flex: 0 0 auto !important;
+    min-height: 54px !important;
+    padding: 8px 20px !important;
+  }
+
+  /* 3. Allow .container to fill all remaining vertical space dynamically */
+  html:not(.ui-mode-basic) .container {
+    flex: 1 1 0% !important;
+    min-height: 0 !important;
+    height: auto !important;
+    max-height: none !important;
+    padding: 12px 20px 14px !important;
+    overflow-x: hidden !important;
+    overflow-y: auto !important;
+  }
+
+  /* 4. Stretch Inbox & Chat workspace to fill 100% of remaining height (empty state or active chat) */
+  html:not(.ui-mode-basic) .container:has(#tab-chat:not(.hidden) #chatHistoryCard:not(.hidden)),
+  html.wa-chat-view-active:not(.ui-mode-basic) .container {
+    display: flex !important;
+    flex-direction: column !important;
+    overflow: hidden !important;
+    padding: 12px 20px 12px !important;
+  }
+
+  html:not(.ui-mode-basic) .container:has(#tab-chat:not(.hidden) #chatHistoryCard:not(.hidden)) #dashboardSection:not(.hidden),
+  html:not(.ui-mode-basic) .container:has(#tab-chat:not(.hidden) #chatHistoryCard:not(.hidden)) .dashboard-grid:not(.hidden),
+  html:not(.ui-mode-basic) .container:has(#tab-chat:not(.hidden) #chatHistoryCard:not(.hidden)) .dashboard-grid > main:not(.hidden),
+  html:not(.ui-mode-basic) #tab-chat:not(.hidden):has(#chatHistoryCard:not(.hidden)),
+  html:not(.ui-mode-basic) #tab-chat:not(.hidden) #chatHistoryCard:not(.hidden),
+  html:not(.ui-mode-basic) #tab-chat:not(.hidden) #chatHistoryCard:not(.hidden) #groupedChatList:not(.hidden) {
+    flex: 1 1 0% !important;
+    min-height: 0 !important;
+    height: auto !important;
+    max-height: none !important;
+    display: flex !important;
+    flex-direction: column !important;
+    margin-bottom: 0 !important;
+    padding-bottom: 0 !important;
+    overflow: hidden !important;
+  }
+
+  /* Remove duplicate inner heading above .wa-shell to reclaim vertical space */
+  html:not(.ui-mode-basic) #tab-chat:not(.hidden) #chatHistoryCard > .card-header,
+  html:not(.ui-mode-basic) #tab-chat:not(.hidden) #chatHistoryCard > h2,
+  html:not(.ui-mode-basic) #tab-chat:not(.hidden) #chatHistoryCard > h3 {
+    display: none !important;
+  }
+
+  /* 5. Override calc(100vh - 205px), max-height: 760px, and min-height: 520px */
+  html:not(.ui-mode-basic) #tab-chat:not(.hidden) #chatHistoryCard:not(.hidden) .wa-shell,
+  html:not(.ui-mode-basic) #tab-chat:not(.hidden) #groupedChatList .wa-shell {
+    flex: 1 1 0% !important;
+    min-height: 0 !important;
+    height: auto !important;
+    max-height: none !important;
+    margin-bottom: 0 !important;
+  }
+
+  html:not(.ui-mode-basic) #tab-chat .wa-sidebar,
+  html:not(.ui-mode-basic) #tab-chat .wa-main-pane,
+  html:not(.ui-mode-basic) #tab-chat .wa-empty-state {
+    height: 100% !important;
+    min-height: 0 !important;
+    max-height: none !important;
+  }
+}
+/* === FIX_PRO_VIEWPORT_FILL_ALL_ZOOM_LEVELS_END === */
