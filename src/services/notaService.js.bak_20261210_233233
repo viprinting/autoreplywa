@@ -1,0 +1,400 @@
+const fs = require('fs');
+const path = require('path');
+const stateMod = require('../state');
+const helpers = require('../utils/helpers');
+const { mutateSupabaseFinance } = require('./supabaseService');
+const aiService = require('./aiService');
+const dbStore = require('../../database');
+const { createClient } = require('@supabase/supabase-js');
+const { submitTransactionToSupabase, normalizeMetodeKasir } = require('./cashierRpcService');
+
+function getSupabaseClientForNota(cfg = {}) {
+  const url = String(cfg.supabase_url || process.env.SUPABASE_URL || '').trim();
+  const key = String(
+    cfg.supabase_service_role_key ||
+    cfg.supabase_key ||
+    cfg.supabase_anon_key ||
+    process.env.SUPABASE_SERVICE_ROLE_KEY ||
+    process.env.SUPABASE_KEY ||
+    process.env.SUPABASE_ANON_KEY ||
+    ''
+  ).trim();
+  if (!url || !key) throw new Error('URL atau API Key Supabase belum dikonfigurasi pada akun ini.');
+  return createClient(url, key, { auth: { persistSession: false } });
+}
+const DRAFT_FILE = path.join(__dirname, '..', '..', 'data', 'pending-nota-drafts.json');
+function fmtRp(n) { return 'Rp ' + Math.round(Number(n) || 0).toLocaleString('id-ID'); }
+function loadAllStockRowsForNota(cfg = {}) {
+  const rawId = String(cfg?.id || cfg?.bot_id || dbStore.DEFAULT_BOT_ID || 'bot_utama').trim();
+  const botId = typeof dbStore.resolveMirrorBotId === 'function' ? (dbStore.resolveMirrorBotId(rawId) || rawId) : rawId;
+  const db = dbStore && dbStore.db ? dbStore.db : (typeof dbStore.getDb === 'function' ? dbStore.getDb() : null);
+  if (!db) return [];
+  try { return db.prepare('SELECT id, nama_barang, kategori, sisa_stok, harga_beli_terbaru, harga_jual_umum FROM sb_stok WHERE bot_id = ? ORDER BY nama_barang ASC').all(botId); } catch (_) { return []; }
+}
+function predictBestStockMatchForNotaItem(stockRows, item) {
+  if (!Array.isArray(stockRows) || !stockRows.length || !item?.name) return null;
+  const norm = (s) => String(s || '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
+  const getCodes = (s) => { const out = new Set(); for (const m of String(s || '').toLowerCase().matchAll(/\b([a-z]{1,6})[\s._-]*(\d{1,5}[a-z]?)\b/gi)) out.add((m[1] + m[2]).toLowerCase()); return Array.from(out); };
+  const qNorm = norm(item.name), qCompact = qNorm.replace(/\s+/g, ''), qCodes = getCodes(item.name), qTokens = qNorm.split(' ').filter((t) => t.length >= 2);
+  if (!qNorm) return null;
+  let best = null;
+  for (const row of stockRows) {
+    const sName = String(row.nama_barang || '').trim(), sId = String(row.id || '').trim();
+    const sNorm = norm(sName), sCompact = sNorm.replace(/\s+/g, ''), sIdCompact = norm(sId).replace(/\s+/g, '');
+    const sCodes = getCodes(sName + ' ' + sId), sTokens = norm(sName + ' ' + (row.kategori || '') + ' ' + sId).split(' ').filter((t) => t.length >= 2);
+    if (!sNorm) continue;
+    let score = 0;
+    if (qNorm === sNorm || (qCompact.length >= 2 && qCompact === sCompact)) score = 1.0;
+    else {
+      if (qCodes.length > 0) { const hits = qCodes.filter((qc) => sCodes.includes(qc) || sCompact.includes(qc) || sIdCompact === qc).length; if (hits > 0) score += 0.75 * (hits / qCodes.length); }
+      if (qCompact.length >= 3 && (sCompact.includes(qCompact) || qCompact.includes(sCompact))) score += 0.35;
+      if (qTokens.length > 0 && sTokens.length > 0) { const hits = qTokens.filter((qt) => sTokens.some((st) => st === qt || (qt.length >= 3 && st.startsWith(qt)))).length; score += (hits / qTokens.length) * 0.5; }
+    }
+    score = Math.min(1.0, Number(score.toFixed(3)));
+    if (score >= 0.45 && (!best || score > best.score)) best = { id: sId, nama_barang: sName, kategori: String(row.kategori || '-').trim() || '-', sisa_stok: Number(row.sisa_stok || 0), score };
+  }
+  return best;
+}
+function enrichItemsWithStockPrediction(cfg, items = [], { autoApplyHighConfidence = true } = {}) {
+  const stockRows = loadAllStockRowsForNota(cfg);
+  if (!stockRows.length || !Array.isArray(items)) return items;
+  return items.map((it) => {
+    const match = predictBestStockMatchForNotaItem(stockRows, it);
+    if (!match) return { ...it, kategori: it.kategori || '-' };
+    const updated = { ...it, kategori: (it.kategori && it.kategori !== '-') ? it.kategori : (match.kategori || '-'), stock_match: match };
+    if (autoApplyHighConfidence && match.score >= 0.8 && match.nama_barang.toLowerCase() !== String(it.name || '').toLowerCase()) { updated.raw_name = it.raw_name || it.name; updated.name = match.nama_barang; }
+    return updated;
+  });
+}
+function formatNotaPreviewMessage(d) {
+  const isUtang = d.payment_status === 'utang';
+  const sisa = Math.max(0, Number(d.total_amount || 0) - Number(d.dp_amount || 0));
+  const itemLines = d.items && d.items.length ? d.items.map((it, idx) => {
+    let extra = '';
+    if (it.raw_name && it.raw_name !== it.name) extra = '\n   ↳ _Disesuaikan stok dari "' + it.raw_name + '" (Sisa: ' + (it.stock_match?.sisa_stok ?? '-') + ')_';
+    else if (it.stock_match && it.stock_match.nama_barang.toLowerCase() !== String(it.name || '').toLowerCase()) extra = '\n   ↳ 💡 _Prediksi stok: *' + it.stock_match.nama_barang + '* (' + Math.round(it.stock_match.score * 100) + '% | Sisa: ' + it.stock_match.sisa_stok + ')_';
+    return (idx + 1) + '. ' + it.name + ' (' + it.qty + ' ' + it.unit + ' x ' + fmtRp(it.unit_price) + ') = ' + fmtRp(it.subtotal) + extra;
+  }).join('\n') : '- (Belum ada rincian item terdeteksi)';
+  const payLine = isUtang ? 'Utang / Tempo (DP: ' + fmtRp(d.dp_amount) + ' | Sisa Utang: *' + fmtRp(sisa) + '*)' : 'Lunas (' + (d.payment_method || 'Tunai') + ')';
+  return ['🧾 *DRAFT NOTA PEMBELIAN (MENUNGGU KONFIRMASI)*', '', '• *Supplier:* ' + (d.supplier || '-'), '• *Tipe / Kategori:* KELUAR / Pembelian', '• *Status Bayar:* ' + payLine, '', '*Rincian Item (detail_json):*', itemLines, '', d.discount > 0 ? '• *Diskon:* ' + fmtRp(d.discount) : '', '• *Total Nota:* *' + fmtRp(d.total_amount) + '*', '', '✏️ *Perbaikan:* _sesuaikan stok_, _ubah supplier Nama_, _ubah metode Rekening_, _ubah total 490000_, _ubah status utang dp 100000_, _ubah item 1 nama CG68 qty 100 harga 980_, _hapus item 2_.', '✅ Balas *YA* untuk simpan ke Supabase, atau *BATAL*.'].filter((v, i, arr) => v !== '' || (i > 0 && arr[i - 1] !== '')).join('\n');
+}
+async function runDirectNotaJsonAI(cfg, sysPrompt, userText, imageAttachment = null) {
+  const genericKey = String(cfg.ai_api_key || cfg.api_key || '').trim();
+  const gemKey = String(cfg.gemini_api_key || (/^AIza/i.test(genericKey) ? genericKey : '') || process.env.GEMINI_API_KEY || '').trim();
+  if (gemKey) {
+    const rawModels = String(cfg.gemini_models || cfg.ai_model || '').split(/[,;\n]+/).map((s) => s.trim()).filter(Boolean);
+    const models = [...new Set([...rawModels.filter((m) => /gemini/i.test(m)), 'gemini-2.5-flash', 'gemini-2.0-flash'])];
+    for (const model of models) {
+      try {
+        const parts = [];
+        if (imageAttachment?.base64) {
+          parts.push({
+            inlineData: {
+              mimeType: imageAttachment.mimeType || 'image/jpeg',
+              data: imageAttachment.base64
+            }
+          });
+        }
+        parts.push({ text: userText });
+        const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent?key=${encodeURIComponent(gemKey)}`;
+        const resp = await fetch(url, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            systemInstruction: { parts: [{ text: sysPrompt }] },
+            contents: [{ role: 'user', parts }],
+            generationConfig: { temperature: 0.1, maxOutputTokens: 1800 }
+          })
+        });
+        if (resp.ok) {
+          const json = await resp.json();
+          const out = (json?.candidates?.[0]?.content?.parts || []).map((p) => p.text || '').join('').trim();
+          if (out) return out;
+        }
+      } catch (_) {}
+    }
+  }
+  const oaKey = String(cfg.openrouter_api_key || (/^sk-or-/i.test(genericKey) ? genericKey : '') || cfg.openai_api_key || (/^sk-/i.test(genericKey) ? genericKey : '') || process.env.OPENROUTER_API_KEY || process.env.OPENAI_API_KEY || '').trim();
+  if (oaKey) {
+    const isOr = oaKey.startsWith('sk-or-');
+    const baseUrl = isOr ? 'https://openrouter.ai/api/v1/chat/completions' : 'https://api.openai.com/v1/chat/completions';
+    const model = isOr ? (cfg.openrouter_model || 'google/gemini-2.0-flash-001') : 'gpt-4o-mini';
+    try {
+      const content = imageAttachment?.base64
+        ? [
+            { type: 'image_url', image_url: { url: `data:${imageAttachment.mimeType || 'image/jpeg'};base64,${imageAttachment.base64}` } },
+            { type: 'text', text: userText }
+          ]
+        : userText;
+      const resp = await fetch(baseUrl, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${oaKey}` },
+        body: JSON.stringify({
+          model,
+          messages: [{ role: 'system', content: sysPrompt }, { role: 'user', content }],
+          temperature: 0.1,
+          max_tokens: 1800
+        })
+      });
+      if (resp.ok) {
+        const json = await resp.json();
+        const out = String(json?.choices?.[0]?.message?.content || '').trim();
+        if (out) return out;
+      }
+    } catch (_) {}
+  }
+  return '';
+}
+function normalizeItems(rawItems) { if (!Array.isArray(rawItems)) return []; return rawItems.map((it) => { const name = String(it?.name || it?.nama || it?.item || '').trim(); const qty = Math.max(1, Number(it?.qty || it?.jumlah || 1)); const unit = String(it?.unit || it?.satuan || 'pcs').trim(); const unitPrice = Math.max(0, Math.round(Number(it?.unit_price ?? it?.harga_satuan ?? it?.harga ?? 0) || 0)); const sub = Math.max(0, Math.round(Number(it?.subtotal ?? it?.total ?? (qty * unitPrice)) || 0)); return name ? { name, qty, unit, unit_price: unitPrice, subtotal: sub || qty * unitPrice, kategori: String(it?.kategori || '-').trim() || '-' } : null; }).filter(Boolean); }
+function recalcDraftTotal(d) { if (Array.isArray(d.items) && d.items.length > 0) { d.items.forEach((it) => { it.subtotal = Math.round(Number(it.qty || 1) * Number(it.unit_price || 0)); }); d.total_amount = Math.max(0, d.items.reduce((a, b) => a + b.subtotal, 0) - Math.max(0, Number(d.discount || 0))); } return d; }
+function loadAllDrafts() { try { return fs.existsSync(DRAFT_FILE) ? (JSON.parse(fs.readFileSync(DRAFT_FILE, 'utf8') || '{}') || {}) : {}; } catch (_) { return {}; } }
+function saveAllDrafts(m) { const dir = path.dirname(DRAFT_FILE); if (!fs.existsSync(dir)) fs.mkdirSync(dir, { recursive: true }); fs.writeFileSync(DRAFT_FILE, JSON.stringify(m, null, 2)); }
+function getNotaDraft(b, j) { const all = loadAllDrafts(), k = b + ':' + j, d = all[k]; if (!d) return null; const isEmptyZero = (!Array.isArray(d.items) || d.items.length === 0) && Number(d.total_amount || 0) <= 0; if (isEmptyZero || Date.now() - Number(d.updatedAt || 0) > 7200000) { delete all[k]; saveAllDrafts(all); return null; } return d; }
+function setNotaDraft(b, j, d) { const all = loadAllDrafts(); d.updatedAt = Date.now(); all[b + ':' + j] = d; saveAllDrafts(all); return d; }
+function clearNotaDraft(b, j) { const all = loadAllDrafts(); delete all[b + ':' + j]; saveAllDrafts(all); }
+async function extractPurchaseNotaInfo(cfg, mediaInfo, caption = '') {
+  const cap = String(caption || '').trim(), hasNotaHint = /\b(nota|faktur|invoice|struk\s*belanja|pembelian|beli|kulakan|supplier|toko|utang|tempo|input|masukkan)\b/i.test(cap);
+  let b64 = mediaInfo?.base64 || '';
+  if (!b64 && mediaInfo?.mediaUrl) {
+    try {
+      const uDir = stateMod.UPLOADS_DIR || path.join(__dirname, '..', '..', 'uploads');
+      const fp = path.join(uDir, path.basename(mediaInfo.mediaUrl));
+      if (fs.existsSync(fp)) b64 = fs.readFileSync(fp).toString('base64');
+    } catch (_) {}
+  }
+  const stockList = loadAllStockRowsForNota(cfg).slice(0, 200).map((r) => r.nama_barang + (r.kategori ? ' [' + r.kategori + ']' : '')).join(', ');
+  const prompt = 'Ekstrak NOTA PEMBELIAN / TANGKAPAN LAYAR PEMBELIAN dari gambar ke JSON murni tanpa markdown: {is_purchase_nota:true,supplier:string,invoice_no:string,receipt_date:string,items:[{name:string,qty:number,unit:string,unit_price:number,subtotal:number,kategori:string}],discount:number,total_amount:number,payment_status:string,dp_amount:number,payment_method:string,category:string}. Jika ada list barang dan harga pada gambar, wajib ekstrak seluruh item dan set is_purchase_nota:true. Daftar stok toko: [' + stockList + ']. payment_status: lunas atau utang. payment_method: Cash Muflih Print, Cash Vi Printing, Rekening, atau Tempo. Caption/Instruksi admin: ' + (cap || '-');
+  const rawOut = await runDirectNotaJsonAI(cfg, 'Ekstraktor nota pembelian akurat. Output wajib JSON valid murni tanpa markdown.', prompt, b64 ? { base64: b64, mimeType: mediaInfo?.mimeType || 'image/jpeg' } : null);
+  const txt = String(rawOut || '').replace(/```json|```/gi, '').trim(), a = txt.indexOf('{'), b = txt.lastIndexOf('}');
+  if (a >= 0 && b > a) {
+    try {
+      const p = JSON.parse(txt.slice(a, b + 1));
+      const items = enrichItemsWithStockPrediction(cfg, normalizeItems(p.items), { autoApplyHighConfidence: true });
+      const sum = items.reduce((x, y) => x + y.subtotal, 0);
+      const disc = Math.max(0, Math.round(Number(p.discount) || 0));
+      const total = Math.max(0, Math.round(Number(p.total_amount) || Math.max(0, sum - disc)));
+      if (items.length === 0 && total <= 0) {
+        return { is_purchase_nota: false, supplier: 'Supplier', items: [], total_amount: 0 };
+      }
+      const status = /utang|tempo|belum/i.test(String(p.payment_status || cap)) ? 'utang' : 'lunas';
+      let method = String(p.payment_method || '').trim();
+      if (/vi/i.test(cap)) method = 'Cash Vi Printing';
+      else if (/muflih/i.test(cap)) method = 'Cash Muflih Print';
+      else if (/rekening|transfer|tf|bca|bri|mandiri|bni/i.test(String(p.payment_method || cap))) method = 'Rekening';
+      else if (status === 'utang') method = 'Tempo';
+      else if (!method) method = 'Cash';
+      return { is_purchase_nota: Boolean(p.is_purchase_nota) || hasNotaHint || items.length > 0, supplier: String(p.supplier || 'Supplier').trim(), invoice_no: String(p.invoice_no || '').trim(), receipt_date: String(p.receipt_date || '').trim(), items, discount: disc, total_amount: total, payment_status: status, dp_amount: Math.max(0, Math.round(Number(p.dp_amount) || 0)), payment_method: method, category: 'Pembelian' };
+    } catch (_) {}
+  }
+  return { is_purchase_nota: false, supplier: 'Supplier', invoice_no: '', receipt_date: '', items: [], discount: 0, total_amount: 0, payment_status: 'lunas', dp_amount: 0, payment_method: 'Cash', category: 'Pembelian' };
+}
+function formatSupplierNameClean(raw) {
+  const s = String(raw || '')
+    .replace(/^(?:jadi|menjadi|ke|adalah)\s+/i, '')
+    .replace(/^["']+|["']+$/g, '')
+    .trim();
+  if (!s) return 'Supplier';
+  return s === s.toLowerCase()
+    ? s.replace(/\b\w/g, (ch) => ch.toUpperCase())
+    : s;
+}
+
+async function applyNotaCorrection(cfg, d, rawText) {
+  const t = String(rawText || '').trim();
+  const shopName = String(cfg?.store_name || cfg?.account_name || 'MUFLIH PRINT').trim();
+  let m;
+
+  if (/^(?:sesuaikan|cocokkan|samakan)\s+(?:nama\s+)?(?:barang|item|stok)/i.test(t)) {
+    const sr = loadAllStockRowsForNota(cfg);
+    if (Array.isArray(d.items) && sr.length) {
+      d.items = d.items.map((it) => {
+        const mt = predictBestStockMatchForNotaItem(sr, it);
+        return mt ? { ...it, raw_name: it.raw_name || it.name, name: mt.nama_barang, kategori: mt.kategori || it.kategori || '-', stock_match: mt } : it;
+      });
+    }
+    return d;
+  }
+
+  // 1. Koreksi supplier eksplisit: "ubah supplier menjadi cahaya", "supplier: cahaya", "toko cahaya"
+  if ((m = t.match(/^(?:ubah|ganti|revisi|koreksi)?\s*(?:nama\s+)?(?:supplier|toko|vendor)(?:\s+(?:nya|jadi|menjadi|ke|adalah))?\s*:?\s*(.+)$/i))) {
+    d.supplier = formatSupplierNameClean(m[1]);
+    return d;
+  }
+
+  // 2. Koreksi total / diskon
+  if ((m = t.match(/^(?:ubah|ganti|revisi)?\s*total(?:\s+nota|\s+harga)?(?:\s+(?:jadi|menjadi|ke))?\s*:?\s*(?:rp\.?\s*)?([\d.,]+)/i))) {
+    d.total_amount = Math.round(Number(m[1].replace(/\D/g, '')) || 0);
+    return d;
+  }
+  if ((m = t.match(/^(?:ubah|ganti|revisi)?\s*diskon(?:\s+(?:jadi|menjadi|ke))?\s*:?\s*(?:rp\.?\s*)?([\d.,]+)/i))) {
+    d.discount = Math.round(Number(m[1].replace(/\D/g, '')) || 0);
+    return recalcDraftTotal(d);
+  }
+
+  // 3. Koreksi metode pembayaran (eksplisit maupun balasan singkat seperti "rekening", "rekening tunai", "cash muflih", "cash vi")
+  if ((m = t.match(/^(?:ubah|ganti|revisi|koreksi)?\s*metode(?:\s+bayar|\s+kas)?(?:\s+(?:jadi|menjadi|ke))?\s*:?\s*(.+)$/i))) {
+    d.payment_method = normalizeMetodeKasir(m[1].trim(), shopName);
+    return d;
+  }
+  if (/^(?:rekening|transfer|tf|bca|bri|mandiri|bni|qris|cash\s*muflih(?:\s*print)?|cash\s*vi(?:\s*printing)?|tunai|cash)(?:\s+(?:tunai|lunas|aja|saja))?$/i.test(t)) {
+    d.payment_method = normalizeMetodeKasir(t, shopName);
+    if (d.payment_status !== 'utang') d.payment_status = 'lunas';
+    return d;
+  }
+
+  // 4. Status lunas / utang
+  if (/^(?:ubah|ganti|revisi)?\s*(?:status\s+)?lunas\b/i.test(t)) {
+    d.payment_status = 'lunas';
+    d.dp_amount = 0;
+    if (!d.payment_method || /tempo/i.test(d.payment_method)) d.payment_method = normalizeMetodeKasir('Cash', shopName);
+    return d;
+  }
+  if ((m = t.match(/^(?:ubah|ganti|revisi)?\s*(?:status\s+)?(?:utang|tempo)(?:\s+dp\s*:?\s*(?:rp\.?\s*)?([\d.,]+))?/i))) {
+    d.payment_status = 'utang';
+    if (m[1]) {
+      d.dp_amount = Math.round(Number(m[1].replace(/\D/g, '')) || 0);
+      if (d.dp_amount > 0 && (!d.payment_method || /tempo/i.test(d.payment_method))) {
+        d.payment_method = normalizeMetodeKasir('Cash', shopName);
+      }
+    } else {
+      d.payment_method = 'Tempo';
+    }
+    return d;
+  }
+
+  // 5. Hapus / ubah item
+  if ((m = t.match(/^hapus\s+item\s+(?:no\.?\s*)?(\d+)$/i))) {
+    const ix = parseInt(m[1], 10) - 1;
+    if (d.items?.[ix]) {
+      d.items.splice(ix, 1);
+      return recalcDraftTotal(d);
+    }
+  }
+  if ((m = t.match(/^(?:ubah|edit|revisi|ganti)\s+item\s+(?:no\.?\s*)?(\d+)\s+(.+)$/i))) {
+    const ix = parseInt(m[1], 10) - 1, rest = m[2];
+    if (d.items?.[ix]) {
+      const qm = rest.match(/\bqty\s*:?\s*(\d+)/i);
+      const hm = rest.match(/\bharga\s*:?\s*(?:rp\.?\s*)?([\d.,]+)/i);
+      const nm = rest.replace(/\bqty\s*:?\s*\d+/gi, '').replace(/\bharga\s*:?\s*(?:rp\.?\s*)?[\d.,]+/gi, '').replace(/^(?:nama|jadi|menjadi)\s*:?\s*/i, '').trim();
+      if (nm) { d.items[ix].name = nm; delete d.items[ix].raw_name; }
+      if (qm) d.items[ix].qty = Math.max(1, parseInt(qm[1], 10));
+      if (hm) d.items[ix].unit_price = Math.round(Number(hm[1].replace(/\D/g, '')) || 0);
+      d.items = enrichItemsWithStockPrediction(cfg, d.items, { autoApplyHighConfidence: false });
+      return recalcDraftTotal(d);
+    }
+  }
+
+  // 6. Balasan singkat 1-4 kata tanpa angka/perintah lain (misal langsung menjawab nama supplier: "Cahaya" atau "Toko Cahaya")
+  const words = t.split(/\s+/);
+  if (
+    words.length >= 1 &&
+    words.length <= 4 &&
+    !/\d/.test(t) &&
+    !/^(?:ya+|iya+|ok|oke|batal|cancel|hapus|ubah|ganti|revisi|sesuaikan|menu|halo|hai|tes|test)$/i.test(words[0])
+  ) {
+    d.supplier = formatSupplierNameClean(t);
+    return d;
+  }
+
+  // 7. Fallback AI untuk koreksi gabungan (misal: "Cahaya, rekening, lunas")
+  const rawOut = await runDirectNotaJsonAI(
+    cfg,
+    'Perbarui JSON draft nota pembelian sesuai balasan singkat/koreksi admin. Jika admin hanya menyebut nama toko/orang (mis. "Cahaya"), masukkan ke field supplier tanpa kata "menjadi". Jika menyebut metode bayar (mis. "rekening", "cash muflih", "cash vi"), ubah payment_method. Balas HANYA JSON valid tanpa markdown.',
+    'JSON saat ini: ' + JSON.stringify({ supplier: d.supplier, items: d.items, discount: d.discount, total_amount: d.total_amount, payment_status: d.payment_status, dp_amount: d.dp_amount, payment_method: d.payment_method }) + '\nKoreksi admin: ' + t
+  );
+  const txt = String(rawOut || '').replace(/```json|```/gi, '').trim(), a = txt.indexOf('{'), b = txt.lastIndexOf('}');
+  if (a >= 0 && b > a) {
+    try {
+      const p = JSON.parse(txt.slice(a, b + 1));
+      d.supplier = formatSupplierNameClean(p.supplier || d.supplier);
+      if (Array.isArray(p.items)) d.items = enrichItemsWithStockPrediction(cfg, normalizeItems(p.items), { autoApplyHighConfidence: false });
+      d.discount = Math.max(0, Math.round(Number(p.discount ?? d.discount) || 0));
+      d.total_amount = Math.max(0, Math.round(Number(p.total_amount ?? d.total_amount) || 0));
+      d.payment_status = /utang|tempo/i.test(String(p.payment_status || d.payment_status)) ? 'utang' : 'lunas';
+      d.dp_amount = Math.max(0, Math.round(Number(p.dp_amount ?? d.dp_amount) || 0));
+      d.payment_method = normalizeMetodeKasir(String(p.payment_method || d.payment_method).trim(), shopName);
+      return d;
+    } catch (_) {}
+  }
+  return d;
+}
+function createPurchaseDraftFromChat(botId, remoteJid, rawPayload = {}, meta = {}, cfg = {}) {
+  const effCfg = cfg && Object.keys(cfg).length ? cfg : (typeof dbStore.getBotConfig === 'function' ? dbStore.getBotConfig(botId) || { id: botId } : { id: botId });
+  const items = enrichItemsWithStockPrediction(effCfg, normalizeItems(rawPayload.items), { autoApplyHighConfidence: true });
+  const sum = items.reduce((a, x) => a + x.subtotal, 0), discount = Math.max(0, Math.round(Number(rawPayload.discount) || 0)), totalAmount = Math.max(0, Math.round(Number(rawPayload.total_amount) || Math.max(0, sum - discount)));
+  const isUtang = /utang|tempo|belum/i.test(String(rawPayload.payment_status || '')), paymentStatus = isUtang ? 'utang' : 'lunas', dpAmount = isUtang ? Math.min(totalAmount, Math.max(0, Math.round(Number(rawPayload.dp_amount) || 0))) : 0;
+  const draft = { source: 'chat_text', supplier: String(rawPayload.supplier || 'Supplier').trim(), invoice_no: String(rawPayload.invoice_no || '').trim(), receipt_date: String(rawPayload.receipt_date || '').trim(), items, discount, total_amount: totalAmount, payment_status: paymentStatus, dp_amount: dpAmount, payment_method: String(rawPayload.payment_method || (isUtang ? 'Tempo' : 'Tunai')).trim(), category: 'Pembelian', senderPhone: String(meta.senderPhone || '').trim(), senderName: String(meta.senderName || '').trim() };
+  setNotaDraft(botId, remoteJid, draft);
+  if (meta.senderPhone) { const pj = String(meta.senderPhone).replace(/\D/g, '') + '@s.whatsapp.net'; if (pj !== remoteJid) setNotaDraft(botId, pj, draft); }
+  return { draft, previewText: formatNotaPreviewMessage(draft) };
+}
+async function forwardNotaToGroups(sock, botId, cfg, d, savedLabel) {
+  if (!sock) return;
+  const targets = new Set(); if (stateMod.WA_TRANSFER_GROUP_JID) targets.add(String(stateMod.WA_TRANSFER_GROUP_JID).trim());
+  if (typeof helpers.parseGroupForwardTargets === 'function') for (const t of helpers.parseGroupForwardTargets(cfg.group_forward_targets)) targets.add(t);
+  if (!targets.size) return;
+  const itemSummary = (d.items || []).map((it) => '- ' + it.name + ' (' + it.qty + ' ' + it.unit + ') = ' + fmtRp(it.subtotal)).join('\n');
+  const caption = ['🧾 *NOTA PEMBELIAN TERCATAT (' + (cfg.store_name || botId) + ')*', '• Supplier: ' + d.supplier, '• Total: *' + fmtRp(d.total_amount) + '* (' + savedLabel + ')', itemSummary ? '• Rincian:\n' + itemSummary : ''].filter(Boolean).join('\n');
+  const uploadsDir = stateMod.UPLOADS_DIR || path.join(__dirname, '..', '..', 'uploads'), diskPath = d.mediaUrl ? path.join(uploadsDir, path.basename(d.mediaUrl)) : '', hasFile = diskPath && fs.existsSync(diskPath);
+  for (const rawJid of targets) { const jid = rawJid.includes('@') ? rawJid : rawJid + '@g.us'; try { if (hasFile && d.mediaType === 'image') await sock.sendMessage(jid, { image: fs.readFileSync(diskPath), caption }); else if (hasFile) await sock.sendMessage(jid, { document: fs.readFileSync(diskPath), mimetype: 'application/pdf', fileName: d.fileName || 'nota-pembelian.pdf', caption }); else await sock.sendMessage(jid, { text: caption }); } catch (_) {} }
+}
+async function commitNotaToSupabase(sock, botId, cfg, d) {
+  const supabase = getSupabaseClientForNota(cfg);
+  const shopName = String(cfg?.store_name || cfg?.account_name || botId || 'MUFLIH PRINT').trim();
+  const supplier = String(d.supplier || 'Supplier').trim();
+  const isUtang = d.payment_status === 'utang';
+  const totalAmount = Number(d.total_amount || 0);
+  const dpAmount = isUtang ? Math.min(totalAmount, Math.max(0, Number(d.dp_amount || 0))) : totalAmount;
+  const sisa = Math.max(0, totalAmount - dpAmount);
+  const txType = String(d.tx_type || 'PEMBELIAN').toUpperCase();
+
+  const items = (d.items || []).map((it) => ({
+    nama: String(it.name || '').trim(),
+    keterangan: String(it.name || '').trim(),
+    qty: Number(it.qty || 1),
+    harga: Number(it.unit_price || 0),
+    nominal: Number(it.subtotal || (Number(it.qty || 1) * Number(it.unit_price || 0))),
+    kategori: String(it.kategori || it.stock_match?.kategori || '-').trim() || '-'
+  }));
+
+  const txData = {
+    type: txType,
+    supplier,
+    ket: d.ket || (txType === 'PEMBELIAN' ? 'Pembelian dari ' + supplier : supplier),
+    items,
+    total: totalAmount,
+    nominal: totalAmount,
+    dp: dpAmount,
+    isUtang: isUtang && dpAmount === 0,
+    isBayarNanti: isUtang && dpAmount === 0,
+    metode: dpAmount > 0 ? (d.payment_method || 'Cash') : ''
+  };
+
+  const { result, payload } = await submitTransactionToSupabase(supabase, txData, shopName);
+  const trxId = result?.id || result?.trx_id || result?.data?.id || ('TRX-' + Date.now());
+  const metodeLabel = payload.metode || (isUtang ? 'Tempo / Utang' : 'Cash');
+
+  if (isUtang) {
+    await forwardNotaToGroups(sock, botId, cfg, d, sisa === 0 ? 'Lunas - ' + metodeLabel : 'Utang | DP ' + fmtRp(dpAmount) + ' | Sisa ' + fmtRp(sisa));
+    return '✅ *Transaksi Pembelian Tersimpan via RPC process_transaction!*\n• ID: *' + trxId + '*\n• Toko: *' + shopName + '*\n• Supplier: *' + supplier + '*\n• Total: *' + fmtRp(totalAmount) + '*\n• DP: *' + fmtRp(dpAmount) + '*' + (dpAmount > 0 ? ' (' + metodeLabel + ')' : '') + '\n• Sisa Utang: *' + fmtRp(sisa) + '*';
+  }
+  await forwardNotaToGroups(sock, botId, cfg, d, 'Lunas - ' + metodeLabel);
+  return '✅ *Transaksi Tersimpan via RPC process_transaction!*\n• ID: *' + trxId + '*\n• Toko: *' + shopName + '*\n• Tipe: *' + payload.type + '*\n• Supplier/Ket: *' + supplier + '*\n• Total: *' + fmtRp(totalAmount) + '*\n• Metode: *' + metodeLabel + '*';
+}
+async function handleAdminNotaReply({ sock, botId, remoteJid, senderPhone = '', text, cfg = {} }) {
+  const cleanPhone = String(senderPhone || '').replace(/\D/g, ''), phoneJid = cleanPhone ? cleanPhone + '@s.whatsapp.net' : '';
+  let activeJid = remoteJid, draft = getNotaDraft(botId, remoteJid);
+  if (!draft && phoneJid && phoneJid !== remoteJid) { draft = getNotaDraft(botId, phoneJid); if (draft) activeJid = phoneJid; }
+  if (!draft) return { handled: false };
+  const clean = String(text || '').trim(); if (/^[!/]/.test(clean)) return { handled: false };
+  const clearAll = () => { clearNotaDraft(botId, activeJid); if (remoteJid && remoteJid !== activeJid) clearNotaDraft(botId, remoteJid); if (phoneJid && phoneJid !== activeJid) clearNotaDraft(botId, phoneJid); };
+  if (/^(?:batal|cancel|hapus\s*nota|tidak\s*jadi|0)$/i.test(clean)) { clearAll(); return { handled: true, replyText: '❌ Draft transaksi pembelian dibatalkan dan tidak disimpan ke Supabase.', source: 'nota_cancelled' }; }
+  if (/^(?:ya+|iya+|ok|oke|simpan|konfirmasi|setuju|lanjut|acc|gas)[.!?]*$/i.test(clean)) { try { const msgOk = await commitNotaToSupabase(sock, botId, cfg, draft); clearAll(); return { handled: true, replyText: msgOk, source: 'nota_committed' }; } catch (err) { return { handled: true, replyText: '⚠️ Gagal menyimpan ke Supabase: ' + err.message + '\nKetik *YA* untuk coba ulang atau *BATAL*.', source: 'nota_commit_error' }; } }
+  const updated = await applyNotaCorrection(cfg, draft, clean);
+  setNotaDraft(botId, activeJid, updated);
+  if (remoteJid && remoteJid !== activeJid) setNotaDraft(botId, remoteJid, updated);
+  if (phoneJid && phoneJid !== activeJid) setNotaDraft(botId, phoneJid, updated);
+  return { handled: true, replyText: '✏️ *Rincian Transaksi Pembelian Diperbarui:*\n\n' + formatNotaPreviewMessage(updated), source: 'nota_revised' };
+}
+module.exports = { getNotaDraft, setNotaDraft, clearNotaDraft, extractPurchaseNotaInfo, formatNotaPreviewMessage, createPurchaseDraftFromChat, applyNotaCorrection, commitNotaToSupabase, handleAdminNotaReply };
+

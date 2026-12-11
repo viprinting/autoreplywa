@@ -1,0 +1,219 @@
+const fs = require('fs');
+const path = require('path');
+const Database = require('better-sqlite3');
+
+let _db = null;
+function getDb() {
+  if (_db) return _db;
+  const candidates = [
+    path.join(process.cwd(), 'data', 'wa_bot.db'),
+    path.join(process.cwd(), 'wa_bot.db'),
+    path.join(process.cwd(), 'database.sqlite'),
+    path.join(__dirname, 'data', 'wa_bot.db'),
+    path.join(__dirname, 'wa_bot.db')
+  ];
+  const existing = candidates.find((p) => fs.existsSync(p));
+  const target = existing || path.join(process.cwd(), 'wa_auto_contacts.db');
+  _db = new Database(target);
+  _db.exec(`
+    CREATE TABLE IF NOT EXISTS wa_auto_save_settings (
+      bot_id TEXT PRIMARY KEY,
+      enabled INTEGER DEFAULT 0,
+      save_target TEXT DEFAULT 'both',
+      name_prefix TEXT DEFAULT 'Pelanggan - ',
+      skip_groups INTEGER DEFAULT 1,
+      google_email TEXT DEFAULT '',
+      sync_method TEXT DEFAULT 'apps_script',
+      google_webhook_url TEXT DEFAULT '',
+      google_client_id TEXT DEFAULT '',
+      google_client_secret TEXT DEFAULT '',
+      google_refresh_token TEXT DEFAULT '',
+      updated_at TEXT
+    );
+    CREATE TABLE IF NOT EXISTS wa_auto_saved_contacts (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      bot_id TEXT NOT NULL,
+      phone TEXT NOT NULL,
+      contact_name TEXT,
+      synced_google INTEGER DEFAULT 0,
+      created_at TEXT,
+      UNIQUE(bot_id, phone)
+    );
+  `);
+  return _db;
+}
+
+function getSettings(botId) {
+  const id = String(botId || 'bot_utama').trim();
+  const db = getDb();
+  const row = db.prepare('SELECT * FROM wa_auto_save_settings WHERE bot_id = ?').get(id);
+  if (!row) {
+    return {
+      bot_id: id,
+      enabled: false,
+      save_target: 'both',
+      name_prefix: 'Pelanggan - ',
+      skip_groups: true,
+      google_email: '',
+      sync_method: 'apps_script',
+      google_webhook_url: '',
+      google_client_id: '',
+      google_client_secret: '',
+      google_refresh_token: ''
+    };
+  }
+  return {
+    ...row,
+    enabled: Boolean(row.enabled),
+    skip_groups: Boolean(row.skip_groups)
+  };
+}
+
+function saveSettings(botId, payload = {}) {
+  const id = String(botId || 'bot_utama').trim();
+  const db = getDb();
+  const now = new Date().toISOString();
+  db.prepare(`
+    INSERT INTO wa_auto_save_settings (
+      bot_id, enabled, save_target, name_prefix, skip_groups,
+      google_email, sync_method, google_webhook_url,
+      google_client_id, google_client_secret, google_refresh_token, updated_at
+    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+    ON CONFLICT(bot_id) DO UPDATE SET
+      enabled = excluded.enabled,
+      save_target = excluded.save_target,
+      name_prefix = excluded.name_prefix,
+      skip_groups = excluded.skip_groups,
+      google_email = excluded.google_email,
+      sync_method = excluded.sync_method,
+      google_webhook_url = excluded.google_webhook_url,
+      google_client_id = excluded.google_client_id,
+      google_client_secret = excluded.google_client_secret,
+      google_refresh_token = excluded.google_refresh_token,
+      updated_at = excluded.updated_at
+  `).run(
+    id,
+    payload.enabled ? 1 : 0,
+    String(payload.save_target || 'both'),
+    String(payload.name_prefix ?? 'Pelanggan - '),
+    payload.skip_groups !== false ? 1 : 0,
+    String(payload.google_email || '').trim(),
+    String(payload.sync_method || 'apps_script'),
+    String(payload.google_webhook_url || '').trim(),
+    String(payload.google_client_id || '').trim(),
+    String(payload.google_client_secret || '').trim(),
+    String(payload.google_refresh_token || '').trim(),
+    now
+  );
+  return getSettings(id);
+}
+
+async function pushToGoogleContacts(settings, contactName, phone, botId) {
+  const method = settings.sync_method || 'apps_script';
+
+  if (method === 'apps_script') {
+    if (!settings.google_webhook_url) {
+      return { ok: false, error: 'URL Web App Google Apps Script belum diisi.' };
+    }
+    const res = await fetch(settings.google_webhook_url, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        name: contactName,
+        phone,
+        note: `Disimpan otomatis oleh Bot WA (${botId})`
+      })
+    });
+    const text = await res.text();
+    let parsed = {};
+    try { parsed = JSON.parse(text); } catch (_) {}
+    if (!res.ok || parsed.ok === false) {
+      return { ok: false, error: parsed.error || `HTTP ${res.status}` };
+    }
+    return { ok: true };
+  }
+
+  if (method === 'oauth_people_api') {
+    if (!settings.google_client_id || !settings.google_client_secret || !settings.google_refresh_token) {
+      return { ok: false, error: 'Client ID, Client Secret, atau Refresh Token Google belum lengkap.' };
+    }
+    const tokenRes = await fetch('https://oauth2.googleapis.com/token', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+      body: new URLSearchParams({
+        client_id: settings.google_client_id,
+        client_secret: settings.google_client_secret,
+        refresh_token: settings.google_refresh_token,
+        grant_type: 'refresh_token'
+      })
+    });
+    const tokenJson = await tokenRes.json();
+    if (!tokenRes.ok || !tokenJson.access_token) {
+      return { ok: false, error: tokenJson.error_description || 'Gagal menukar Refresh Token Google.' };
+    }
+
+    const formattedPhone = phone.startsWith('+') ? phone : `+${phone}`;
+    const peopleRes = await fetch('https://people.googleapis.com/v1/people:createContact', {
+      method: 'POST',
+      headers: {
+        Authorization: `Bearer ${tokenJson.access_token}`,
+        'Content-Type': 'application/json'
+      },
+      body: JSON.stringify({
+        names: [{ givenName: contactName }],
+        phoneNumbers: [{ value: formattedPhone, type: 'mobile' }],
+        biographies: [{ value: `Auto-saved from WA Bot (${botId})` }]
+      })
+    });
+    if (!peopleRes.ok) {
+      const errTxt = await peopleRes.text();
+      return { ok: false, error: `People API error: ${errTxt}` };
+    }
+    return { ok: true };
+  }
+
+  return { ok: false, error: 'Metode sinkronisasi Google tidak dikenal.' };
+}
+
+async function handleIncomingContactAutoSave({ botId, senderNumber, senderName, isGroup }) {
+  const id = String(botId || 'bot_utama').trim();
+  const settings = getSettings(id);
+  if (!settings.enabled) return { skipped: true, reason: 'disabled' };
+  if (settings.skip_groups && isGroup) return { skipped: true, reason: 'group' };
+
+  const cleanPhone = String(senderNumber || '').replace(/\D/g, '');
+  if (!cleanPhone || cleanPhone.length < 8) return { skipped: true, reason: 'invalid_phone' };
+
+  const db = getDb();
+  const exists = db
+    .prepare('SELECT id FROM wa_auto_saved_contacts WHERE bot_id = ? AND phone = ?')
+    .get(id, cleanPhone);
+  if (exists) return { skipped: true, reason: 'already_saved' };
+
+  const rawName = String(senderName || '').trim();
+  const baseName = rawName && !/^\+?\d+$/.test(rawName) ? rawName : cleanPhone;
+  const fullName = `${settings.name_prefix || ''}${baseName}`.trim();
+
+  let syncedGoogle = 0;
+  if (settings.save_target === 'both' || settings.save_target === 'google_only') {
+    const gRes = await pushToGoogleContacts(settings, fullName, cleanPhone, id).catch((e) => ({
+      ok: false,
+      error: e.message
+    }));
+    if (gRes.ok) syncedGoogle = 1;
+  }
+
+  db.prepare(`
+    INSERT OR IGNORE INTO wa_auto_saved_contacts (bot_id, phone, contact_name, synced_google, created_at)
+    VALUES (?, ?, ?, ?, ?)
+  `).run(id, cleanPhone, fullName, syncedGoogle, new Date().toISOString());
+
+  return { ok: true, phone: cleanPhone, name: fullName, syncedGoogle: Boolean(syncedGoogle) };
+}
+
+module.exports = {
+  getSettings,
+  saveSettings,
+  pushToGoogleContacts,
+  handleIncomingContactAutoSave
+};

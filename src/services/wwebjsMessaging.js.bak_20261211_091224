@@ -1,0 +1,313 @@
+const fs = require('fs');
+const path = require('path');
+const { MessageMedia } = require('whatsapp-web.js');
+
+const dbStore = require('../../database');
+const {
+  PUBLIC_DIR,
+  UPLOADS_DIR,
+  sessions,
+  trackBotSentId,
+  recordBotSentMessage
+} = require('../state');
+const { appendBotFooterIfEnabled } = require('../utils/helpers');
+const {
+  toWaWebChatId,
+  toBaileysJid,
+  sendWwebjsPayloadSafe
+} = require('./wwebjsBridge');
+
+function resolveLocalFilePath(mediaUrl) {
+  const rel = String(mediaUrl || '').replace(/^\/+/, '');
+  if (!rel) return '';
+  const candidates = [];
+  if (UPLOADS_DIR) {
+    const cleanUploadRel = rel.replace(/^uploads[\\/]+/i, '');
+    candidates.push(path.resolve(UPLOADS_DIR, cleanUploadRel));
+  }
+  if (PUBLIC_DIR) {
+    candidates.push(path.resolve(PUBLIC_DIR, rel));
+  }
+  candidates.push(path.resolve(process.cwd(), rel));
+  for (const p of candidates) {
+    try {
+      if (fs.existsSync(p) && fs.statSync(p).isFile()) return p;
+    } catch (_) {}
+  }
+  return '';
+}
+
+async function sendBotText(botId, rawTarget, text, options = {}) {
+  const session = sessions.get(botId);
+  if (!session?.client || session.status !== 'connected') {
+    throw new Error(`Sesi WhatsApp Web "${botId}" belum terhubung.`);
+  }
+
+  const cfg = options.cfg || dbStore.getAccountConfig(botId) || {};
+  const sanitizedText = String(text || '')
+    .replace(/\[SKIP_ADMIN_MODE\]/gi, '')
+    .replace(/\[?\s*Dialihkan ke Admin[^\]]*\]?/gi, '')
+    .trim();
+  if (!sanitizedText) return null;
+
+  const finalText = appendBotFooterIfEnabled(sanitizedText, cfg, {
+    isAdminContext: options.isAdminContext,
+    skipFooter: options.skipFooter
+  });
+
+  const chatId = toWaWebChatId(rawTarget);
+  if (!chatId) throw new Error('Nomor tujuan tidak valid.');
+
+  const sendOpts = {};
+  if (Array.isArray(options.mentions) && options.mentions.length > 0) {
+    sendOpts.mentions = options.mentions
+      .map((m) => toWaWebChatId(m))
+      .filter(Boolean);
+  }
+  const quotedSerialized =
+    options.quotedMsg?._wwebjsRaw?.id?._serialized || options.quotedMsg?.id?._serialized;
+  if (quotedSerialized) {
+    sendOpts.quotedMessageId = quotedSerialized;
+  }
+
+  const sent = await sendWwebjsPayloadSafe(
+    botId,
+    session.client,
+    chatId,
+    finalText,
+    sendOpts,
+    options.quotedMsg?._wwebjsRaw || null
+  );
+  const msgId = sent?.id?.id || sent?.id?._serialized || `${Date.now()}`;
+  const fakeBaileysMsg = {
+    key: { id: msgId, remoteJid: toBaileysJid(chatId), fromMe: true },
+    message: { conversation: finalText }
+  };
+
+  trackBotSentId(msgId);
+  recordBotSentMessage(botId, fakeBaileysMsg, toBaileysJid(chatId), options.targetLabel || chatId, finalText);
+  return fakeBaileysMsg;
+}
+
+async function sendBotMedia(botId, rawTarget, mediaInput = {}, options = {}) {
+  const session = sessions.get(botId);
+  if (!session?.client || session.status !== 'connected') {
+    throw new Error(`Sesi WhatsApp Web "${botId}" belum terhubung.`);
+  }
+
+  const chatId = toWaWebChatId(rawTarget);
+  if (!chatId) throw new Error('Nomor tujuan tidak valid.');
+
+  const cfg = options.cfg || dbStore.getAccountConfig(botId) || {};
+  const rawCaption = mediaInput.caption || mediaInput.text || '';
+  const caption = rawCaption
+    ? appendBotFooterIfEnabled(rawCaption, cfg, {
+        isAdminContext: options.isAdminContext,
+        skipFooter: options.skipFooter
+      })
+    : '';
+
+  const rawForwardObj =
+    mediaInput.forward?._wwebjsRaw ||
+    (typeof mediaInput.forward?.forward === 'function' ? mediaInput.forward : null);
+  if (rawForwardObj && typeof rawForwardObj.forward === 'function') {
+    await rawForwardObj.forward(chatId);
+    if (caption) {
+      await sendBotText(botId, chatId, caption, { cfg, skipFooter: true, targetLabel: options.targetLabel });
+    }
+    const msgId = `fwd_${Date.now()}`;
+    const fakeBaileysMsg = {
+      key: { id: msgId, remoteJid: toBaileysJid(chatId), fromMe: true },
+      message: { conversation: caption || '[Terusan Media]' }
+    };
+    trackBotSentId(msgId);
+    recordBotSentMessage(botId, fakeBaileysMsg, toBaileysJid(chatId), options.targetLabel || chatId, caption || '[Terusan Media]');
+    return fakeBaileysMsg;
+  }
+
+  let mediaObj = null;
+  const rawBuffer =
+    (Buffer.isBuffer(mediaInput.buffer) && mediaInput.buffer) ||
+    (Buffer.isBuffer(mediaInput.image) && mediaInput.image) ||
+    (Buffer.isBuffer(mediaInput.document) && mediaInput.document) ||
+    (Buffer.isBuffer(mediaInput.video) && mediaInput.video) ||
+    null;
+
+  const rawBase64 = String(mediaInput.base64Data || mediaInput.base64 || '')
+    .replace(/^data:[^;]+;base64,/, '')
+    .trim();
+  const defaultMime = Buffer.isBuffer(mediaInput.image)
+    ? 'image/jpeg'
+    : Buffer.isBuffer(mediaInput.document)
+      ? 'application/pdf'
+      : 'application/octet-stream';
+  const mime = String(mediaInput.mimeType || mediaInput.mimetype || defaultMime).trim();
+  const fileName = String(mediaInput.fileName || mediaInput.filename || 'lampiran').trim();
+
+  if (rawBuffer) {
+    mediaObj = new MessageMedia(mime, rawBuffer.toString('base64'), fileName);
+  } else if (rawBase64) {
+    mediaObj = new MessageMedia(mime, rawBase64, fileName);
+  } else if (mediaInput.mediaUrl || mediaInput.url) {
+    const rawUrl = String(mediaInput.mediaUrl || mediaInput.url).trim();
+    const absPath = resolveLocalFilePath(rawUrl);
+    if (absPath) {
+      mediaObj = MessageMedia.fromFilePath(absPath);
+    } else if (/^https?:\/\//i.test(rawUrl)) {
+      mediaObj = await MessageMedia.fromUrl(rawUrl, { unsafeMime: true });
+    }
+  }
+
+  if (!mediaObj) {
+    throw new Error('File media atau buffer tidak ditemukan untuk diteruskan.');
+  }
+
+  const sendOpts = {
+    caption: caption || undefined,
+    sendMediaAsDocument: Boolean(
+      mediaInput.sendAsDocument ||
+      (!/^image\//i.test(mediaObj.mimetype || mime) && !/^video\//i.test(mediaObj.mimetype || mime))
+    )
+  };
+  if (Array.isArray(options.mentions) && options.mentions.length > 0) {
+    sendOpts.mentions = options.mentions.map((m) => toWaWebChatId(m)).filter(Boolean);
+  }
+
+  const sent = await sendWwebjsPayloadSafe(botId, session.client, chatId, mediaObj, sendOpts);
+  const msgId = sent?.id?.id || sent?.id?._serialized || `${Date.now()}`;
+  const fakeBaileysMsg = {
+    key: { id: msgId, remoteJid: toBaileysJid(chatId), fromMe: true },
+    message: { conversation: caption || `[Media: ${fileName}]` }
+  };
+
+  trackBotSentId(msgId);
+  recordBotSentMessage(botId, fakeBaileysMsg, toBaileysJid(chatId), options.targetLabel || chatId, caption || `[Media: ${fileName}]`);
+  return fakeBaileysMsg;
+}
+
+async function markCustomerMessagesRead(botId, senderNumber, remoteJid) {
+  const session = sessions.get(botId);
+  if (!session?.client || session.status !== 'connected') return;
+  try {
+    const chatId = toWaWebChatId(remoteJid || senderNumber);
+    if (chatId) await session.client.sendSeen(chatId);
+  } catch (_) {}
+}
+
+function startTypingIndicator(botId, rawTarget) {
+  const session = sessions.get(botId);
+  const chatId = toWaWebChatId(rawTarget);
+  if (!session?.client || session.status !== 'connected' || !chatId) return async () => {};
+
+  let chatRef = null;
+  session.client.getChatById(chatId).then((c) => {
+    chatRef = c;
+    return c.sendStateTyping();
+  }).catch(() => {});
+
+  return async () => {
+    try {
+      if (chatRef) await chatRef.clearState();
+    } catch (_) {}
+  };
+}
+
+async function sendTypingIndicator(botId, targetJid, durationMs = 1200) {
+  const stop = startTypingIndicator(botId, targetJid);
+  await new Promise((r) => setTimeout(r, Math.min(Math.max(durationMs, 400), 4000)));
+  await stop();
+}
+
+async function listJoinedGroups(botId) {
+  const session = sessions.get(botId);
+  if (!session?.client || session.status !== 'connected') return [];
+  try {
+    const chats = await session.client.getChats();
+    return chats
+      .filter((c) => c.isGroup)
+      .map((g) => ({
+        jid: g.id._serialized,
+        subject: g.name || g.id._serialized,
+        participantsCount: Array.isArray(g.participants) ? g.participants.length : 0
+      }));
+  } catch (_) {
+    return [];
+  }
+}
+
+async function getGroupMetadataCached(botId, groupJid) {
+  const session = sessions.get(botId);
+  if (!session?.client || session.status !== 'connected') return null;
+  try {
+    const chat = await session.client.getChatById(groupJid);
+    return {
+      subject: chat?.name || groupJid,
+      participants: Array.isArray(chat?.participants) ? chat.participants : [],
+      fetchedAt: Date.now()
+    };
+  } catch (_) {
+    return null;
+  }
+}
+
+async function revokeBotMessageById(botId, targetJid, messageId) {
+  const session = sessions.get(botId);
+  if (!session?.client || session.status !== 'connected') {
+    return { ok: false, error: 'Sesi WhatsApp Web belum terhubung.' };
+  }
+  const chatId = toWaWebChatId(targetJid);
+  const delId = String(messageId || '').trim();
+  if (!chatId || !delId) {
+    return { ok: false, error: 'Target chat atau ID pesan tidak valid.' };
+  }
+  try {
+    const chat = await session.client.getChatById(chatId);
+    const msgs = await chat.fetchMessages({ limit: 40 });
+    const targetMsg = msgs.find(
+      (m) => m?.id?.id === delId || m?.id?._serialized === delId
+    );
+    if (!targetMsg) {
+      return { ok: false, error: 'Pesan tidak ditemukan dalam riwayat chat terbaru.' };
+    }
+    await targetMsg.delete(true);
+    return { ok: true };
+  } catch (err) {
+    return { ok: false, error: err?.message || 'Gagal menarik pesan WhatsApp Web.' };
+  }
+}
+
+async function syncDeviceContactsForAccount(botId) {
+  const session = sessions.get(botId);
+  if (!session?.client || session.status !== 'connected') {
+    return { ok: false, connected: false, syncedCount: 0, message: 'Sesi WhatsApp Web belum terhubung.' };
+  }
+  try {
+    const contacts = await session.client.getContacts();
+    const mapped = contacts
+      .filter((c) => c.number && c.isMyContact)
+      .map((c) => ({
+        id: `${c.number}@s.whatsapp.net`,
+        name: c.name || c.pushname || c.number
+      }));
+    let count = 0;
+    if (mapped.length > 0 && typeof dbStore.upsertSyncedContacts === 'function') {
+      count = dbStore.upsertSyncedContacts(botId, mapped);
+    }
+    return { ok: true, connected: true, syncedCount: count, message: `Berhasil menyinkronkan ${count} kontak.` };
+  } catch (err) {
+    return { ok: false, connected: true, syncedCount: 0, message: err.message };
+  }
+}
+
+module.exports = {
+  resolveLocalFilePath,
+  sendBotText,
+  sendBotMedia,
+  markCustomerMessagesRead,
+  startTypingIndicator,
+  sendTypingIndicator,
+  listJoinedGroups,
+  getGroupMetadataCached,
+  revokeBotMessageById,
+  syncDeviceContactsForAccount
+};

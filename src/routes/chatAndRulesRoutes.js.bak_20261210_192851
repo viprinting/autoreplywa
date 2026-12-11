@@ -1,0 +1,450 @@
+const express = require('express');
+const fs = require('fs');
+const path = require('path');
+const crypto = require('crypto');
+
+const dbStore = require('../../database');
+const {
+  UPLOADS_DIR,
+  sessions,
+  sentBotMessagesHistory,
+  deletedBotMessageIds
+} = require('../state');
+const { handleDashboardAdminReply } = require('../handlers/messageHandler');
+const {
+  getActiveWaService,
+  getTargetBotId,
+  buildAdminQueueList,
+  enrichLogsWithDeliveryStatus,
+  buildContactsList,
+  normalizeRuleForUi,
+  saveDashboardAdminReplyLog,
+  syncOrGetAccountGroups
+} = require('./apiHelpers');
+
+const router = express.Router();
+
+// ============================================================================
+// AUTO-REPLY RULES & UPLOAD MEDIA
+// ============================================================================
+router.get('/rules', (req, res) => {
+  const botId = getTargetBotId(req);
+  const rules = (dbStore.getRules ? dbStore.getRules(botId) : []).map(normalizeRuleForUi);
+  res.json({ ok: true, rules });
+});
+
+router.post('/rules', (req, res) => {
+  try {
+    const botId = getTargetBotId(req);
+    const body = req.body || {};
+    const rule = dbStore.createAutoReply(botId, {
+      ...body,
+      reply_text: body.reply ?? body.reply_text ?? ''
+    });
+    res.json({ ok: true, rule: normalizeRuleForUi(rule) });
+  } catch (err) {
+    res.status(400).json({ ok: false, error: err.message });
+  }
+});
+
+router.put('/rules/:ruleId', (req, res) => {
+  try {
+    const botId = getTargetBotId(req);
+    const body = req.body || {};
+    const rule = dbStore.updateAutoReply(botId, Number(req.params.ruleId), {
+      ...body,
+      reply_text: body.reply ?? body.reply_text ?? ''
+    });
+    res.json({ ok: true, rule: normalizeRuleForUi(rule) });
+  } catch (err) {
+    res.status(400).json({ ok: false, error: err.message });
+  }
+});
+
+router.delete('/rules/:ruleId', (req, res) => {
+  try {
+    const botId = getTargetBotId(req);
+    dbStore.deleteAutoReply(botId, Number(req.params.ruleId));
+    res.json({ ok: true });
+  } catch (err) {
+    res.status(400).json({ ok: false, error: err.message });
+  }
+});
+
+router.get('/accounts/:botId/auto-replies', (req, res) => {
+  const rules = (dbStore.getRules ? dbStore.getRules(req.params.botId) : []).map(normalizeRuleForUi);
+  res.json({ ok: true, rules });
+});
+
+router.post('/accounts/:botId/auto-replies', (req, res) => {
+  try {
+    const body = req.body || {};
+    const rule = dbStore.createAutoReply(req.params.botId, {
+      ...body,
+      reply_text: body.reply ?? body.reply_text ?? ''
+    });
+    res.json({ ok: true, rule: normalizeRuleForUi(rule) });
+  } catch (err) {
+    res.status(400).json({ ok: false, error: err.message });
+  }
+});
+
+router.put('/accounts/:botId/auto-replies/:ruleId', (req, res) => {
+  try {
+    const body = req.body || {};
+    const rule = dbStore.updateAutoReply(req.params.botId, Number(req.params.ruleId), {
+      ...body,
+      reply_text: body.reply ?? body.reply_text ?? ''
+    });
+    res.json({ ok: true, rule: normalizeRuleForUi(rule) });
+  } catch (err) {
+    res.status(400).json({ ok: false, error: err.message });
+  }
+});
+
+router.delete('/accounts/:botId/auto-replies/:ruleId', (req, res) => {
+  try {
+    dbStore.deleteAutoReply(req.params.botId, Number(req.params.ruleId));
+    res.json({ ok: true });
+  } catch (err) {
+    res.status(400).json({ ok: false, error: err.message });
+  }
+});
+
+router.post('/upload', (req, res) => {
+  try {
+    const { fileName, base64Data } = req.body || {};
+    if (!base64Data) {
+      return res.status(400).json({ ok: false, error: 'Data file base64 kosong.' });
+    }
+
+    fs.mkdirSync(UPLOADS_DIR, { recursive: true });
+    const rawBase64 = String(base64Data).replace(/^data:[^;]+;base64,/, '');
+    const buffer = Buffer.from(rawBase64, 'base64');
+
+    const safeExt = path.extname(String(fileName || 'file.jpg')).replace(/[^a-zA-Z0-9.]/g, '') || '.jpg';
+    const storedName = `${Date.now()}_${crypto.randomBytes(4).toString('hex')}${safeExt}`;
+    const targetPath = path.join(UPLOADS_DIR, storedName);
+
+    fs.writeFileSync(targetPath, buffer);
+    res.json({
+      ok: true,
+      mediaUrl: `/uploads/${storedName}`,
+      fileName: storedName,
+      sizeBytes: buffer.length
+    });
+  } catch (err) {
+    res.status(500).json({ ok: false, error: err.message });
+  }
+});
+
+// ============================================================================
+// KONTAK, ANTREAN TAKEOVER & GRUP
+// ============================================================================
+router.get('/contacts', (req, res) => {
+  const botId = getTargetBotId(req);
+  const contacts = buildContactsList(botId);
+  res.json({ ok: true, bot_id: botId, total: contacts.length, contacts });
+});
+
+router.post('/contacts/sync', async (req, res) => {
+  try {
+    const waService = getActiveWaService();
+    const botId = getTargetBotId(req);
+    let syncResult = { ok: false, connected: false, message: 'Fungsi sync belum tersedia.' };
+
+    if (typeof waService.syncDeviceContactsForAccount === 'function') {
+      syncResult = await waService.syncDeviceContactsForAccount(botId);
+    }
+
+    const contacts = buildContactsList(botId);
+    return res.json({
+      ok: true,
+      bot_id: botId,
+      connected: Boolean(syncResult.connected),
+      sync_message: syncResult.message || '',
+      total: contacts.length,
+      contacts
+    });
+  } catch (err) {
+    return res.status(500).json({ ok: false, error: err.message });
+  }
+});
+
+router.post(['/queue/pause', '/queue/takeover'], (req, res) => {
+  try {
+    const botId = getTargetBotId(req);
+    const { jid, phone = '', name = '', message_text = '', minutes = 60, paused = true } = req.body || {};
+    const targetJid = String(jid || '').trim();
+    if (!targetJid) {
+      return res.status(400).json({ ok: false, error: 'JID pelanggan wajib diisi.' });
+    }
+    if (paused === false) {
+      if (typeof dbStore.setHumanTakeover === 'function') {
+        dbStore.setHumanTakeover(botId, targetJid, false, 0);
+      }
+    } else if (typeof dbStore.upsertAdminQueue === 'function') {
+      const normDigits = (v) => String(v || '').replace(/@.*$/, '').replace(/\D/g, '');
+      const targetDigits = normDigits(targetJid);
+      let resolvedPhone = normDigits(phone);
+      let resolvedName = String(name || '').trim();
+      let resolvedMsg = String(message_text || '').trim();
+
+      if (typeof dbStore.getRecentLogs === 'function' && (!resolvedPhone || !resolvedName || !resolvedMsg)) {
+        const logs = dbStore.getRecentLogs(botId, 400) || [];
+        const matched = logs.find((r) => {
+          const rJid = String(r?.sender_jid || '').trim();
+          const rNum = normDigits(r?.sender_number || '');
+          return rJid === targetJid || normDigits(rJid) === targetDigits || (resolvedPhone && rNum === resolvedPhone);
+        });
+        if (matched) {
+          if (!resolvedPhone) resolvedPhone = normDigits(matched.sender_number || '');
+          if (!resolvedName) resolvedName = String(matched.sender_name || '').trim();
+          if (!resolvedMsg) resolvedMsg = String(matched.incoming || '').trim();
+        }
+      }
+
+      dbStore.upsertAdminQueue(botId, {
+        jid: targetJid,
+        phone: resolvedPhone,
+        name: resolvedName,
+        message_text: resolvedMsg,
+        paused_until: Date.now() + Math.max(1, Number(minutes) || 60) * 60 * 1000,
+        needs_reply: true
+      });
+    }
+    return res.json({ ok: true });
+  } catch (err) {
+    return res.status(400).json({ ok: false, error: err.message });
+  }
+});
+
+router.post('/queue/resume', async (req, res) => {
+  try {
+    const botId = getTargetBotId(req);
+    const { jid, all } = req.body || {};
+    const sock = sessions.get(botId)?.sock || null;
+    const msgHandler = require('../handlers/messageHandler');
+
+    if (all) {
+      const queue = buildAdminQueueList(botId);
+      for (const item of queue) {
+        if (typeof dbStore.setHumanTakeover === 'function') {
+          dbStore.setHumanTakeover(botId, item.jid, false, 0);
+        }
+        if (typeof msgHandler.revokeEscalatedGroupForwardsForCustomer === 'function') {
+          await msgHandler.revokeEscalatedGroupForwardsForCustomer(
+            sock,
+            botId,
+            item.jid,
+            item.phone || ''
+          );
+        }
+      }
+      if (typeof dbStore.resumeAdminQueue === 'function') {
+        dbStore.resumeAdminQueue(botId, { all: true });
+      }
+    } else if (jid) {
+      const targetJid = String(jid).trim();
+      if (typeof dbStore.setHumanTakeover === 'function') {
+        dbStore.setHumanTakeover(botId, targetJid, false, 0);
+      }
+      if (typeof msgHandler.revokeEscalatedGroupForwardsForCustomer === 'function') {
+        await msgHandler.revokeEscalatedGroupForwardsForCustomer(sock, botId, targetJid, '');
+      }
+    }
+
+    res.json({ ok: true });
+  } catch (err) {
+    res.status(400).json({ ok: false, error: err.message });
+  }
+});
+
+router.post('/groups/sync', async (req, res) => {
+  try {
+    const groups = await syncOrGetAccountGroups(getTargetBotId(req));
+    res.json({ ok: true, groups });
+  } catch (err) {
+    res.status(400).json({ ok: false, error: err.message });
+  }
+});
+
+router.get('/accounts/:botId/groups', async (req, res) => {
+  try {
+    const groups = await syncOrGetAccountGroups(req.params.botId);
+    res.json({ ok: true, groups });
+  } catch (err) {
+    res.status(400).json({ ok: false, error: err.message });
+  }
+});
+
+router.delete('/pending-transfers/:id', (req, res) => {
+  try {
+    const botId = getTargetBotId(req);
+    if (typeof dbStore.deletePendingTransfer === 'function') {
+      dbStore.deletePendingTransfer(botId, Number(req.params.id));
+    }
+    res.json({ ok: true });
+  } catch (err) {
+    res.status(400).json({ ok: false, error: err.message });
+  }
+});
+
+// ============================================================================
+// PENGIRIMAN PESAN LANGSUNG, REVOKE PESAN & RIWAYAT PERCAKAPAN
+// ============================================================================
+router.post('/accounts/:botId/send', async (req, res) => {
+  try {
+    const waService = getActiveWaService();
+    const { botId } = req.params;
+    const { to, target, message, mediaUrl, fileName, skipFooter = false } = req.body || {};
+    const destination = String(to || target || '').trim();
+
+    if (!destination) {
+      return res.status(400).json({ ok: false, error: 'Nomor atau JID tujuan wajib diisi.' });
+    }
+
+    const cfg = dbStore.getAccountConfig(botId) || {};
+    let sentMsg = null;
+
+    if (mediaUrl) {
+      sentMsg = await waService.sendBotMedia(
+        botId,
+        destination,
+        { mediaUrl, fileName, caption: String(message || '') },
+        { cfg, skipFooter: Boolean(skipFooter) }
+      );
+    } else {
+      sentMsg = await waService.sendBotText(botId, destination, String(message || ''), {
+        cfg,
+        skipFooter: Boolean(skipFooter)
+      });
+    }
+
+    const resolvedJid =
+      sentMsg?.key?.remoteJid ||
+      (destination.includes('@')
+        ? destination
+        : destination.replace(/\D/g, '').replace(/^0/, '62') + '@s.whatsapp.net');
+
+    await handleDashboardAdminReply({
+      botId,
+      remoteJid: resolvedJid,
+      messageText: String(message || ''),
+      sentMsg
+    });
+
+    const savedAdminLog = saveDashboardAdminReplyLog(
+      botId,
+      resolvedJid || destination,
+      String(message || ''),
+      { sender_name: req.body?.sender_name || req.body?.name || '', wa_message_id: sentMsg?.key?.id || '' }
+    );
+
+    res.json({ ok: true, messageId: sentMsg?.key?.id || null, log: savedAdminLog });
+  } catch (err) {
+    res.status(400).json({ ok: false, error: err.message });
+  }
+});
+
+router.get('/accounts/:botId/sent-messages', (req, res) => {
+  const { botId } = req.params;
+  const items = (sentBotMessagesHistory.get(botId) || []).map((item) => ({
+    id: item.id,
+    targetJid: item.targetJid,
+    targetLabel: item.targetLabel,
+    preview: item.preview,
+    sentAt: item.sentAt,
+    deleted: deletedBotMessageIds.has(item.id)
+  }));
+  res.json({ ok: true, items });
+});
+
+router.post('/accounts/:botId/revoke-message', async (req, res) => {
+  try {
+    const waService = getActiveWaService();
+    const { botId } = req.params;
+    const messageId = String(req.body?.messageId || '').trim();
+    const historyItem = (sentBotMessagesHistory.get(botId) || []).find((i) => i.id === messageId);
+    const targetJid = String(req.body?.targetJid || req.body?.jid || historyItem?.targetJid || '').trim();
+
+    if (typeof waService.revokeBotMessageById !== 'function') {
+      return res.status(400).json({ ok: false, error: 'Fitur tarik pesan tidak tersedia pada engine ini.' });
+    }
+
+    const result = waService.revokeBotMessageById.length >= 3
+      ? await waService.revokeBotMessageById(botId, targetJid, messageId)
+      : await waService.revokeBotMessageById(botId, messageId);
+
+    res.status(result.ok ? 200 : 400).json(result);
+  } catch (err) {
+    res.status(400).json({ ok: false, error: err.message });
+  }
+});
+
+router.get('/conversations/:jid', (req, res) => {
+  const botId = getTargetBotId(req);
+  const jid = decodeURIComponent(req.params.jid || '');
+  const limit = Math.min(300, Math.max(1, Number(req.query.limit) || 100));
+  const baseMessages = dbStore.getConversationMessages
+    ? dbStore.getConversationMessages(botId, jid, limit)
+    : [];
+
+  const normDigits = (v) => String(v || '').replace(/@.*$/, '').replace(/\D/g, '');
+  const targetDigits = normDigits(jid);
+  const mergedMap = new Map();
+  for (const m of Array.isArray(baseMessages) ? baseMessages : []) {
+    if (m) mergedMap.set(m.id ? `id:${m.id}` : JSON.stringify(m), m);
+  }
+
+  if (typeof dbStore.getRecentLogs === 'function' && targetDigits) {
+    const recent = dbStore.getRecentLogs(botId, 600) || [];
+    for (const r of recent) {
+      if (!r) continue;
+      const rJid = String(r.sender_jid || '').trim();
+      const rNum = normDigits(r.sender_number || '');
+      if (rJid === jid || normDigits(rJid) === targetDigits || rNum === targetDigits) {
+        mergedMap.set(r.id ? `id:${r.id}` : JSON.stringify(r), r);
+      }
+    }
+  }
+
+  const messages = enrichLogsWithDeliveryStatus(botId, Array.from(mergedMap.values()).slice(-limit));
+  res.json({ ok: true, bot_id: botId, jid, messages });
+});
+
+router.get('/accounts/:botId/chats', (req, res) => {
+  const chats = dbStore.listConversations ? dbStore.listConversations(req.params.botId) : [];
+  res.json({ ok: true, chats });
+});
+
+router.get('/accounts/:botId/chats/:jid/messages', (req, res) => {
+  const messages = dbStore.getConversationMessages
+    ? dbStore.getConversationMessages(req.params.botId, decodeURIComponent(req.params.jid), 100)
+    : [];
+  res.json({ ok: true, messages });
+});
+
+router.post('/accounts/:botId/chats/:jid/takeover', async (req, res) => {
+  try {
+    const botId = req.params.botId;
+    const jid = decodeURIComponent(req.params.jid);
+    const active = Boolean(req.body?.active);
+    const minutes = Math.max(5, Number(req.body?.minutes || 525600));
+    if (typeof dbStore.setHumanTakeover === 'function') {
+      dbStore.setHumanTakeover(botId, jid, active, minutes);
+    }
+    if (!active) {
+      const sock = sessions.get(botId)?.sock || null;
+      const msgHandler = require('../handlers/messageHandler');
+      if (typeof msgHandler.revokeEscalatedGroupForwardsForCustomer === 'function') {
+        await msgHandler.revokeEscalatedGroupForwardsForCustomer(sock, botId, jid, '');
+      }
+    }
+    res.json({ ok: true, active });
+  } catch (err) {
+    res.status(400).json({ ok: false, error: err.message });
+  }
+});
+
+module.exports = router;
