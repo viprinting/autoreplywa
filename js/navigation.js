@@ -409,3 +409,156 @@ Object.assign(window,{renderAccountSelector,focusFeatureCard,switchTab,renderFea
     initDashboardUiMode();
   }
 })();
+
+/* === WA_MOBILE_HARDWARE_BACK_HANDLER_START === */
+(function initWaMobileBackNavigation() {
+  if (window.__waMobileBackNavInitialized) return;
+  window.__waMobileBackNavInitialized = true;
+
+  let isHandlingPopState = false;
+  let ignoreNextPopState = false;
+
+  function isMobileViewport() {
+    return window.innerWidth <= 768;
+  }
+
+  function hasOpenChatThread() {
+    const state = window.AppState || {};
+    return Boolean(
+      state.openChatJid ||
+      document.documentElement.classList.contains('wa-mobile-thread-open') ||
+      document.querySelector('.wa-shell.has-open-chat')
+    );
+  }
+
+  function getActiveChatSubCard() {
+    const state = window.AppState || {};
+    return state.activeFeatureByTab?.['tab-chat'] || 'chatHistoryCard';
+  }
+
+  function pushOrReplaceViewState(viewName, extra) {
+    if (isHandlingPopState || !isMobileViewport()) return;
+    try {
+      const nextState = Object.assign({ waView: viewName }, extra || {});
+      if (window.history.state && window.history.state.waView === viewName) {
+        window.history.replaceState(nextState, '');
+      } else {
+        window.history.pushState(nextState, '');
+      }
+    } catch (_) {}
+  }
+
+  function wrapNavigationFunctions() {
+    if (typeof window.openWhatsAppChat === 'function' && !window.openWhatsAppChat.__waBackWrapped) {
+      const origOpen = window.openWhatsAppChat;
+      const wrappedOpen = function (...args) {
+        const res = origOpen.apply(this, args);
+        pushOrReplaceViewState('thread', { jid: args[0] || '' });
+        return res;
+      };
+      wrappedOpen.__waBackWrapped = true;
+      window.openWhatsAppChat = wrappedOpen;
+    }
+
+    if (typeof window.closeWhatsAppChat === 'function' && !window.closeWhatsAppChat.__waBackWrapped) {
+      const origClose = window.closeWhatsAppChat;
+      const wrappedClose = function (...args) {
+        const res = origClose.apply(this, args);
+        if (!isHandlingPopState && window.history.state?.waView === 'thread') {
+          try {
+            ignoreNextPopState = true;
+            window.history.back();
+          } catch (_) {
+            ignoreNextPopState = false;
+          }
+        }
+        return res;
+      };
+      wrappedClose.__waBackWrapped = true;
+      window.closeWhatsAppChat = wrappedClose;
+    }
+
+    if (typeof window.focusFeatureCard === 'function' && !window.focusFeatureCard.__waBackWrapped) {
+      const origFocus = window.focusFeatureCard;
+      const wrappedFocus = function (cardId, tabId, ...rest) {
+        const res = origFocus.apply(this, [cardId, tabId, ...rest]);
+        const targetTab = tabId || 'tab-chat';
+        if (targetTab === 'tab-chat') {
+          if (cardId && cardId !== 'chatHistoryCard') {
+            pushOrReplaceViewState('subtab', { cardId });
+          } else if (!isHandlingPopState && window.history.state?.waView === 'subtab') {
+            try {
+              ignoreNextPopState = true;
+              window.history.back();
+            } catch (_) {
+              ignoreNextPopState = false;
+            }
+          }
+        }
+        return res;
+      };
+      wrappedFocus.__waBackWrapped = true;
+      window.focusFeatureCard = wrappedFocus;
+    }
+
+    if (typeof window.setWaChatFilter === 'function' && !window.setWaChatFilter.__waBackWrapped) {
+      const origFilter = window.setWaChatFilter;
+      const wrappedFilter = function (filterVal, ...rest) {
+        const res = origFilter.apply(this, [filterVal, ...rest]);
+        if (filterVal && filterVal !== 'all') {
+          pushOrReplaceViewState('filter', { filterVal });
+        } else if (!isHandlingPopState && window.history.state?.waView === 'filter') {
+          try {
+            ignoreNextPopState = true;
+            window.history.back();
+          } catch (_) {
+            ignoreNextPopState = false;
+          }
+        }
+        return res;
+      };
+      wrappedFilter.__waBackWrapped = true;
+      window.setWaChatFilter = wrappedFilter;
+    }
+  }
+
+  window.addEventListener('popstate', function () {
+    if (ignoreNextPopState) {
+      ignoreNextPopState = false;
+      return;
+    }
+
+    isHandlingPopState = true;
+    try {
+      // 1. Jika sedang membuka ruang obrolan, tutup dan kembali ke daftar chat
+      if (hasOpenChatThread() && typeof window.closeWhatsAppChat === 'function') {
+        window.closeWhatsAppChat();
+        return;
+      }
+
+      // 2. Jika berada di menu Antrean, Transfer, atau Setting, kembali ke menu Chat
+      const activeCard = getActiveChatSubCard();
+      if (activeCard !== 'chatHistoryCard' && typeof window.focusFeatureCard === 'function') {
+        window.focusFeatureCard('chatHistoryCard', 'tab-chat');
+        return;
+      }
+
+      // 3. Jika sedang mengaktifkan filter selain "Semua", reset ke "Semua"
+      const currentFilter = window.AppState?.chatFilterStatus || 'all';
+      if (currentFilter !== 'all' && typeof window.setWaChatFilter === 'function') {
+        window.setWaChatFilter('all');
+        return;
+      }
+    } finally {
+      isHandlingPopState = false;
+    }
+  });
+
+  if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', wrapNavigationFunctions);
+  } else {
+    wrapNavigationFunctions();
+  }
+  window.addEventListener('load', wrapNavigationFunctions);
+})();
+/* === WA_MOBILE_HARDWARE_BACK_HANDLER_END === */
