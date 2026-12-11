@@ -1894,7 +1894,7 @@ html.ui-mode-basic #groupedChatList .wa-shell {
 
   html.wa-mobile-thread-open #chatHistoryCard > .card-header,
   html.wa-mobile-thread-open #chatSyncProgressBox,
-  html.wa-mobile-thread-open #basicChatSubnavBar {
+  html.wa-mobile-thread-open html.ui-mode-basic #basicChatSubnavBar {
     display: none !important;
   }
 
@@ -2079,7 +2079,7 @@ html.ui-mode-basic #groupedChatList .wa-shell {
     max-width: 1440px !important;
   }
 
-  #basicChatSubnavBar {
+  html.ui-mode-basic #basicChatSubnavBar {
     display: flex !important;
     align-items: center;
     gap: 8px;
@@ -2091,7 +2091,7 @@ html.ui-mode-basic #groupedChatList .wa-shell {
     box-shadow: 0 1px 3px rgba(15, 23, 42, 0.04);
   }
 
-  #basicChatSubnavBar .basic-subnav-btn {
+  html.ui-mode-basic #basicChatSubnavBar .basic-subnav-btn {
     display: inline-flex;
     align-items: center;
     gap: 7px;
@@ -2105,11 +2105,11 @@ html.ui-mode-basic #groupedChatList .wa-shell {
     font-weight: 600;
   }
 
-  #basicChatSubnavBar .basic-subnav-btn:hover {
+  html.ui-mode-basic #basicChatSubnavBar .basic-subnav-btn:hover {
     background: #f1f5f9;
   }
 
-  #basicChatSubnavBar .basic-subnav-btn.active {
+  html.ui-mode-basic #basicChatSubnavBar .basic-subnav-btn.active {
     background: #d9fdd3 !important;
     border-color: #bbf7d0 !important;
     color: #008069 !important;
@@ -2196,7 +2196,7 @@ html.ui-mode-basic #groupedChatList .wa-shell {
   }
 
   /* Bottom Navigation Bar Persis WhatsApp Android */
-  #basicChatSubnavBar {
+  html.ui-mode-basic #basicChatSubnavBar {
     position: fixed !important;
     left: 0 !important;
     right: 0 !important;
@@ -2216,11 +2216,11 @@ html.ui-mode-basic #groupedChatList .wa-shell {
     box-shadow: 0 -1px 6px rgba(15, 23, 42, 0.04) !important;
   }
 
-  html.wa-mobile-thread-open #basicChatSubnavBar {
+  html.wa-mobile-thread-open html.ui-mode-basic #basicChatSubnavBar {
     display: none !important;
   }
 
-  #basicChatSubnavBar .basic-subnav-btn {
+  html.ui-mode-basic #basicChatSubnavBar .basic-subnav-btn {
     flex-direction: column !important;
     justify-content: center !important;
     align-items: center !important;
@@ -2236,25 +2236,25 @@ html.ui-mode-basic #groupedChatList .wa-shell {
     box-shadow: none !important;
   }
 
-  #basicChatSubnavBar .basic-subnav-btn .wa-nav-icon-wrap {
+  html.ui-mode-basic #basicChatSubnavBar .basic-subnav-btn .wa-nav-icon-wrap {
     width: 56px;
     height: 30px;
     border-radius: 999px;
     color: #54656f;
   }
 
-  #basicChatSubnavBar .basic-subnav-btn.active {
+  html.ui-mode-basic #basicChatSubnavBar .basic-subnav-btn.active {
     background: transparent !important;
     color: #111b21 !important;
     font-weight: 700 !important;
   }
 
-  #basicChatSubnavBar .basic-subnav-btn.active .wa-nav-icon-wrap {
+  html.ui-mode-basic #basicChatSubnavBar .basic-subnav-btn.active .wa-nav-icon-wrap {
     background: #d9fdd3 !important;
     color: #008069 !important;
   }
 
-  #basicChatSubnavBar .wa-nav-badge {
+  html.ui-mode-basic #basicChatSubnavBar .wa-nav-badge {
     position: absolute;
     top: -3px;
     right: 6px;
@@ -2265,7 +2265,7 @@ html.ui-mode-basic #groupedChatList .wa-shell {
     border: 1.5px solid #ffffff;
   }
 
-  #basicChatSubnavBar .wa-nav-label {
+  html.ui-mode-basic #basicChatSubnavBar .wa-nav-label {
     display: block;
     line-height: 1.1;
     white-space: nowrap;
@@ -4375,3 +4375,407 @@ html:not(.ui-mode-basic) textarea {
   }
 }
 /* === DASHBOARD_LAYOUT_POLISH_V2_END === */
+
+/* Sembunyikan bar tab Chat, Antrean, & Transfer di Mode Pro */
+html:not(.ui-mode-basic) #basicChatSubnavBar {
+  display: none !important;
+}
+
+/* === DASHBOARD_PRO_VISUAL_POLISH_V3_START === */
+/* 1. Grid form adaptif: 4 item menjadi 2x2, 3/6 item menjadi 3 kolom sejajar */
+@media (min-width: 901px) {
+  html:not(.ui-mode-basic) .form-grid:has(> .form-group:nth-child(2):last-child),
+  html:not(.ui-mode-basic) .form-grid:has(> .form-group:nth-child(4):last-child) {
+    grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+  }
+
+  html:not(.ui-mode-basic) .form-grid:has(> .form-group:nth-child(3):last-child),
+  html:not(.ui-mode-basic) .form-grid:has(> .form-group:nth-child(5):last-child),
+  html:not(.ui-mode-basic) .form-grid:has(> .form-group:nth-child(6):last-child) {
+    grid-template-columns: repeat(3, minmax(0, 1fr)) !important;
+  }
+}
+
+/* 2. Tingkatkan kontras badge status Server Laptop di topbar Mode Pro */
+html:not(.ui-mode-basic) .pro-server-pill {
+  background: #f8fafc !important;
+  border: 1px solid #cbd5e1 !important;
+  padding: 4px 12px !important;
+}
+
+html:not(.ui-mode-basic) .pro-server-pill #serverConnBadge {
+  font-weight: 700 !important;
+  font-size: 0.76rem !important;
+}
+
+html:not(.ui-mode-basic) .pro-server-pill #serverConnBadge[style*="#4ade80"],
+html:not(.ui-mode-basic) .pro-server-pill #serverConnBadge[style*="#22c55e"],
+html:not(.ui-mode-basic) .pro-server-pill #serverConnBadge[style*="74, 222, 128"],
+html:not(.ui-mode-basic) .pro-server-pill #serverConnBadge[style*="34, 197, 94"] {
+  color: #15803d !important;
+}
+
+html:not(.ui-mode-basic) .pro-server-pill #serverConnBadge[style*="#fbbf24"],
+html:not(.ui-mode-basic) .pro-server-pill #serverConnBadge[style*="251, 191, 36"] {
+  color: #b45309 !important;
+}
+
+html:not(.ui-mode-basic) .pro-server-pill #serverConnBadge[style*="#f87171"],
+html:not(.ui-mode-basic) .pro-server-pill #serverConnBadge[style*="248, 113, 113"] {
+  color: #b91c1c !important;
+}
+
+/* 3. Rapikan tinggi item sidebar kiri Mode Pro agar seluruh menu muat nyaman */
+@media (min-width: 901px) {
+  html:not(.ui-mode-basic) .fonnte-sidebar-brand {
+    padding: 13px 15px 11px !important;
+  }
+
+  html:not(.ui-mode-basic) .fonnte-device-card {
+    margin: 9px 12px 4px !important;
+    padding: 9px 11px !important;
+  }
+
+  html:not(.ui-mode-basic) .fonnte-nav-scroll {
+    padding: 4px 10px 14px !important;
+  }
+
+  html:not(.ui-mode-basic) .fonnte-nav-group {
+    padding: 9px 10px 4px !important;
+  }
+
+  html:not(.ui-mode-basic) .fonnte-nav-item {
+    padding: 6px 10px !important;
+    min-height: 32px !important;
+    font-size: 0.8rem !important;
+  }
+}
+
+/* 4. Seragamkan tampilan bar Export/Import, info-banner, dan badge variabel */
+html:not(.ui-mode-basic) .store-backup-bar {
+  background: #ffffff !important;
+  border: 1px solid #e2e8f0 !important;
+  border-radius: 14px !important;
+  padding: 14px 20px !important;
+  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.03) !important;
+}
+
+html:not(.ui-mode-basic) .info-banner {
+  background: #f8fafc !important;
+  border: 1px solid #e2e8f0 !important;
+  border-left: 3px solid #0284c7 !important;
+  color: #334155 !important;
+  padding: 11px 14px !important;
+  border-radius: 10px !important;
+  font-size: 0.82rem !important;
+  line-height: 1.55 !important;
+}
+
+html:not(.ui-mode-basic) .info-banner code,
+html:not(.ui-mode-basic) label code {
+  background: #f1f5f9;
+  color: #0369a1;
+  border: 1px solid #e2e8f0;
+  padding: 1px 6px;
+  border-radius: 5px;
+  font-size: 0.74rem;
+  font-weight: 600;
+}
+
+html:not(.ui-mode-basic) .form-group > label:not(.switch-wrap) {
+  font-size: 0.8rem !important;
+  font-weight: 600 !important;
+  color: #334155 !important;
+  margin-bottom: 6px !important;
+  display: flex !important;
+  align-items: center !important;
+  flex-wrap: wrap !important;
+  gap: 5px !important;
+}
+
+html:not(.ui-mode-basic) input[type="text"],
+html:not(.ui-mode-basic) input[type="number"],
+html:not(.ui-mode-basic) input[type="url"],
+html:not(.ui-mode-basic) input[type="password"],
+html:not(.ui-mode-basic) input[type="email"],
+html:not(.ui-mode-basic) input[type="time"],
+html:not(.ui-mode-basic) select {
+  min-height: 39px !important;
+  border-color: #cbd5e1 !important;
+  border-radius: 9px !important;
+  font-size: 0.86rem !important;
+}
+/* === DASHBOARD_PRO_VISUAL_POLISH_V3_END === */
+
+/* === PRO_MODE_INBOX_CHAT_POLISH_START === */
+html:not(.ui-mode-basic) .tab-nav,
+html:not(.ui-mode-basic) .feature-sidebar {
+  display: none !important;
+}
+
+html:not(.ui-mode-basic) .container {
+  margin-left: 264px !important;
+  width: calc(100% - 264px) !important;
+  max-width: none !important;
+  padding: 18px 24px 28px !important;
+}
+
+html:not(.ui-mode-basic) .dashboard-grid {
+  display: block !important;
+  width: 100% !important;
+}
+
+html:not(.ui-mode-basic) .dashboard-grid > main {
+  width: 100% !important;
+  max-width: 100% !important;
+}
+
+html:not(.ui-mode-basic) #tab-chat #chatHistoryCard {
+  padding: 0 !important;
+  background: transparent !important;
+  border: none !important;
+  box-shadow: none !important;
+  margin-bottom: 0 !important;
+}
+
+html:not(.ui-mode-basic) #tab-chat .wa-shell {
+  height: calc(100vh - 205px) !important;
+  max-height: 760px !important;
+  min-height: 520px !important;
+  border-radius: 14px !important;
+  border: 1px solid #e2e8f0 !important;
+  background: #ffffff !important;
+  box-shadow: 0 4px 20px rgba(15, 23, 42, 0.05) !important;
+  overflow: hidden !important;
+}
+
+html:not(.ui-mode-basic) #tab-chat .wa-sidebar {
+  width: 340px !important;
+  min-width: 310px !important;
+  max-width: 360px !important;
+  background: #ffffff !important;
+  border-right: 1px solid #e2e8f0 !important;
+}
+
+html:not(.ui-mode-basic) #tab-chat .wa-sidebar-top {
+  background: #f8fafc !important;
+  padding: 12px 14px !important;
+  border-bottom: 1px solid #e2e8f0 !important;
+  gap: 10px !important;
+}
+
+html:not(.ui-mode-basic) #tab-chat .wa-brand-header,
+html:not(.ui-mode-basic) #tab-chat .wa-mobile-fab {
+  display: none !important;
+}
+
+html:not(.ui-mode-basic) #tab-chat .wa-search-box {
+  background: #ffffff !important;
+  border: 1px solid #cbd5e1 !important;
+  border-radius: 10px !important;
+  height: 38px !important;
+}
+
+html:not(.ui-mode-basic) #tab-chat .wa-search-box:focus-within {
+  border-color: #10b981 !important;
+  box-shadow: 0 0 0 3px rgba(16, 185, 129, 0.12) !important;
+}
+
+html:not(.ui-mode-basic) #tab-chat .wa-filter-chips {
+  gap: 6px !important;
+}
+
+html:not(.ui-mode-basic) #tab-chat .wa-chip {
+  background: #ffffff !important;
+  border: 1px solid #e2e8f0 !important;
+  color: #475569 !important;
+  font-size: 0.75rem !important;
+  padding: 4px 11px !important;
+}
+
+html:not(.ui-mode-basic) #tab-chat .wa-chip.active {
+  background: #0f172a !important;
+  border-color: #0f172a !important;
+  color: #ffffff !important;
+}
+
+html:not(.ui-mode-basic) #tab-chat .wa-chat-row {
+  padding: 12px 14px !important;
+  border-bottom: 1px solid #f1f5f9 !important;
+}
+
+html:not(.ui-mode-basic) #tab-chat .wa-chat-row.is-active {
+  background: #f0fdf4 !important;
+  box-shadow: inset 3px 0 0 #10b981;
+}
+
+html:not(.ui-mode-basic) #tab-chat .wa-main-pane {
+  background: #f4f1ea !important;
+}
+
+html:not(.ui-mode-basic) #tab-chat .wa-empty-state {
+  background: linear-gradient(180deg, #f8fafc 0%, #f1f5f9 100%) !important;
+  border-bottom: none !important;
+  padding: 36px 24px !important;
+}
+
+html:not(.ui-mode-basic) #tab-chat .wa-empty-state h4 {
+  font-size: 1.12rem !important;
+  font-weight: 700 !important;
+  color: #0f172a !important;
+}
+
+html:not(.ui-mode-basic) #tab-chat .wa-empty-state button {
+  background: #0f172a !important;
+  color: #ffffff !important;
+  border: none !important;
+  border-radius: 9px !important;
+  padding: 8px 16px !important;
+  font-size: 0.82rem !important;
+}
+
+html:not(.ui-mode-basic) #tab-chat .wa-empty-state button:hover {
+  background: #1e293b !important;
+}
+
+html:not(.ui-mode-basic) #tab-chat .wa-chat-header {
+  background: #ffffff !important;
+  border-bottom: 1px solid #e2e8f0 !important;
+  padding: 11px 16px !important;
+}
+
+html:not(.ui-mode-basic) #tab-chat .wa-composer-bar {
+  background: #f8fafc !important;
+  border-top: 1px solid #e2e8f0 !important;
+  padding: 10px 14px !important;
+}
+
+@media (max-width: 960px) {
+  html:not(.ui-mode-basic) .container {
+    margin-left: 0 !important;
+    width: 100% !important;
+    padding: 12px !important;
+  }
+  html:not(.ui-mode-basic) .server-bar {
+    margin-left: 0 !important;
+    width: 100% !important;
+  }
+  html:not(.ui-mode-basic) .fonnte-mobile-menu-btn {
+    display: inline-flex !important;
+  }
+  html:not(.ui-mode-basic) .fonnte-sidebar {
+    transform: translateX(-100%);
+  }
+  html.fonnte-sidebar-open:not(.ui-mode-basic) .fonnte-sidebar {
+    transform: translateX(0);
+  }
+}
+/* === PRO_MODE_INBOX_CHAT_POLISH_END === */
+
+/* === LOCK_VIEWPORT_NO_OUTER_SCROLL_PRO_AND_ZOOM === */
+html,
+body {
+  height: 100dvh !important;
+  max-height: 100dvh !important;
+  width: 100% !important;
+  max-width: 100% !important;
+  overflow: hidden !important;
+}
+
+html:not(.auth-gate-pending) body {
+  display: flex !important;
+  flex-direction: column !important;
+}
+
+html:not(.ui-mode-basic) .server-bar {
+  flex-shrink: 0 !important;
+}
+
+html:not(.ui-mode-basic) .container {
+  flex: 1 1 auto !important;
+  min-height: 0 !important;
+  height: auto !important;
+  overflow-x: hidden !important;
+  overflow-y: auto !important;
+  padding-bottom: 16px !important;
+}
+
+/* Tarik penuh kolom chat sampai mentok ke bawah layar (0px space bawah) */
+html.wa-chat-view-active .container,
+html:not(.ui-mode-basic):has(#tab-chat:not(.hidden)) .container {
+  display: flex !important;
+  flex-direction: column !important;
+  overflow: hidden !important;
+  padding-top: 12px !important;
+  padding-bottom: 0 !important;
+}
+
+html.wa-chat-view-active #dashboardSection,
+html.wa-chat-view-active .dashboard-grid,
+html.wa-chat-view-active .dashboard-grid > main,
+html.wa-chat-view-active #tab-chat,
+html:not(.ui-mode-basic):has(#tab-chat:not(.hidden)) #dashboardSection,
+html:not(.ui-mode-basic):has(#tab-chat:not(.hidden)) .dashboard-grid,
+html:not(.ui-mode-basic):has(#tab-chat:not(.hidden)) .dashboard-grid > main,
+html:not(.ui-mode-basic):has(#tab-chat:not(.hidden)) #tab-chat {
+  flex: 1 1 0% !important;
+  min-height: 0 !important;
+  height: 100% !important;
+  display: flex !important;
+  flex-direction: column !important;
+  margin-bottom: 0 !important;
+  padding-bottom: 0 !important;
+  overflow: hidden !important;
+}
+
+html.wa-chat-view-active #chatHistoryCard,
+html.wa-chat-view-active #chatHistoryCard.card,
+html:not(.ui-mode-basic):has(#tab-chat:not(.hidden)) #chatHistoryCard,
+html:not(.ui-mode-basic):has(#tab-chat:not(.hidden)) #chatHistoryCard.card {
+  flex: 1 1 0% !important;
+  min-height: 0 !important;
+  height: 100% !important;
+  display: flex !important;
+  flex-direction: column !important;
+  margin-bottom: 0 !important;
+  padding-bottom: 0 !important;
+  overflow: hidden !important;
+}
+
+html:not(.ui-mode-basic) #tab-chat #chatHistoryCard > *:not(#groupedChatList) {
+  flex-shrink: 0 !important;
+}
+
+html.wa-chat-view-active #groupedChatList,
+html:not(.ui-mode-basic):has(#tab-chat:not(.hidden)) #groupedChatList,
+html:not(.ui-mode-basic) #tab-chat #chatHistoryCard #groupedChatList {
+  flex: 1 1 0% !important;
+  min-height: 0 !important;
+  height: 100% !important;
+  display: flex !important;
+  flex-direction: column !important;
+  margin-bottom: 0 !important;
+  padding-bottom: 0 !important;
+  overflow: hidden !important;
+}
+
+html.wa-chat-view-active #groupedChatList .wa-shell,
+html:not(.ui-mode-basic):has(#tab-chat:not(.hidden)) #groupedChatList .wa-shell,
+html:not(.ui-mode-basic) #tab-chat #chatHistoryCard #groupedChatList .wa-shell {
+  flex: 1 1 0% !important;
+  min-height: 0 !important;
+  height: 100% !important;
+  max-height: none !important;
+  min-width: 0 !important;
+  max-width: 100% !important;
+  margin-bottom: 0 !important;
+  border-bottom-left-radius: 0 !important;
+  border-bottom-right-radius: 0 !important;
+}
+
+@media (max-width: 768px) {
+  html:not(.ui-mode-basic).wa-chat-view-active .container,
+  html:not(.ui-mode-basic):has(#tab-chat:not(.hidden)) .container {
+    padding: 8px 10px 0 !important;
+  }
+}

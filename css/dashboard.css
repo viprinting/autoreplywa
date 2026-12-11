@@ -4506,3 +4506,269 @@ html:not(.ui-mode-basic) select {
   font-size: 0.86rem !important;
 }
 /* === DASHBOARD_PRO_VISUAL_POLISH_V3_END === */
+
+/* === PRO_MODE_INBOX_CHAT_POLISH_START === */
+html:not(.ui-mode-basic) .tab-nav,
+html:not(.ui-mode-basic) .feature-sidebar {
+  display: none !important;
+}
+
+html:not(.ui-mode-basic) .container {
+  margin-left: 264px !important;
+  width: calc(100% - 264px) !important;
+  max-width: none !important;
+  padding: 18px 24px 28px !important;
+}
+
+html:not(.ui-mode-basic) .dashboard-grid {
+  display: block !important;
+  width: 100% !important;
+}
+
+html:not(.ui-mode-basic) .dashboard-grid > main {
+  width: 100% !important;
+  max-width: 100% !important;
+}
+
+html:not(.ui-mode-basic) #tab-chat #chatHistoryCard {
+  padding: 0 !important;
+  background: transparent !important;
+  border: none !important;
+  box-shadow: none !important;
+  margin-bottom: 0 !important;
+}
+
+html:not(.ui-mode-basic) #tab-chat .wa-shell {
+  height: calc(100vh - 205px) !important;
+  max-height: 760px !important;
+  min-height: 520px !important;
+  border-radius: 14px !important;
+  border: 1px solid #e2e8f0 !important;
+  background: #ffffff !important;
+  box-shadow: 0 4px 20px rgba(15, 23, 42, 0.05) !important;
+  overflow: hidden !important;
+}
+
+html:not(.ui-mode-basic) #tab-chat .wa-sidebar {
+  width: 340px !important;
+  min-width: 310px !important;
+  max-width: 360px !important;
+  background: #ffffff !important;
+  border-right: 1px solid #e2e8f0 !important;
+}
+
+html:not(.ui-mode-basic) #tab-chat .wa-sidebar-top {
+  background: #f8fafc !important;
+  padding: 12px 14px !important;
+  border-bottom: 1px solid #e2e8f0 !important;
+  gap: 10px !important;
+}
+
+html:not(.ui-mode-basic) #tab-chat .wa-brand-header,
+html:not(.ui-mode-basic) #tab-chat .wa-mobile-fab {
+  display: none !important;
+}
+
+html:not(.ui-mode-basic) #tab-chat .wa-search-box {
+  background: #ffffff !important;
+  border: 1px solid #cbd5e1 !important;
+  border-radius: 10px !important;
+  height: 38px !important;
+}
+
+html:not(.ui-mode-basic) #tab-chat .wa-search-box:focus-within {
+  border-color: #10b981 !important;
+  box-shadow: 0 0 0 3px rgba(16, 185, 129, 0.12) !important;
+}
+
+html:not(.ui-mode-basic) #tab-chat .wa-filter-chips {
+  gap: 6px !important;
+}
+
+html:not(.ui-mode-basic) #tab-chat .wa-chip {
+  background: #ffffff !important;
+  border: 1px solid #e2e8f0 !important;
+  color: #475569 !important;
+  font-size: 0.75rem !important;
+  padding: 4px 11px !important;
+}
+
+html:not(.ui-mode-basic) #tab-chat .wa-chip.active {
+  background: #0f172a !important;
+  border-color: #0f172a !important;
+  color: #ffffff !important;
+}
+
+html:not(.ui-mode-basic) #tab-chat .wa-chat-row {
+  padding: 12px 14px !important;
+  border-bottom: 1px solid #f1f5f9 !important;
+}
+
+html:not(.ui-mode-basic) #tab-chat .wa-chat-row.is-active {
+  background: #f0fdf4 !important;
+  box-shadow: inset 3px 0 0 #10b981;
+}
+
+html:not(.ui-mode-basic) #tab-chat .wa-main-pane {
+  background: #f4f1ea !important;
+}
+
+html:not(.ui-mode-basic) #tab-chat .wa-empty-state {
+  background: linear-gradient(180deg, #f8fafc 0%, #f1f5f9 100%) !important;
+  border-bottom: none !important;
+  padding: 36px 24px !important;
+}
+
+html:not(.ui-mode-basic) #tab-chat .wa-empty-state h4 {
+  font-size: 1.12rem !important;
+  font-weight: 700 !important;
+  color: #0f172a !important;
+}
+
+html:not(.ui-mode-basic) #tab-chat .wa-empty-state button {
+  background: #0f172a !important;
+  color: #ffffff !important;
+  border: none !important;
+  border-radius: 9px !important;
+  padding: 8px 16px !important;
+  font-size: 0.82rem !important;
+}
+
+html:not(.ui-mode-basic) #tab-chat .wa-empty-state button:hover {
+  background: #1e293b !important;
+}
+
+html:not(.ui-mode-basic) #tab-chat .wa-chat-header {
+  background: #ffffff !important;
+  border-bottom: 1px solid #e2e8f0 !important;
+  padding: 11px 16px !important;
+}
+
+html:not(.ui-mode-basic) #tab-chat .wa-composer-bar {
+  background: #f8fafc !important;
+  border-top: 1px solid #e2e8f0 !important;
+  padding: 10px 14px !important;
+}
+
+@media (max-width: 960px) {
+  html:not(.ui-mode-basic) .container {
+    margin-left: 0 !important;
+    width: 100% !important;
+    padding: 12px !important;
+  }
+  html:not(.ui-mode-basic) .server-bar {
+    margin-left: 0 !important;
+    width: 100% !important;
+  }
+  html:not(.ui-mode-basic) .fonnte-mobile-menu-btn {
+    display: inline-flex !important;
+  }
+  html:not(.ui-mode-basic) .fonnte-sidebar {
+    transform: translateX(-100%);
+  }
+  html.fonnte-sidebar-open:not(.ui-mode-basic) .fonnte-sidebar {
+    transform: translateX(0);
+  }
+}
+/* === PRO_MODE_INBOX_CHAT_POLISH_END === */
+
+/* === LOCK_VIEWPORT_NO_OUTER_SCROLL_PRO_AND_ZOOM === */
+.hidden {
+  display: none !important;
+}
+
+html,
+body {
+  height: 100dvh !important;
+  max-height: 100dvh !important;
+  min-height: 0 !important;
+  width: 100% !important;
+  max-width: 100% !important;
+  overflow: hidden !important;
+}
+
+html:not(.auth-gate-pending) body {
+  display: flex !important;
+  flex-direction: column !important;
+}
+
+html:not(.ui-mode-basic) .server-bar {
+  flex: 0 0 auto !important;
+}
+
+html:not(.ui-mode-basic) .container {
+  flex: 1 1 0% !important;
+  min-height: 0 !important;
+  height: auto !important;
+  overflow-x: hidden !important;
+  overflow-y: auto !important;
+  padding-bottom: 16px !important;
+}
+
+/* Kunci tinggi penuh kolom chat dengan Flexbox murni (aman untuk .hidden & konsisten di semua zoom) */
+html.wa-chat-view-active:not(.ui-mode-basic) .container {
+  display: flex !important;
+  flex-direction: column !important;
+  overflow: hidden !important;
+  padding-top: 14px !important;
+  padding-bottom: 14px !important;
+}
+
+html.wa-chat-view-active:not(.ui-mode-basic) #dashboardSection:not(.hidden),
+html.wa-chat-view-active:not(.ui-mode-basic) .dashboard-grid:not(.hidden),
+html.wa-chat-view-active:not(.ui-mode-basic) .dashboard-grid > main:not(.hidden),
+html.wa-chat-view-active:not(.ui-mode-basic) #tab-chat:not(.hidden) {
+  flex: 1 1 0% !important;
+  min-height: 0 !important;
+  height: auto !important;
+  max-height: none !important;
+  display: flex !important;
+  flex-direction: column !important;
+  margin-bottom: 0 !important;
+  padding-bottom: 0 !important;
+  overflow: hidden !important;
+}
+
+html.wa-chat-view-active:not(.ui-mode-basic) #tab-chat:not(.hidden) #chatHistoryCard:not(.hidden) {
+  flex: 1 1 0% !important;
+  min-height: 0 !important;
+  height: auto !important;
+  max-height: none !important;
+  display: flex !important;
+  flex-direction: column !important;
+  margin-bottom: 0 !important;
+  padding-bottom: 0 !important;
+  overflow: hidden !important;
+}
+
+html.wa-chat-view-active:not(.ui-mode-basic) #tab-chat:not(.hidden) #chatHistoryCard:not(.hidden) > *:not(#groupedChatList) {
+  flex: 0 0 auto !important;
+}
+
+html.wa-chat-view-active:not(.ui-mode-basic) #tab-chat:not(.hidden) #groupedChatList:not(.hidden) {
+  flex: 1 1 0% !important;
+  min-height: 0 !important;
+  height: auto !important;
+  max-height: none !important;
+  display: flex !important;
+  flex-direction: column !important;
+  margin-bottom: 0 !important;
+  padding-bottom: 0 !important;
+  overflow: hidden !important;
+}
+
+html.wa-chat-view-active:not(.ui-mode-basic) #tab-chat:not(.hidden) #groupedChatList .wa-shell {
+  flex: 1 1 0% !important;
+  min-height: 0 !important;
+  height: auto !important;
+  max-height: none !important;
+  min-width: 0 !important;
+  max-width: 100% !important;
+  margin-bottom: 0 !important;
+}
+
+@media (max-width: 768px) {
+  html.wa-chat-view-active:not(.ui-mode-basic) .container {
+    padding: 8px 10px 8px !important;
+  }
+}

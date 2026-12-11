@@ -695,6 +695,109 @@
     }
   </style>
   <!-- BASIC_HEADER_POLISH_END -->
+
+<style id="wa-viewport-zoom-fix">
+/* === LOCK_VIEWPORT_NO_OUTER_SCROLL_PRO_AND_ZOOM === */
+.hidden {
+  display: none !important;
+}
+
+html,
+body {
+  height: 100dvh !important;
+  max-height: 100dvh !important;
+  min-height: 0 !important;
+  width: 100% !important;
+  max-width: 100% !important;
+  overflow: hidden !important;
+}
+
+html:not(.auth-gate-pending) body {
+  display: flex !important;
+  flex-direction: column !important;
+}
+
+html:not(.ui-mode-basic) .server-bar {
+  flex: 0 0 auto !important;
+}
+
+html:not(.ui-mode-basic) .container {
+  flex: 1 1 0% !important;
+  min-height: 0 !important;
+  height: auto !important;
+  overflow-x: hidden !important;
+  overflow-y: auto !important;
+  padding-bottom: 16px !important;
+}
+
+/* Kunci tinggi penuh kolom chat dengan Flexbox murni (aman untuk .hidden & konsisten di semua zoom) */
+html.wa-chat-view-active:not(.ui-mode-basic) .container {
+  display: flex !important;
+  flex-direction: column !important;
+  overflow: hidden !important;
+  padding-top: 14px !important;
+  padding-bottom: 14px !important;
+}
+
+html.wa-chat-view-active:not(.ui-mode-basic) #dashboardSection:not(.hidden),
+html.wa-chat-view-active:not(.ui-mode-basic) .dashboard-grid:not(.hidden),
+html.wa-chat-view-active:not(.ui-mode-basic) .dashboard-grid > main:not(.hidden),
+html.wa-chat-view-active:not(.ui-mode-basic) #tab-chat:not(.hidden) {
+  flex: 1 1 0% !important;
+  min-height: 0 !important;
+  height: auto !important;
+  max-height: none !important;
+  display: flex !important;
+  flex-direction: column !important;
+  margin-bottom: 0 !important;
+  padding-bottom: 0 !important;
+  overflow: hidden !important;
+}
+
+html.wa-chat-view-active:not(.ui-mode-basic) #tab-chat:not(.hidden) #chatHistoryCard:not(.hidden) {
+  flex: 1 1 0% !important;
+  min-height: 0 !important;
+  height: auto !important;
+  max-height: none !important;
+  display: flex !important;
+  flex-direction: column !important;
+  margin-bottom: 0 !important;
+  padding-bottom: 0 !important;
+  overflow: hidden !important;
+}
+
+html.wa-chat-view-active:not(.ui-mode-basic) #tab-chat:not(.hidden) #chatHistoryCard:not(.hidden) > *:not(#groupedChatList) {
+  flex: 0 0 auto !important;
+}
+
+html.wa-chat-view-active:not(.ui-mode-basic) #tab-chat:not(.hidden) #groupedChatList:not(.hidden) {
+  flex: 1 1 0% !important;
+  min-height: 0 !important;
+  height: auto !important;
+  max-height: none !important;
+  display: flex !important;
+  flex-direction: column !important;
+  margin-bottom: 0 !important;
+  padding-bottom: 0 !important;
+  overflow: hidden !important;
+}
+
+html.wa-chat-view-active:not(.ui-mode-basic) #tab-chat:not(.hidden) #groupedChatList .wa-shell {
+  flex: 1 1 0% !important;
+  min-height: 0 !important;
+  height: auto !important;
+  max-height: none !important;
+  min-width: 0 !important;
+  max-width: 100% !important;
+  margin-bottom: 0 !important;
+}
+
+@media (max-width: 768px) {
+  html.wa-chat-view-active:not(.ui-mode-basic) .container {
+    padding: 8px 10px 8px !important;
+  }
+}
+</style>
 </head>
 <body>
 
