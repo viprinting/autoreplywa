@@ -859,21 +859,38 @@ function ensureBasicChatSubnavBar(chatCount, queueCount, transferCount) {
   const tCount = typeof transferCount === 'number' ? transferCount : Number(state._lastTransferCountBadge || 0);
   const activeCard = state.activeFeatureByTab?.['tab-chat'] || 'chatHistoryCard';
 
+  const iconChat = `<svg width="21" height="21" viewBox="0 0 24 24" fill="currentColor"><path d="M20 2H4c-1.1 0-2 .9-2 2v18l4-4h14c1.1 0 2-.9 2-2V4c0-1.1-.9-2-2-2zm-3 11H7v-2h10v2zm0-3H7V8h10v2z"/></svg>`;
+  const iconQueue = `<svg width="21" height="21" viewBox="0 0 24 24" fill="currentColor"><path d="M12 12c2.21 0 4-1.79 4-4s-1.79-4-4-4-4 1.79-4 4 1.79 4 4 4zm0 2c-2.67 0-8 1.34-8 4v2h16v-2c0-2.66-5.33-4-8-4z"/></svg>`;
+  const iconTransfer = `<svg width="21" height="21" viewBox="0 0 24 24" fill="currentColor"><path d="M19.5 3.5L18 2l-1.5 1.5L15 2l-1.5 1.5L12 2l-1.5 1.5L9 2 7.5 3.5 6 2v14H3v3c0 1.66 1.34 3 3 3h12c1.66 0 3-1.34 3-3V2l-1.5 1.5zM15 13H9v-2h6v2zm0-4H9V7h6v2z"/></svg>`;
+  const iconSetting = `<svg width="21" height="21" viewBox="0 0 24 24" fill="currentColor"><path d="M19.14 12.94c.04-.3.06-.61.06-.94 0-.32-.02-.64-.07-.94l2.03-1.58a.49.49 0 0 0 .12-.61l-1.92-3.32a.488.488 0 0 0-.59-.22l-2.39.96c-.5-.38-1.03-.7-1.62-.94l-.36-2.54a.484.484 0 0 0-.48-.41h-3.84c-.24 0-.43.17-.47.41l-.36 2.54c-.59.24-1.13.57-1.62.94l-2.39-.96c-.22-.08-.47 0-.59.22L2.74 8.87c-.12.21-.08.47.12.61l2.03 1.58c-.05.3-.09.63-.09.94s.02.64.07.94l-2.03 1.58a.49.49 0 0 0-.12.61l1.92 3.32c.12.22.37.29.59.22l2.39-.96c.5.38 1.03.7 1.62.94l.36 2.54c.05.24.24.41.48.41h3.84c.24 0 .44-.17.47-.41l.36-2.54c.59-.24 1.13-.56 1.62-.94l2.39.96c.22.08.47 0 .59-.22l1.92-3.32c.12-.22.07-.47-.12-.61l-2.01-1.58zM12 15.6c-1.98 0-3.6-1.62-3.6-3.6s1.62-3.6 3.6-3.6 3.6 1.62 3.6 3.6-1.62 3.6-3.6 3.6z"/></svg>`;
+
   bar.innerHTML = `
     <button type="button" class="basic-subnav-btn ${activeCard === 'chatHistoryCard' ? 'active' : ''}" onclick="focusFeatureCard('chatHistoryCard', 'tab-chat')">
-      <span>💬 Chat WA</span>
-      <span class="sync-pill ok">${cCount}</span>
+      <span class="wa-nav-icon-wrap">
+        ${iconChat}
+        <span class="wa-nav-badge ${cCount <= 0 ? 'is-empty' : ''}">${cCount}</span>
+      </span>
+      <span class="wa-nav-label">Chat</span>
     </button>
     <button type="button" class="basic-subnav-btn ${activeCard === 'adminQueueCard' ? 'active' : ''}" onclick="focusFeatureCard('adminQueueCard', 'tab-chat')">
-      <span>🙋 Antrean Admin</span>
-      <span class="sync-pill ${qCount > 0 ? 'ai' : 'ok'}">${qCount}</span>
+      <span class="wa-nav-icon-wrap">
+        ${iconQueue}
+        <span class="wa-nav-badge is-warn ${qCount <= 0 ? 'is-empty' : ''}">${qCount}</span>
+      </span>
+      <span class="wa-nav-label">Antrean</span>
     </button>
     <button type="button" class="basic-subnav-btn ${activeCard === 'heldTransfersCard' ? 'active' : ''}" onclick="focusFeatureCard('heldTransfersCard', 'tab-chat')">
-      <span>🧾 Bukti Transfer</span>
-      <span class="sync-pill ${tCount > 0 ? 'ai' : 'ok'}">${tCount}</span>
+      <span class="wa-nav-icon-wrap">
+        ${iconTransfer}
+        <span class="wa-nav-badge is-warn ${tCount <= 0 ? 'is-empty' : ''}">${tCount}</span>
+      </span>
+      <span class="wa-nav-label">Transfer</span>
     </button>
     <button type="button" class="basic-subnav-btn basic-only-subnav ${activeCard === 'basicSettingsCard' ? 'active' : ''}" onclick="focusFeatureCard('basicSettingsCard', 'tab-chat')">
-      <span>⚙️ Setting</span>
+      <span class="wa-nav-icon-wrap">
+        ${iconSetting}
+      </span>
+      <span class="wa-nav-label">Setting</span>
     </button>
   `;
 }
@@ -1803,7 +1820,7 @@ function renderGroupedWhatsAppView(options = {}) {
   const logs = Array.isArray(state.rawLogsCache) ? state.rawLogsCache : [];
   const searchInputEl = document.getElementById('chatSearchInput');
   const searchVal = (searchInputEl?.value || '').trim().toLowerCase();
-  const filterVal = 'all';
+  const filterVal = String(state.chatFilterStatus || 'all');
   const nowChatMs = Date.now();
   const queueKeys = new Set(
     (state.adminQueueCache || [])
@@ -1943,7 +1960,7 @@ function renderGroupedWhatsAppView(options = {}) {
   const searchDigits = searchVal.replace(/\D/g, '');
   const extraDeviceContacts = [];
   for (const c of allSortedDeviceContacts) {
-    if (groupMap.has(c.phone)) continue;
+    if (filterVal !== 'contacts' && groupMap.has(c.phone)) continue;
     if (searchVal) {
       const matchName = c.nameLower.includes(searchVal);
       const matchPhone =
@@ -1960,13 +1977,13 @@ function renderGroupedWhatsAppView(options = {}) {
       return `
         <div style="padding: 28px 16px; text-align: center; color: #667781; font-size: 0.84rem;">
           ${logs.length === 0 && deviceContacts.length === 0
-            ? 'Belum ada riwayat chat atau kontak perangkat.<br/>Klik <b>🔄 Sync Riwayat WA</b> untuk menarik percakapan.'
+            ? 'Belum ada riwayat chat atau kontak perangkat.<br/>Buka tab <b>⚙️ Setting</b> untuk menyinkronkan percakapan.'
             : 'Tidak ada percakapan atau kontak yang cocok dengan pencarian.'}
         </div>
       `;
     }
 
-    const activeChatRowsHtml = filteredGroups
+    const activeChatRowsHtml = (filterVal === 'contacts' ? [] : filteredGroups)
       .slice(0, 120)
       .map((grp) => {
         const isOpen = state.openChatJid === grp.groupKey;
@@ -2106,8 +2123,8 @@ function renderGroupedWhatsAppView(options = {}) {
           <p style="margin: 0 0 14px; font-size: 0.85rem; max-width: 380px; line-height: 1.5;">
             Pilih kontak di sebelah kiri untuk membaca seluruh riwayat percakapan, mengambil alih balasan AI, atau mengirim pesan langsung.
           </p>
-          <button type="button" class="secondary sm" onclick="triggerChatHistorySync()">
-            🔄 Sinkronkan Riwayat Chat WA
+          <button type="button" class="secondary sm" onclick="if (typeof getDashboardUiMode === 'function' && getDashboardUiMode() === 'basic') { focusFeatureCard('basicSettingsCard', 'tab-chat'); } else { triggerChatHistorySync(); }">
+            ⚙️ Pengaturan &amp; Sync Chat
           </button>
         </div>
       `;
@@ -2249,19 +2266,40 @@ function renderGroupedWhatsAppView(options = {}) {
     });
   };
 
+  const activeAccObj = (state.accountsCache || []).find((a) => a && a.id === currentBotId);
+  const activeAccLabel = activeAccObj?.name || activeAccObj?.account_name || state.latestBotConfig?.account_name || currentBotId;
+  const statusDot = currentWaStatus === 'connected' ? '🟢' : (currentWaStatus === 'qr' || currentWaStatus === 'qr_ready') ? '🟡' : '⚪';
+  const waitingTotalCount = allSortedGroups.filter((g) => queueKeys.has(g.groupKey) || queueKeys.has(g.senderNumber) || g.items.some((i) => Number(i.handed_over) === 1)).length;
+
   const buildSidebarSignature = () => {
     const topGroups = filteredGroups.slice(0, 120).map((g) => {
       const waitFlag = (queueKeys.has(g.groupKey) || queueKeys.has(g.senderNumber)) ? '1' : '0';
       return `${g.groupKey}:${g.senderName}:${g.lastTs}:${g.lastPreview}:${g.items.length}:${waitFlag}`;
     }).join(';');
     const topContacts = extraDeviceContacts.slice(0, searchVal ? 120 : 80).map((c) => `${c.phone}:${c.name}`).join(';');
-    return `${currentBotId}|${state.openChatJid || ''}|${searchVal}|${extraDeviceContacts.length}|${topGroups}|${topContacts}`;
+    return `${currentBotId}|${state.openChatJid || ''}|${filterVal}|${searchVal}|${extraDeviceContacts.length}|${topGroups}|${topContacts}`;
   };
 
   // Jika .wa-shell sudah terpasang, perbarui bagian dalam secara in-place (anti-kedip & menjaga fokus ketikan)
   const existingShell = container.querySelector('.wa-shell');
   if (existingShell) {
     existingShell.classList.toggle('has-open-chat', Boolean(activeGrp));
+
+    const brandAccEl = existingShell.querySelector('#waBrandAccountLabel');
+    if (brandAccEl) {
+      brandAccEl.textContent = `${statusDot} ${activeAccLabel}`;
+    }
+    const clearBtnEl = existingShell.querySelector('#waSearchClearBtn');
+    if (clearBtnEl) {
+      clearBtnEl.classList.toggle('hidden', !searchVal);
+    }
+    const unreadChipCountEl = existingShell.querySelector('#waChipUnreadCount');
+    if (unreadChipCountEl) {
+      unreadChipCountEl.textContent = waitingTotalCount > 0 ? ` ${waitingTotalCount}` : '';
+    }
+    existingShell.querySelectorAll('.wa-chip[data-wa-filter]').forEach((chip) => {
+      chip.classList.toggle('active', chip.getAttribute('data-wa-filter') === filterVal);
+    });
 
     const listBox = existingShell.querySelector('.wa-chat-list-items');
     if (listBox) {
@@ -2339,8 +2377,20 @@ function renderGroupedWhatsAppView(options = {}) {
     <div class="wa-shell ${activeGrp ? 'has-open-chat' : ''}">
       <aside class="wa-sidebar">
         <div class="wa-sidebar-top">
+          <div class="wa-brand-header">
+            <div class="wa-brand-title-wrap">
+              <span class="wa-brand-logo">WhatsApp</span>
+              <span id="waBrandAccountLabel" class="wa-brand-acc-pill" title="Akun WhatsApp Aktif">${escapeHtml(`${statusDot} ${activeAccLabel}`)}</span>
+            </div>
+            <div class="wa-brand-actions">
+              <button type="button" class="wa-icon-btn wa-mobile-only-btn" title="Pengaturan &amp; Sync Chat" onclick="focusFeatureCard('basicSettingsCard', 'tab-chat')">
+                <svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor"><path d="M12 8c1.1 0 2-.9 2-2s-.9-2-2-2-2 .9-2 2 .9 2 2 2zm0 2c-1.1 0-2 .9-2 2s.9 2 2 2 2-.9 2-2-.9-2-2-2zm0 6c-1.1 0-2 .9-2 2s.9 2 2 2 2-.9 2-2-.9-2-2-2z"/></svg>
+              </button>
+            </div>
+          </div>
+
           <div class="wa-search-box">
-            <span style="color:#54656f;font-size:0.9rem;">🔍</span>
+            <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="#54656f" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" style="flex-shrink:0;"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
             <input
               type="text"
               id="chatSearchInput"
@@ -2348,11 +2398,35 @@ function renderGroupedWhatsAppView(options = {}) {
               placeholder="Cari atau mulai chat baru..."
               oninput="renderGroupedWhatsAppView()"
             />
+            <button
+              type="button"
+              id="waSearchClearBtn"
+              class="wa-search-clear-btn ${currentSearchVal ? '' : 'hidden'}"
+              title="Bersihkan pencarian"
+              onclick="const inp=document.getElementById('chatSearchInput'); if(inp){inp.value='';} renderGroupedWhatsAppView();"
+            >✕</button>
+          </div>
+
+          <div class="wa-filter-chips">
+            <button type="button" class="wa-chip ${filterVal === 'all' ? 'active' : ''}" data-wa-filter="all" onclick="setWaChatFilter('all')">Semua</button>
+            <button type="button" class="wa-chip ${filterVal === 'waiting_admin' ? 'active' : ''}" data-wa-filter="waiting_admin" onclick="setWaChatFilter('waiting_admin')">Belum dibaca<span id="waChipUnreadCount">${waitingTotalCount > 0 ? ` ${waitingTotalCount}` : ''}</span></button>
+            <button type="button" class="wa-chip ${filterVal === 'in' ? 'active' : ''}" data-wa-filter="in" onclick="setWaChatFilter('in')">Masuk</button>
+            <button type="button" class="wa-chip ${filterVal === 'contacts' ? 'active' : ''}" data-wa-filter="contacts" onclick="setWaChatFilter('contacts')">Kontak</button>
           </div>
         </div>
+
         <div class="wa-chat-list-items">
           ${renderChatListHtml()}
         </div>
+
+        <button
+          type="button"
+          class="wa-mobile-fab"
+          title="Mulai chat baru dari kontak"
+          onclick="setWaChatFilter(window.AppState?.chatFilterStatus === 'contacts' ? 'all' : 'contacts'); const inp=document.getElementById('chatSearchInput'); if(inp){inp.focus();}"
+        >
+          <svg width="24" height="24" viewBox="0 0 24 24" fill="currentColor"><path d="M19 3H5c-1.1 0-2 .9-2 2v14l4-4h12c1.1 0 2-.9 2-2V5c0-1.1-.9-2-2-2zm-2 8h-3v3h-2v-3H9V9h3V6h2v3h3v2z"/></svg>
+        </button>
       </aside>
 
       <section class="wa-main-pane" data-open-key="${activeGrp ? escapeHtml(activeGrp.groupKey) : ''}">
@@ -2475,17 +2549,28 @@ let __chatSyncPollTimer = null;
 function ensureChatSyncProgressBox() {
   let box = document.getElementById('chatSyncProgressBox');
   if (box) return box;
+  const settingSyncCard = document.getElementById('settingChatSyncCard');
+  if (settingSyncCard) {
+    box = document.createElement('div');
+    box.id = 'chatSyncProgressBox';
+    box.className = 'chat-sync-progress-box hidden';
+    box.style.marginTop = '10px';
+    box.style.marginBottom = '0';
+    box.innerHTML =
+      '<div class="chat-sync-progress-head"><span id="chatSyncProgressStage">Menyiapkan sinkronisasi...</span><span id="chatSyncProgressPercent">0%</span></div>' +
+      '<div class="chat-sync-progress-track"><div id="chatSyncProgressFill" class="chat-sync-progress-fill"></div></div>';
+    settingSyncCard.appendChild(box);
+    return box;
+  }
   const card = document.getElementById('chatHistoryCard');
   if (!card) return null;
-  const hdr = card.querySelector('.card-header');
   box = document.createElement('div');
   box.id = 'chatSyncProgressBox';
   box.className = 'chat-sync-progress-box hidden';
   box.innerHTML =
     '<div class="chat-sync-progress-head"><span id="chatSyncProgressStage">Menyiapkan sinkronisasi...</span><span id="chatSyncProgressPercent">0%</span></div>' +
     '<div class="chat-sync-progress-track"><div id="chatSyncProgressFill" class="chat-sync-progress-fill"></div></div>';
-  if (hdr && hdr.nextSibling) card.insertBefore(box, hdr.nextSibling);
-  else card.prepend(box);
+  card.prepend(box);
   return box;
 }
 
@@ -2620,7 +2705,7 @@ function syncWaShellViewportHeight() {
   const viewportH = vv ? vv.height : window.innerHeight;
   const rect = shell.getBoundingClientRect();
   const topOffset = Math.max(0, rect.top);
-  const bottomMargin = (isMobile && hasOpenChat) ? 0 : (isBasic ? 12 : 18);
+  const bottomMargin = (isMobile && hasOpenChat) ? 0 : ((isMobile && isBasic) ? 64 : (isBasic ? 12 : 18));
   const minH = (isMobile && hasOpenChat) ? 240 : 340;
   const computedH = Math.max(minH, Math.floor(viewportH - topOffset - bottomMargin));
 

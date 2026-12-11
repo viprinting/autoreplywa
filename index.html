@@ -821,6 +821,7 @@
       <div style="display: flex; justify-content: center; gap: 8px; flex-wrap: wrap;">
         <button type="button" class="secondary sm" onclick="restartAccountSession()">🔄 Refresh / Minta QR Baru</button>
         <button type="button" class="secondary sm" onclick="pollState(true)">📡 Cek Status Sekarang</button>
+        <button type="button" class="secondary sm" onclick="triggerChatHistorySync()">🔄 Sync Riwayat WA</button>
       </div>
     </div>
 
@@ -877,10 +878,6 @@
             <div id="chatHistoryCard" class="card">
               <div class="card-header">
                 <h3>💬 Riwayat Percakapan WhatsApp</h3>
-                <div style="display: flex; gap: 6px; align-items: center; flex-wrap: wrap;">
-                  <span id="chatSyncStatusBadge" class="sync-pill">Siap</span>
-                  <button type="button" class="secondary sm" onclick="triggerChatHistorySync()">🔄 Sync Riwayat WA</button>
-                </div>
               </div>
 
               <div class="form-grid" style="margin-bottom: 12px;">
@@ -907,6 +904,29 @@
               <div class="card-header">
                 <h3>⚙️ Pengaturan Akun, Engine &amp; Koneksi</h3>
                 <span class="sync-pill ok">Mode Basic</span>
+              </div>
+              <div id="settingChatSyncCard" class="card" style="margin-bottom: 12px; border: 1px solid #e2e8f0; background: #f8fafc;">
+                <div style="display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap;">
+                  <div>
+                    <div style="font-weight: 700; font-size: 0.94rem; color: #0f172a;">🔄 Sinkronisasi Riwayat Chat WhatsApp</div>
+                    <div style="font-size: 0.8rem; color: #64748b; margin-top: 2px;">
+                      Tarik riwayat percakapan &amp; media terbaru dari perangkat WhatsApp ke dashboard.
+                    </div>
+                  </div>
+                  <div style="display: flex; gap: 8px; align-items: center; flex-wrap: wrap;">
+                    <span id="chatSyncStatusBadge" class="sync-pill">Siap</span>
+                    <button type="button" class="success sm" onclick="triggerChatHistorySync()">🔄 Sync Riwayat WA</button>
+                  </div>
+                </div>
+                <div id="chatSyncProgressBox" class="chat-sync-progress-box hidden" style="margin-top: 10px; margin-bottom: 0;">
+                  <div class="chat-sync-progress-head">
+                    <span id="chatSyncProgressStage">Menyiapkan sinkronisasi...</span>
+                    <span id="chatSyncProgressPercent">0%</span>
+                  </div>
+                  <div class="chat-sync-progress-track">
+                    <div id="chatSyncProgressFill" class="chat-sync-progress-fill"></div>
+                  </div>
+                </div>
               </div>
               <div id="basicSettingsHost"></div>
             </div>
