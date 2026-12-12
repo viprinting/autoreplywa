@@ -776,6 +776,200 @@ function injectTabChatStyles() {
     }
   `;
   document.head.appendChild(style);
+
+  if (!document.getElementById('tab-chat-media-preview-style')) {
+    const mStyle = document.createElement('style');
+    mStyle.id = 'tab-chat-media-preview-style';
+    mStyle.textContent = `
+      .msg-media-wrap {
+        margin-top: 5px;
+        display: flex;
+        flex-direction: column;
+        gap: 5px;
+        max-width: 100%;
+      }
+      .msg-media-img-box {
+        position: relative;
+        border-radius: 8px;
+        overflow: hidden;
+        border: 1px solid rgba(15, 23, 42, 0.12);
+        background: #f8fafc;
+        max-width: 265px;
+      }
+      .msg-media-img {
+        display: block;
+        width: 100%;
+        max-width: 265px;
+        max-height: 280px;
+        object-fit: cover;
+        cursor: zoom-in;
+        margin: 0 !important;
+        border: none !important;
+        border-radius: 0 !important;
+      }
+      .msg-media-video-box {
+        border-radius: 8px;
+        overflow: hidden;
+        background: #0f172a;
+        border: 1px solid rgba(15, 23, 42, 0.16);
+        max-width: 285px;
+      }
+      .msg-media-video {
+        display: block;
+        width: 100%;
+        max-width: 285px;
+        max-height: 260px;
+        background: #000000;
+        outline: none;
+      }
+      .msg-media-audio {
+        width: 245px;
+        max-width: 100%;
+        height: 36px;
+        border-radius: 8px;
+      }
+      .msg-media-actions {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 8px;
+        padding: 4px 7px;
+        border-radius: 6px;
+        background: rgba(15, 23, 42, 0.055);
+        font-size: 0.73rem;
+        color: #334155;
+        max-width: 285px;
+      }
+      .msg-bubble.out .msg-media-actions {
+        background: rgba(0, 128, 105, 0.09);
+      }
+      .msg-media-filename {
+        flex: 1;
+        min-width: 0;
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        font-weight: 500;
+      }
+      .msg-media-dl-btn {
+        display: inline-flex;
+        align-items: center;
+        gap: 4px;
+        padding: 3px 8px;
+        min-height: 24px;
+        border-radius: 6px;
+        border: 1px solid rgba(2, 132, 199, 0.28);
+        background: #ffffff;
+        color: #0284c7;
+        font-size: 0.71rem;
+        font-weight: 700;
+        text-decoration: none;
+        cursor: pointer;
+        flex-shrink: 0;
+        transition: background 0.14s ease, color 0.14s ease;
+      }
+      .msg-media-dl-btn:hover {
+        background: #e0f2fe;
+        color: #0369a1;
+      }
+      .msg-doc-card {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        padding: 8px 10px;
+        border-radius: 9px;
+        background: rgba(15, 23, 42, 0.055);
+        border: 1px solid rgba(15, 23, 42, 0.11);
+        min-width: 215px;
+        max-width: 295px;
+        cursor: pointer;
+        transition: background 0.15s ease;
+      }
+      .msg-bubble.out .msg-doc-card {
+        background: rgba(0, 128, 105, 0.09);
+        border-color: rgba(0, 128, 105, 0.2);
+      }
+      .msg-doc-card:hover {
+        background: rgba(15, 23, 42, 0.09);
+      }
+      .msg-doc-icon {
+        width: 38px;
+        height: 42px;
+        border-radius: 7px;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        font-size: 0.63rem;
+        font-weight: 800;
+        letter-spacing: 0.03em;
+        flex-shrink: 0;
+        background: #e2e8f0;
+        color: #334155;
+        border: 1px solid rgba(15, 23, 42, 0.08);
+      }
+      .msg-doc-icon.is-pdf { background: #fee2e2; color: #dc2626; border-color: #fecaca; }
+      .msg-doc-icon.is-doc { background: #dbeafe; color: #1d4ed8; border-color: #bfdbfe; }
+      .msg-doc-icon.is-xls { background: #dcfce7; color: #15803d; border-color: #bbf7d0; }
+      .msg-doc-icon.is-design { background: #f3e8ff; color: #7e22ce; border-color: #e9d5ff; }
+      .msg-doc-icon.is-zip { background: #fef3c7; color: #b45309; border-color: #fde68a; }
+      .msg-doc-info {
+        flex: 1;
+        min-width: 0;
+        display: flex;
+        flex-direction: column;
+        gap: 2px;
+      }
+      .msg-doc-name {
+        font-size: 0.8rem;
+        font-weight: 700;
+        color: #0f172a;
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+      }
+      .msg-doc-meta {
+        font-size: 0.69rem;
+        color: #64748b;
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+      }
+      .msg-doc-dl-btn {
+        width: 34px;
+        height: 34px;
+        min-height: 34px;
+        padding: 0;
+        border-radius: 50%;
+        border: 1px solid rgba(15, 23, 42, 0.15);
+        background: #ffffff;
+        color: #008069;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        flex-shrink: 0;
+        text-decoration: none;
+        cursor: pointer;
+        box-shadow: 0 1px 2px rgba(15, 23, 42, 0.08);
+        transition: transform 0.12s ease, background 0.14s ease;
+      }
+      .msg-doc-dl-btn:hover {
+        background: #d9fdd3;
+        transform: scale(1.05);
+      }
+      @media (max-width: 768px) {
+        .msg-media-img-box,
+        .msg-media-img,
+        .msg-media-video-box,
+        .msg-media-video,
+        .msg-media-actions,
+        .msg-doc-card {
+          max-width: 100% !important;
+        }
+      }
+    `;
+    document.head.appendChild(mStyle);
+  }
 }
 
 function renderDeliveryCheckIcon(rawStatus) {
@@ -903,18 +1097,234 @@ function getContactGroupKey(row) {
   return j || d || 'unknown';
 }
 
+function getActiveChatTunnelBaseUrl() {
+  const state = window.AppState || {};
+  const botId = String(state.ACTIVE_BOT_ID || 'bot_utama').trim();
+  const isLocalHost = window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1';
+
+  const candidates = [
+    typeof window.getAccountServerUrl === 'function' ? window.getAccountServerUrl(botId) : '',
+    typeof window.getWwebjsServerUrl === 'function' ? window.getWwebjsServerUrl() : '',
+    state.SERVER_URL || '',
+    isLocalHost ? window.location.origin : ''
+  ];
+
+  for (const raw of candidates) {
+    const clean = String(raw || '').trim().replace(/\/+$/, '');
+    if (/^https?:\/\//i.test(clean)) {
+      return clean;
+    }
+  }
+  return '';
+}
+
+function getChatMediaCandidates(rawUrl) {
+  const raw = String(rawUrl || '').trim();
+  if (!raw) return [];
+  if (/^(data:|blob:)/i.test(raw)) return [raw];
+
+  const isLocalHost = window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1';
+  const activeTunnel = getActiveChatTunnelBaseUrl();
+  const list = [];
+  const pushUnique = (u) => {
+    const clean = String(u || '').trim();
+    if (clean && !list.includes(clean)) list.push(clean);
+  };
+
+  if (/^https?:\/\//i.test(raw)) {
+    try {
+      const parsed = new URL(raw);
+      const isUploadPath = /^\/uploads\//i.test(parsed.pathname);
+      const isTunnelOrLocal =
+        parsed.hostname === 'localhost' ||
+        parsed.hostname === '127.0.0.1' ||
+        /\.trycloudflare\.com$/i.test(parsed.hostname);
+
+      if (activeTunnel && isUploadPath && (isTunnelOrLocal || !isLocalHost)) {
+        pushUnique(`${activeTunnel}${parsed.pathname}${parsed.search}`);
+      }
+      pushUnique(raw);
+    } catch (_) {
+      pushUnique(raw);
+    }
+  } else {
+    const relPath = raw.startsWith('/') ? raw : `/${raw}`;
+    if (activeTunnel) {
+      pushUnique(`${activeTunnel}${relPath}`);
+    }
+    if (typeof window.resolveMediaFullUrl === 'function') {
+      pushUnique(window.resolveMediaFullUrl(raw));
+    }
+    pushUnique(`${window.location.origin}${relPath}`);
+  }
+
+  if (typeof window.getMediaCandidateUrls === 'function') {
+    for (const u of window.getMediaCandidateUrls(raw)) {
+      pushUnique(u);
+    }
+  }
+
+  return list;
+}
+
+function resolveChatMediaUrl(rawUrl) {
+  const candidates = getChatMediaCandidates(rawUrl);
+  return candidates[0] || String(rawUrl || '').trim();
+}
+
+function inferChatMediaFilename(rawUrl, explicitName, fallbackKind = 'file') {
+  const cleanExplicit = String(explicitName || '').trim();
+  if (cleanExplicit) return cleanExplicit;
+  const raw = String(rawUrl || '').trim().split('?')[0].split('#')[0];
+  const base = raw.split('/').pop() || '';
+  if (base && base.includes('.')) {
+    try {
+      return decodeURIComponent(base);
+    } catch (_) {
+      return base;
+    }
+  }
+  const extMap = { image: 'jpg', video: 'mp4', audio: 'ogg', document: 'pdf' };
+  return `lampiran-${fallbackKind}.${extMap[fallbackKind] || 'bin'}`;
+}
+
+async function downloadChatMediaFile(event, url, filename, btnEl) {
+  if (event) {
+    event.preventDefault();
+    event.stopPropagation();
+  }
+  const targetUrl = resolveChatMediaUrl(url);
+  if (!targetUrl) return false;
+
+  const cleanName = inferChatMediaFilename(targetUrl, filename, 'file');
+  const origHtml = btnEl ? btnEl.innerHTML : '';
+  if (btnEl) {
+    btnEl.style.pointerEvents = 'none';
+    btnEl.innerHTML = '⏳';
+  }
+
+  try {
+    const res = await window.fetch(targetUrl, { mode: 'cors' });
+    if (!res.ok) throw new Error(`HTTP ${res.status}`);
+    const blob = await res.blob();
+    const blobUrl = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = blobUrl;
+    a.download = cleanName;
+    a.style.display = 'none';
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    setTimeout(() => URL.revokeObjectURL(blobUrl), 15000);
+    if (btnEl) btnEl.innerHTML = '✅';
+  } catch (_) {
+    const sep = targetUrl.includes('?') ? '&' : '?';
+    const dlUrl = /^https?:\/\//i.test(targetUrl) ? `${targetUrl}${sep}download=1` : targetUrl;
+    window.open(dlUrl, '_blank', 'noopener,noreferrer');
+    if (btnEl) btnEl.innerHTML = '↗️';
+  } finally {
+    if (btnEl) {
+      setTimeout(() => {
+        btnEl.innerHTML = origHtml;
+        btnEl.style.pointerEvents = '';
+      }, 1200);
+    }
+  }
+  return false;
+}
+
+function handleChatMediaImgError(imgEl) {
+  if (!imgEl) return;
+  let fallbacks = [];
+  try {
+    fallbacks = JSON.parse(imgEl.getAttribute('data-fallbacks') || '[]');
+  } catch (_) {}
+
+  const idx = Number(imgEl.getAttribute('data-fallback-idx') || '0');
+  if (idx < fallbacks.length) {
+    const nextUrl = fallbacks[idx];
+    imgEl.setAttribute('data-fallback-idx', String(idx + 1));
+    imgEl.src = nextUrl;
+    return;
+  }
+
+  const box = imgEl.closest('.msg-media-img-box');
+  if (box) {
+    const directUrl = imgEl.src || '';
+    box.innerHTML = `
+      <div style="padding:12px;text-align:center;font-size:0.76rem;color:#475569;">
+        <div style="font-size:1.3rem;margin-bottom:4px;">🖼️</div>
+        <div>Pratinjau gambar tidak dapat dimuat</div>
+        ${directUrl ? `<a href="${escapeHtml(directUrl)}" target="_blank" rel="noopener noreferrer" style="color:#0284c7;font-weight:600;">Buka Tautan Asli</a>` : ''}
+      </div>
+    `;
+  }
+}
+
+function classifyChatMediaKind(row) {
+  const rawUrl = String(row?.media_url || '').trim().split('?')[0].toLowerCase();
+  const rawType = String(row?.media_type || '').trim().toLowerCase();
+  const rawMime = String(row?.media_mimetype || '').trim().toLowerCase();
+  const rawName = String(row?.media_filename || '').trim().toLowerCase();
+  const target = `${rawName} ${rawUrl}`;
+
+  if (
+    rawType === 'image' ||
+    rawType === 'sticker' ||
+    rawType.startsWith('image') ||
+    rawMime.startsWith('image/') ||
+    /\.(jpg|jpeg|png|webp|gif|bmp|svg)$/.test(target)
+  ) {
+    return 'image';
+  }
+  if (
+    rawType === 'video' ||
+    rawType.startsWith('video') ||
+    rawMime.startsWith('video/') ||
+    /\.(mp4|webm|mov|mkv|avi|3gp)$/.test(target)
+  ) {
+    return 'video';
+  }
+  if (
+    rawType === 'audio' ||
+    rawType === 'ptt' ||
+    rawType.startsWith('audio') ||
+    rawMime.startsWith('audio/') ||
+    /\.(mp3|ogg|opus|wav|m4a|aac)$/.test(target)
+  ) {
+    return 'audio';
+  }
+  return 'document';
+}
+
+function formatChatMediaPreviewLabel(row) {
+  const txt = stripMediaTags(row?.reply || row?.incoming || '');
+  const isGenericPlaceholder = /^\[(media|gambar|video|dokumen|audio|sticker)\]$/i.test(txt);
+  const rawUrl = String(row?.media_url || '').trim();
+  if (!rawUrl) return isGenericPlaceholder ? '📎 Lampiran media' : txt;
+
+  const kind = classifyChatMediaKind(row);
+  const fname = String(row?.media_filename || '').trim();
+  const cleanCaption = isGenericPlaceholder ? '' : txt;
+  if (kind === 'image') return cleanCaption ? `📷 ${cleanCaption}` : `📷 Foto${fname ? ` (${fname})` : ''}`;
+  if (kind === 'video') return cleanCaption ? `🎥 ${cleanCaption}` : `🎥 Video${fname ? ` (${fname})` : ''}`;
+  if (kind === 'audio') return cleanCaption ? `🎵 ${cleanCaption}` : '🎵 Pesan Suara / Audio';
+  return cleanCaption ? `📄 ${fname || 'Dokumen'} — ${cleanCaption}` : `📄 ${fname || 'Dokumen'}`;
+}
+
 function stripMediaTags(t) {
   return String(t || '')
     .replace(/\[IMG:[^\]]+\]/g, '📷 Gambar ')
-    .replace(/\[FILE:[^\]|]+(?:\|([^\]]+))?\]/g, (_, n) => `📎 ${n || 'File'} `)
+    .replace(/\[VIDEO:[^\]|]+(?:\|([^\]]+))?\]/g, (_, n) => `🎥 ${n || 'Video'} `)
+    .replace(/\[AUDIO:[^\]|]+(?:\|([^\]]+))?\]/g, (_, n) => `🎵 ${n || 'Audio'} `)
+    .replace(/\[(?:FILE|DOC):[^\]|]+(?:\|([^\]]+))?\]/g, (_, n) => `📄 ${n || 'Dokumen'} `)
     .replace(/\s+/g, ' ')
     .trim();
 }
 
 function renderTextWithMediaTags(t) {
-  const q = String.fromCharCode(34);
   const s = String(t || '');
-  const rx = /\[(IMG|FILE):([^\]|<>\s]+)(?:\|([^\]]+))?\]/g;
+  const rx = /\[(IMG|VIDEO|AUDIO|FILE|DOC):([^\]|<>\s]+)(?:\|([^\]]+))?\]/g;
   let out = '';
   let last = 0;
   let m;
@@ -922,12 +1332,15 @@ function renderTextWithMediaTags(t) {
   while ((m = rx.exec(s)) !== null) {
     const pre = s.slice(last, m.index).trim();
     if (pre) out += `<div>${escapeHtml(pre)}</div>`;
-    const fullMediaUrl = resolveMediaFullUrl(m[2]);
-    if (m[1] === 'FILE') {
-      out += `<div class=${q}msg-media-wrap${q}><a href=${q}${escapeHtml(fullMediaUrl)}${q} target=${q}_blank${q} rel=${q}noopener noreferrer${q} class=${q}msg-media-link${q}>📎 ${escapeHtml(m[3] || 'Unduh Lampiran')}</a></div>`;
-    } else {
-      out += `<div class=${q}msg-media-wrap${q}><img src=${q}${escapeHtml(fullMediaUrl)}${q} alt=${q}Gambar${q} class=${q}msg-media-img${q} style=${q}cursor:zoom-in;max-width:240px;border-radius:8px;margin-top:3px${q} onclick=${q}openTransferProofModal(this.src, 'Lampiran Gambar Chat')${q} /></div>`;
-    }
+    const tagType = m[1];
+    const tagUrl = m[2];
+    const tagName = m[3] || '';
+    const kindMap = { IMG: 'image', VIDEO: 'video', AUDIO: 'audio', FILE: 'document', DOC: 'document' };
+    out += buildMediaAttachmentHtml({
+      media_url: tagUrl,
+      media_type: kindMap[tagType] || 'document',
+      media_filename: tagName
+    });
     last = m.index + m[0].length;
   }
 
@@ -1225,6 +1638,9 @@ function openTransferProofModal(imageUrl, title = 'Bukti Transfer', subtitle = '
           ${subtitle ? `<div style="font-size: 0.78rem; color: #64748b;">${escapeHtml(subtitle)}</div>` : ''}
         </div>
         <div style="display: flex; gap: 8px; align-items: center;">
+          <a href="${escapeHtml(imageUrl)}" download class="secondary sm" style="text-decoration: none; padding: 5px 10px; border-radius: 6px; border: 1px solid #cbd5e1; font-size: 0.78rem; color: #0284c7; background: #ffffff; font-weight: 700;" onclick="return downloadChatMediaFile(event, this.href, '', this)">
+            ⬇️ Unduh
+          </a>
           <a href="${escapeHtml(imageUrl)}" target="_blank" rel="noopener noreferrer" class="secondary sm" style="text-decoration: none; padding: 5px 10px; border-radius: 6px; border: 1px solid #cbd5e1; font-size: 0.78rem; color: #1e293b; background: #ffffff;">
             ↗️ Buka Tab Baru
           </a>
@@ -1520,9 +1936,11 @@ function computeConversationSignature(rows) {
   const last = list[list.length - 1] || {};
   let revokedCount = 0;
   let quotedCount = 0;
+  let mediaCount = 0;
   for (let i = 0; i < list.length; i++) {
     if (Number(list[i]?.is_revoked || 0) === 1) revokedCount++;
     if (list[i]?.quoted_text || list[i]?.quoted_message_id) quotedCount++;
+    if (list[i]?.media_url) mediaCount++;
   }
   return [
     list.length,
@@ -1531,6 +1949,7 @@ function computeConversationSignature(rows) {
     last.delivery_status || '',
     revokedCount,
     quotedCount,
+    mediaCount,
     String(last.reply || '').length,
     String(last.incoming || '').length
   ].join('|');
@@ -1653,40 +2072,127 @@ function setWaChatFilter(nextFilter) {
   renderGroupedWhatsAppView();
 }
 
-function buildMediaAttachmentHtml(row) {
+function buildMediaAttachmentHtml(row, embeddedText = '') {
   const rawUrl = String(row?.media_url || '').trim();
   if (!rawUrl) return '';
+  if (embeddedText && embeddedText.includes(rawUrl)) return '';
 
-  const fullUrl = resolveMediaFullUrl(rawUrl);
-  const mediaType = String(row?.media_type || '').trim();
-  const mediaFilename = String(row?.media_filename || '').trim();
-  const isImage =
-    mediaType.toLowerCase().startsWith('image') ||
-    /\.(jpg|jpeg|png|webp|gif)(\?.*)?$/i.test(rawUrl);
+  const candidates = getChatMediaCandidates(rawUrl);
+  const fullUrl = candidates[0] || resolveChatMediaUrl(rawUrl);
+  const fallbacksAttr = escapeHtml(JSON.stringify(candidates.slice(1)));
+  const kind = classifyChatMediaKind(row);
+  const filename = inferChatMediaFilename(rawUrl, row?.media_filename, kind);
+  const mimetype = String(row?.media_mimetype || '').trim();
+  const safeFilenameAttr = escapeHtml(filename).replace(/'/g, '&#39;');
+  const safeFullUrlAttr = escapeHtml(fullUrl);
+  const dlIconSvg = `<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>`;
 
-  const label = mediaFilename || (isImage ? 'Gambar Lampiran' : 'Lampiran File');
-  const typeBadge = mediaType ? ` <span class="media-type-tag">${escapeHtml(mediaType)}</span>` : '';
-
-  if (isImage) {
+  if (kind === 'image') {
     return `
-      <div class="msg-media-wrap">
-        <img
-          src="${escapeHtml(fullUrl)}"
-          alt="${escapeHtml(label)}"
-          class="msg-media-img"
-          style="cursor: zoom-in; max-width: 240px; border-radius: 8px;"
-          onclick="openTransferProofModal(this.src, '${escapeHtml(label).replace(/'/g, '&#39;')}')"
-        />
-        <div class="msg-media-caption">🖼️ ${escapeHtml(label)}${typeBadge}</div>
+      <div class="msg-media-wrap is-image">
+        <div class="msg-media-img-box">
+          <img
+            src="${safeFullUrlAttr}"
+            alt="${escapeHtml(filename)}"
+            class="msg-media-img"
+            loading="lazy"
+            data-fallbacks="${fallbacksAttr}"
+            data-fallback-idx="0"
+            onerror="handleChatMediaImgError(this)"
+            onclick="event.stopPropagation(); openTransferProofModal(this.src, '${safeFilenameAttr}')"
+          />
+        </div>
+        <div class="msg-media-actions">
+          <span class="msg-media-filename" title="${escapeHtml(filename)}">🖼️ ${escapeHtml(filename)}</span>
+          <a
+            href="${safeFullUrlAttr}"
+            download="${escapeHtml(filename)}"
+            class="msg-media-dl-btn"
+            title="Unduh gambar"
+            onclick="return downloadChatMediaFile(event, this.href, '${safeFilenameAttr}', this)"
+          >
+            ${dlIconSvg}<span>Unduh</span>
+          </a>
+        </div>
       </div>
     `;
   }
 
+  if (kind === 'video') {
+    const videoType = mimetype && mimetype.startsWith('video/') ? mimetype : 'video/mp4';
+    return `
+      <div class="msg-media-wrap is-video">
+        <div class="msg-media-video-box">
+          <video class="msg-media-video" controls preload="metadata" playsinline onclick="event.stopPropagation()">
+            <source src="${safeFullUrlAttr}" type="${escapeHtml(videoType)}" />
+            Browser Anda tidak mendukung pemutar video HTML5.
+          </video>
+        </div>
+        <div class="msg-media-actions">
+          <span class="msg-media-filename" title="${escapeHtml(filename)}">🎥 ${escapeHtml(filename)}</span>
+          <a
+            href="${safeFullUrlAttr}"
+            download="${escapeHtml(filename)}"
+            class="msg-media-dl-btn"
+            title="Unduh video"
+            onclick="return downloadChatMediaFile(event, this.href, '${safeFilenameAttr}', this)"
+          >
+            ${dlIconSvg}<span>Unduh</span>
+          </a>
+        </div>
+      </div>
+    `;
+  }
+
+  if (kind === 'audio') {
+    return `
+      <div class="msg-media-wrap is-audio">
+        <audio class="msg-media-audio" controls preload="metadata" src="${safeFullUrlAttr}" onclick="event.stopPropagation()"></audio>
+        <div class="msg-media-actions">
+          <span class="msg-media-filename" title="${escapeHtml(filename)}">🎵 ${escapeHtml(filename)}</span>
+          <a
+            href="${safeFullUrlAttr}"
+            download="${escapeHtml(filename)}"
+            class="msg-media-dl-btn"
+            title="Unduh audio"
+            onclick="return downloadChatMediaFile(event, this.href, '${safeFilenameAttr}', this)"
+          >
+            ${dlIconSvg}<span>Unduh</span>
+          </a>
+        </div>
+      </div>
+    `;
+  }
+
+  const extMatch = filename.match(/\.([a-z0-9]{1,6})$/i);
+  const ext = extMatch ? extMatch[1].toUpperCase() : 'FILE';
+  let badgeClass = '';
+  if (ext === 'PDF') badgeClass = 'is-pdf';
+  else if (['DOC', 'DOCX', 'RTF', 'TXT'].includes(ext)) badgeClass = 'is-doc';
+  else if (['XLS', 'XLSX', 'CSV'].includes(ext)) badgeClass = 'is-xls';
+  else if (['CDR', 'AI', 'EPS', 'PSD', 'SVG'].includes(ext)) badgeClass = 'is-design';
+  else if (['ZIP', 'RAR', '7Z'].includes(ext)) badgeClass = 'is-zip';
+
+  const metaSub = mimetype ? `${ext} • ${mimetype}` : `Dokumen ${ext}`;
+
   return `
-    <div class="msg-media-wrap">
-      <a href="${escapeHtml(fullUrl)}" target="_blank" rel="noopener noreferrer" class="msg-media-link">
-        📎 ${escapeHtml(label)}${typeBadge}
-      </a>
+    <div class="msg-media-wrap is-document">
+      <div class="msg-doc-card" onclick="event.stopPropagation(); window.open('${safeFullUrlAttr.replace(/'/g, '&#39;')}', '_blank', 'noopener,noreferrer')" title="Klik untuk membuka pratinjau dokumen">
+        <div class="msg-doc-icon ${badgeClass}">${escapeHtml(ext)}</div>
+        <div class="msg-doc-info">
+          <div class="msg-doc-name" title="${escapeHtml(filename)}">${escapeHtml(filename)}</div>
+          <div class="msg-doc-meta">${escapeHtml(metaSub)}</div>
+        </div>
+        <a
+          href="${safeFullUrlAttr}"
+          download="${escapeHtml(filename)}"
+          class="msg-doc-dl-btn"
+          title="Unduh ${escapeHtml(filename)}"
+          onclick="return downloadChatMediaFile(event, this.href, '${safeFilenameAttr}', this)"
+        >
+          ${dlIconSvg}
+        </a>
+      </div>
     </div>
   `;
 }
@@ -1707,8 +2213,8 @@ function renderContactBubblesHtml(rows, senderName) {
   for (let i = 0; i < sorted.length; i++) {
     const m = sorted[i];
     const logId = Number(m.id || 0);
-    const inText = String(m.incoming || '').trim();
-    const outText = String(m.reply || '')
+    const rawInText = String(m.incoming || '').trim();
+    const rawOutText = String(m.reply || '')
       .replace(/\[(?:ALIHKAN_ADMIN|TERUSKAN_KE_ADMIN)(?:\s*:[^\]]*)?\]/gi, '')
       .trim();
     const rawInTs = m.incoming_at || m.created_at;
@@ -1723,9 +2229,12 @@ function renderContactBubblesHtml(rows, senderName) {
     }
 
     const logType = String(m.log_type || 'bot_reply').trim();
+    const providerLow = String(m.provider || '').trim().toLowerCase();
     const isAdminReplyBubble =
       logType === 'admin_reply' ||
-      String(m.provider || '').trim().toLowerCase() === 'admin' ||
+      logType === 'admin_history' ||
+      providerLow === 'admin' ||
+      providerLow === 'wwebjs_admin' ||
       String(m.model || '').trim().toLowerCase() === 'dashboard' ||
       Boolean(m.is_admin);
     const isRevoked = Number(m.is_revoked || 0) === 1;
@@ -1747,11 +2256,25 @@ function renderContactBubblesHtml(rows, senderName) {
       `;
     };
 
-    const mediaHtml = buildMediaAttachmentHtml(m);
+    const mediaHtml = buildMediaAttachmentHtml(m, `${rawInText}\n${rawOutText}`);
+    const isMediaPlaceholderOnly = (val) => /^\[(media|gambar|video|dokumen|audio|sticker)\]$/i.test(String(val || '').trim());
+    const inText = (mediaHtml && isMediaPlaceholderOnly(rawInText)) ? '' : rawInText;
+    const outText = (mediaHtml && isMediaPlaceholderOnly(rawOutText)) ? '' : rawOutText;
+
+    const isOutgoingMediaOnly =
+      !inText &&
+      !outText &&
+      Boolean(mediaHtml) &&
+      (
+        Boolean(m.from_me) ||
+        isAdminReplyBubble ||
+        ['bot_reply', 'broadcast', 'manual_reply', 'forwarded_msg'].includes(logType)
+      );
+
     const mediaUrlAttr = escapeHtml(String(m.media_url || ''));
     const mediaTypeAttr = escapeHtml(String(m.media_type || ''));
     const mediaFileAttr = escapeHtml(String(m.media_filename || ''));
-    const inWaId = String((!outText ? (m.wa_message_id || m.message_id) : m.message_id) || '').trim();
+    const inWaId = String((!outText && !isOutgoingMediaOnly ? (m.wa_message_id || m.message_id) : m.message_id) || '').trim();
     const outWaId = String(m.wa_message_id || m.reply_message_id || m.message_id || '').trim();
 
     const hasLaterReply = sorted.slice(i + 1).some((later) =>
@@ -1761,10 +2284,10 @@ function renderContactBubblesHtml(rows, senderName) {
           .trim()
       )
     );
-    const isUnanswered = (!outText && !hasLaterReply) || (logType === 'unanswered' && !hasLaterReply);
+    const isUnanswered = (!outText && !isOutgoingMediaOnly && !hasLaterReply) || (logType === 'unanswered' && !hasLaterReply);
 
     // 1. Pesan masuk dari pelanggan (bubble kiri putih khas WA)
-    if (inText || (!outText && mediaHtml)) {
+    if (inText || (!outText && !isOutgoingMediaOnly && mediaHtml)) {
       const inRevoked = !outText && isRevoked;
       parts.push(`
         <div
@@ -1800,16 +2323,17 @@ function renderContactBubblesHtml(rows, senderName) {
       `);
     }
 
-    // 2. Balasan dari bot / admin (bubble kanan hijau khas WA)
-    if (outText) {
+    // 2. Balasan / media keluar dari bot atau admin (bubble kanan hijau/biru khas WA)
+    if (outText || isOutgoingMediaOnly) {
       const isAdminSender =
         isAdminReplyBubble ||
         /^admin/i.test(logType) ||
-        String(m.provider || '').trim().toLowerCase() === 'admin';
+        providerLow === 'admin' ||
+        Boolean(m.from_me);
       const normOut = outText.replace(/\s+/g, ' ').trim();
       const outMs = new Date(rawOutTs || 0).getTime() || 0;
-      if (!isAdminSender && seenOutBubbles.some((s) => s.norm === normOut && Math.abs(outMs - s.ts) < 180000)) continue;
-      if (!isAdminSender) seenOutBubbles.push({ norm: normOut, ts: outMs });
+      if (normOut && !isAdminSender && seenOutBubbles.some((s) => s.norm === normOut && Math.abs(outMs - s.ts) < 180000)) continue;
+      if (normOut && !isAdminSender) seenOutBubbles.push({ norm: normOut, ts: outMs });
 
       const senderLabel = isAdminSender ? '&#128104;&#8205;&#128188; Admin' : '&#129302; Bot AI';
       const badgeLabel = isAdminSender && logType === 'bot_reply' ? 'admin' : logType;
@@ -1838,7 +2362,7 @@ function renderContactBubblesHtml(rows, senderName) {
                 <div class="msg-sender-tag">${senderLabel} <span class="log-type-badge">${escapeHtml(badgeLabel)}</span></div>
                 ${isForwarded ? `<div class="wa-forwarded-badge">&#8618; Diteruskan</div>` : ''}
                 ${buildQuotedBoxHtml()}
-                ${renderTextWithMediaTags(outText)}
+                ${outText ? renderTextWithMediaTags(outText) : ''}
                 ${!inText ? mediaHtml : ''}
               `
           }
@@ -2053,7 +2577,7 @@ function renderGroupedWhatsAppView(options = {}) {
           groupKey,
         items: [],
         lastTs: String(row.created_at || row.incoming_at || ''),
-        lastPreview: stripMediaTags(row.incoming || row.reply || ''),
+        lastPreview: formatChatMediaPreviewLabel(row),
         lastIsOutgoing: !String(row.incoming || '').trim() && Boolean(String(row.reply || '').trim()),
         lastDeliveryStatus: row.delivery_status || 'sent'
       });
@@ -2070,7 +2594,7 @@ function renderGroupedWhatsAppView(options = {}) {
       grp.lastTs = rowTs;
       const outTxt = String(row.reply || '').trim();
       const inTxt = String(row.incoming || '').trim();
-      grp.lastPreview = stripMediaTags(outTxt || inTxt || '');
+      grp.lastPreview = formatChatMediaPreviewLabel(row);
       grp.lastIsOutgoing = Boolean(outTxt);
       grp.lastDeliveryStatus = row.delivery_status || 'sent';
     }
@@ -2861,6 +3385,9 @@ window.sendManualChatReply = sendManualChatReply;
 window.triggerChatHistorySync = triggerChatHistorySync;
 window.handleChatThreadScroll = handleChatThreadScroll;
 window.scrollOpenChatToBottom = scrollOpenChatToBottom;
+window.downloadChatMediaFile = downloadChatMediaFile;
+window.handleChatMediaImgError = handleChatMediaImgError;
+window.resolveChatMediaUrl = resolveChatMediaUrl;
 
 /* === WA_VIEWPORT_HEIGHT_SYNC_V1 === */
 function syncWaShellViewportHeight() {

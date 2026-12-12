@@ -1,3 +1,6 @@
 upload/
 uploads/
 chat-media/
+public/uploads/
+*.bak
+_backups/
