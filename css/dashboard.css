@@ -4976,58 +4976,9 @@ html.wa-chat-view-active .wa-main-pane {
   }
 }
 
-/* === GROUP_TAB_STRICT_ISOLATION_START === */
-#tab-groups,
-#tab-groups *,
-#groupForwardCard,
-#groupForwardCard * {
-  box-sizing: border-box !important;
-  max-width: 100% !important;
-}
-
-#tab-groups {
-  width: 100% !important;
-  overflow-x: hidden !important;
-}
-
-#tab-groups:not(.active):not(.gf-active-tab) {
-  display: none !important;
-}
-
-#groupForwardCard {
-  position: relative !important;
-  left: auto !important;
-  right: auto !important;
-  top: auto !important;
-  bottom: auto !important;
-  width: 100% !important;
-  margin-top: 16px !important;
-  padding: 18px 20px !important;
-  overflow-x: hidden !important;
-}
-
-#groupForwardCard.gf-hidden-by-tab {
-  display: none !important;
-}
-
-#gfGroupSelect,
-#gfGroupManualJid,
-#gfGroupTrigger,
-#groupForwardSelect,
-#groupForwardManualJidInput,
-#groupForwardTriggerInput {
-  width: 100% !important;
-  min-width: 0 !important;
-}
-/* === GROUP_TAB_STRICT_ISOLATION_END === */
-
 /* === GROUP_CARDS_ALWAYS_VISIBLE === */
 #tab-groups:not(.hidden) #groupReplySettingsCard,
-#tab-groups:not(.hidden) #groupForwardCard {
-  display: block !important;
-  visibility: visible !important;
-  opacity: 1 !important;
-}
+#tab-groups:not(.hidden) 
 
 /* === FIX_GROUP_TAB_ANTI_FLICKER_START === */
 #tab-groups,
@@ -5045,12 +4996,7 @@ html.wa-chat-view-active .wa-main-pane {
 #tab-groups.active #groupReplySettingsCard,
 #tab-groups.active #groupForwardCard,
 #tab-groups:not(.hidden) #groupReplySettingsCard,
-#tab-groups:not(.hidden) #groupForwardCard {
-  display: block !important;
-  visibility: visible !important;
-  opacity: 1 !important;
-  transform: none !important;
-}
+#tab-groups:not(.hidden) 
 /* === FIX_GROUP_TAB_ANTI_FLICKER_END === */
 
 /* === FIX_SUPPLIER_TAB_ISOLATION_START === */
@@ -5060,3 +5006,28 @@ body.ui-mode-basic #tab-supplier {
   display: none !important;
 }
 /* === FIX_SUPPLIER_TAB_ISOLATION_END === */
+/* === STRICT_TAB_AND_GROUP_ISOLATION_V1 === */
+.hidden,
+[hidden] {
+  display: none !important;
+}
+
+.tab-content.hidden,
+#tab-groups.hidden,
+#tab-groups:not(.active) {
+  display: none !important;
+}
+
+#tab-groups.active:not(.hidden) {
+  display: block !important;
+}
+
+#tab-groups.active:not(.hidden) > #groupReplySettingsCard,
+#tab-groups.active:not(.hidden) > #groupForwardCard {
+  display: block;
+}
+
+html.ui-mode-basic #tab-groups,
+body.ui-mode-basic #tab-groups {
+  display: none !important;
+}

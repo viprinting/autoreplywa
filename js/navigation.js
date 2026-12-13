@@ -856,29 +856,6 @@ Object.assign(window,{renderAccountSelector,focusFeatureCard,switchTab,renderFea
 })();
 /* === FONNTE_PRO_SIDEBAR_SYNC_END === */
 
-// === FIX_GROUP_SYNC_START ===
-(function patchGroupFeatureSync() {
-  const origSync = window.syncTabFeatureCards;
-  window.syncTabFeatureCards = function (t, rTab) {
-    if (typeof origSync === 'function') {
-      origSync.apply(this, arguments);
-    }
-    const activeTab = rTab || window.AppState?.ACTIVE_TAB || localStorage.getItem(window.ACTIVE_TAB_KEY);
-    if (activeTab === 'tab-groups') {
-      ['groupReplySettingsCard', 'groupForwardCard'].forEach((id) => {
-        const el = document.getElementById(id);
-        if (el) {
-          el.classList.remove('hidden', 'gf-hidden-by-tab');
-          el.removeAttribute('hidden');
-          el.style.setProperty('display', 'block', 'important');
-        }
-      });
-    }
-  };
-})();
-// === FIX_GROUP_SYNC_END ===
-
-
 /* === RESTORE_SUPABASE_SETTINGS_NAV_START === */
 (function restoreSupabaseSettingsNavigation() {
   if (window.__RESTORE_SB_NAV_INSTALLED__) return;
@@ -970,3 +947,223 @@ Object.assign(window,{renderAccountSelector,focusFeatureCard,switchTab,renderFea
   });
 })();
 /* === RESTORE_SUPABASE_SETTINGS_NAV_END === */
+/* === STRICT_PRO_BASIC_CARD_VISIBILITY_V1 === */
+(function initStrictProBasicCardVisibility() {
+  if (window.__STRICT_CARD_VISIBILITY_V1__) return;
+  window.__STRICT_CARD_VISIBILITY_V1__ = true;
+
+  const DEFAULT_CARD_BY_TAB = {
+    'tab-account': 'accountHeaderHost',
+    'tab-chat': 'chatHistoryCard',
+    'tab-rules': 'rulesListCard',
+    'tab-groups': 'groupReplySettingsCard',
+    'tab-ai': 'aiConfigCard',
+    'tab-store': 'storeProfileCard',
+    'tab-broadcast': 'broadcastFormCard',
+    'tab-profile': 'profileAccountCard',
+    'tab-supplier': 'supplierContactsCard'
+  };
+
+  function isBasicModeActive() {
+    if (typeof window.getDashboardUiMode === 'function') {
+      return window.getDashboardUiMode() === 'basic';
+    }
+    return document.documentElement.classList.contains('ui-mode-basic');
+  }
+
+  function applyStrictTabSectionVisibility(validTabId) {
+    const targetTab = document.getElementById(validTabId) ? validTabId : 'tab-chat';
+    window.AppState = window.AppState || {};
+    window.AppState.ACTIVE_TAB = targetTab;
+
+    document.querySelectorAll('.tab-btn').forEach((btn) => {
+      const match = btn.dataset.tab === targetTab;
+      btn.classList.toggle('active', match);
+      btn.setAttribute('aria-selected', match ? 'true' : 'false');
+    });
+
+    document.querySelectorAll('.tab-content').forEach((sec) => {
+      const isMatch = sec.id === targetTab;
+      sec.classList.remove('gf-active-tab');
+      sec.classList.toggle('active', isMatch);
+      sec.classList.toggle('hidden', !isMatch);
+      if (isMatch) {
+        sec.removeAttribute('hidden');
+        sec.style.removeProperty('display');
+      } else {
+        sec.style.setProperty('display', 'none', 'important');
+      }
+    });
+
+    if (typeof window.syncGroupTabVisibility === 'function') {
+      window.syncGroupTabVisibility();
+    }
+    return targetTab;
+  }
+
+  function strictSyncTabFeatureCards(targetId, explicitTab) {
+    const state = (window.AppState = window.AppState || {});
+    if (!state.activeFeatureByTab) state.activeFeatureByTab = {};
+
+    const tEl = targetId ? document.getElementById(targetId) : null;
+    let tabId =
+      explicitTab ||
+      (tEl && tEl.closest('.tab-content') ? tEl.closest('.tab-content').id : '') ||
+      state.ACTIVE_TAB ||
+      localStorage.getItem(window.ACTIVE_TAB_KEY) ||
+      'tab-chat';
+
+    if (isBasicModeActive()) {
+      tabId = 'tab-chat';
+    }
+    if (!document.getElementById(tabId)) {
+      tabId = 'tab-chat';
+    }
+
+    applyStrictTabSectionVisibility(tabId);
+
+    const tabEl = document.getElementById(tabId);
+    if (!tabEl) return;
+
+    if (tabId === 'tab-account') {
+      const host = document.getElementById('accountHeaderHost');
+      if (host) {
+        host.classList.remove('hidden');
+        host.style.removeProperty('display');
+      }
+      const accCard = document.getElementById('accountHeaderCard');
+      if (accCard) {
+        accCard.classList.remove('hidden');
+        accCard.style.removeProperty('display');
+      }
+      return;
+    }
+
+    const cards = Array.from(tabEl.querySelectorAll(':scope > .card'));
+    if (!cards.length) return;
+
+    if (tabId === 'tab-groups') {
+      cards.forEach((c) => {
+        c.classList.remove('hidden', 'gf-hidden-by-tab');
+        c.removeAttribute('hidden');
+        c.style.removeProperty('display');
+      });
+      const focusCardId = (targetId && tabEl.contains(document.getElementById(targetId)))
+        ? targetId
+        : 'groupReplySettingsCard';
+      state.activeFeatureByTab['tab-groups'] = focusCardId;
+      document.querySelectorAll('#featureSidebarList .sidebar-feature-btn').forEach((b) => {
+        const oc = b.getAttribute('onclick') || '';
+        b.classList.toggle('active', oc.includes("'" + focusCardId + "'") || oc.includes('"' + focusCardId + '"'));
+      });
+      return;
+    }
+
+    let resolvedId = targetId || state.activeFeatureByTab[tabId] || DEFAULT_CARD_BY_TAB[tabId] || cards[0].id;
+    const candidateEl = resolvedId ? document.getElementById(resolvedId) : null;
+
+    if (candidateEl && tabEl.contains(candidateEl)) {
+      if (candidateEl.getAttribute('data-feature-group')) {
+        resolvedId = candidateEl.getAttribute('data-feature-group');
+      } else {
+        const parentCard = cards.find((c) => c !== candidateEl && c.contains(candidateEl));
+        if (parentCard && parentCard.id) {
+          resolvedId = parentCard.id;
+        }
+      }
+    } else {
+      const fallbackDef = DEFAULT_CARD_BY_TAB[tabId];
+      const fallbackEl = fallbackDef ? document.getElementById(fallbackDef) : null;
+      resolvedId = (fallbackEl && tabEl.contains(fallbackEl)) ? fallbackDef : cards[0].id;
+    }
+
+    state.activeFeatureByTab[tabId] = resolvedId;
+
+    cards.forEach((c) => {
+      const isSelected = c.id === resolvedId || c.getAttribute('data-feature-group') === resolvedId;
+      if (isSelected) {
+        c.classList.remove('hidden', 'gf-hidden-by-tab');
+        c.removeAttribute('hidden');
+        c.style.removeProperty('display');
+      } else {
+        c.classList.add('hidden');
+        c.style.removeProperty('display');
+      }
+    });
+
+    document.querySelectorAll('#featureSidebarList .sidebar-feature-btn').forEach((b) => {
+      const oc = b.getAttribute('onclick') || '';
+      b.classList.toggle('active', oc.includes("'" + resolvedId + "'") || oc.includes('"' + resolvedId + '"'));
+    });
+
+    if (tabId === 'tab-chat') {
+      if (typeof window.refreshBasicChatSubnavBar === 'function') {
+        window.refreshBasicChatSubnavBar();
+      }
+      if (typeof window.syncWaShellViewportHeight === 'function') {
+        requestAnimationFrame(window.syncWaShellViewportHeight);
+      }
+    }
+  }
+
+  function installStrictNavWrappers() {
+    if (typeof window.switchTab === 'function' && !window.switchTab.__strictNavWrapped) {
+      const prevSwitch = window.switchTab;
+      const wrappedSwitch = function (tabId) {
+        const effectiveTab = isBasicModeActive() ? 'tab-chat' : (document.getElementById(tabId) ? tabId : 'tab-chat');
+        applyStrictTabSectionVisibility(effectiveTab);
+        const res = prevSwitch.call(this, effectiveTab);
+        strictSyncTabFeatureCards(null, effectiveTab);
+        if (typeof window.updateFonnteProUi === 'function') {
+          window.updateFonnteProUi();
+        }
+        return res;
+      };
+      wrappedSwitch.__strictNavWrapped = true;
+      window.switchTab = wrappedSwitch;
+    }
+
+    if (typeof window.focusFeatureCard === 'function' && !window.focusFeatureCard.__strictNavWrapped) {
+      const prevFocus = window.focusFeatureCard;
+      const wrappedFocus = function (targetId, explicitTab, ...rest) {
+        const tEl = targetId ? document.getElementById(targetId) : null;
+        let rTab =
+          explicitTab ||
+          (tEl && tEl.closest('.tab-content') ? tEl.closest('.tab-content').id : '') ||
+          window.AppState?.ACTIVE_TAB ||
+          localStorage.getItem(window.ACTIVE_TAB_KEY) ||
+          'tab-chat';
+        if (isBasicModeActive()) {
+          rTab = 'tab-chat';
+        }
+        applyStrictTabSectionVisibility(rTab);
+        const res = prevFocus.call(this, targetId, rTab, ...rest);
+        strictSyncTabFeatureCards(targetId, rTab);
+        if (typeof window.updateFonnteProUi === 'function') {
+          window.updateFonnteProUi();
+        }
+        return res;
+      };
+      wrappedFocus.__strictNavWrapped = true;
+      window.focusFeatureCard = wrappedFocus;
+    }
+
+    window.syncTabFeatureCards = strictSyncTabFeatureCards;
+  }
+
+  installStrictNavWrappers();
+  document.addEventListener('DOMContentLoaded', () => {
+    installStrictNavWrappers();
+    const initialTab = isBasicModeActive()
+      ? 'tab-chat'
+      : (window.AppState?.ACTIVE_TAB || localStorage.getItem(window.ACTIVE_TAB_KEY) || 'tab-chat');
+    strictSyncTabFeatureCards(null, initialTab);
+  });
+  window.addEventListener('load', () => {
+    installStrictNavWrappers();
+    const curTab = isBasicModeActive()
+      ? 'tab-chat'
+      : (window.AppState?.ACTIVE_TAB || localStorage.getItem(window.ACTIVE_TAB_KEY) || 'tab-chat');
+    strictSyncTabFeatureCards(null, curTab);
+  });
+})();

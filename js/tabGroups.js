@@ -282,19 +282,18 @@ Object.assign(window, {
   saveGroupForwardTargets,
   saveGroupTargets: saveGroupForwardTargets
 });
-
 // === GROUP_TAB_STRICT_VISIBILITY_START ===
 function isGroupTabSelected() {
-  const tabGroups = document.getElementById('tab-groups');
-  if (tabGroups && (tabGroups.classList.contains('active') || tabGroups.classList.contains('gf-active-tab'))) {
-    return true;
+  if (document.documentElement.classList.contains('ui-mode-basic') ||
+      (document.body && document.body.classList.contains('ui-mode-basic'))) {
+    return false;
   }
-  const activeNavBtn = document.querySelector('.tab-btn.active[data-tab="tab-groups"], .fonnte-nav-item.active[data-fn-tab="tab-groups"]');
-  if (activeNavBtn) return true;
-  const pageTitle = (document.getElementById('fonntePageTitle')?.textContent || '').toLowerCase();
-  if (pageTitle.includes('bot & forward grup') || pageTitle.includes('forward grup')) return true;
-  const curTab = String(window.AppState?.ACTIVE_TAB || window.AppState?.activeTab || '').toLowerCase();
-  return curTab === 'tab-groups' || curTab === 'groups' || curTab === 'group';
+  const stateTab = String(window.AppState?.ACTIVE_TAB || '').trim();
+  if (stateTab) {
+    return stateTab === 'tab-groups';
+  }
+  const tabGroups = document.getElementById('tab-groups');
+  return Boolean(tabGroups && tabGroups.classList.contains('active') && !tabGroups.classList.contains('hidden'));
 }
 
 function syncGroupTabVisibility() {
@@ -304,17 +303,24 @@ function syncGroupTabVisibility() {
   const forwardCard = document.getElementById('groupForwardCard');
 
   if (tabGroups) {
-    tabGroups.classList.toggle('gf-active-tab', active);
+    tabGroups.classList.remove('gf-active-tab');
+    tabGroups.classList.toggle('active', active);
     tabGroups.classList.toggle('hidden', !active);
     if (active) {
+      tabGroups.removeAttribute('hidden');
       tabGroups.style.removeProperty('display');
     } else {
       tabGroups.style.setProperty('display', 'none', 'important');
     }
   }
 
-  if (replyCard && tabGroups && replyCard.parentElement !== tabGroups) {
-    tabGroups.insertBefore(replyCard, tabGroups.firstChild);
+  if (replyCard) {
+    if (tabGroups && replyCard.parentElement !== tabGroups) {
+      tabGroups.insertBefore(replyCard, tabGroups.firstChild);
+    }
+    replyCard.classList.remove('hidden', 'gf-hidden-by-tab');
+    replyCard.removeAttribute('hidden');
+    replyCard.style.removeProperty('display');
   }
 
   if (forwardCard) {
@@ -325,67 +331,26 @@ function syncGroupTabVisibility() {
         tabGroups.appendChild(forwardCard);
       }
     }
-    forwardCard.classList.remove('hidden');
-    forwardCard.classList.remove('gf-hidden-by-tab');
-    if (active) {
-      forwardCard.style.removeProperty('display');
-    } else {
-      forwardCard.style.setProperty('display', 'block', 'important');
-    }
+    forwardCard.classList.remove('hidden', 'gf-hidden-by-tab');
+    forwardCard.removeAttribute('hidden');
+    forwardCard.style.removeProperty('display');
   }
 }
 
 document.addEventListener('DOMContentLoaded', () => {
   syncGroupTabVisibility();
-  setTimeout(syncGroupTabVisibility, 150);
-  setTimeout(syncGroupTabVisibility, 600);
+  setTimeout(syncGroupTabVisibility, 80);
 });
 
 document.addEventListener('click', (ev) => {
-  const trigger = ev.target && ev.target.closest ? ev.target.closest('[data-tab], [data-fn-tab], .tab-btn, .fonnte-nav-item, button, a') : null;
+  const trigger = ev.target && ev.target.closest
+    ? ev.target.closest('[data-tab], [data-fn-tab], .tab-btn, .fonnte-nav-item, .basic-subnav-btn, .ui-mode-btn')
+    : null;
   if (!trigger) return;
-  const dt = String(trigger.getAttribute('data-tab') || trigger.getAttribute('data-fn-tab') || '').toLowerCase();
-  if (dt === 'tab-groups' || dt === 'groups' || /bots*&s*forwards*grup/i.test(trigger.textContent || '')) {
-    const tabGroups = document.getElementById('tab-groups');
-    document.querySelectorAll('.tab-content').forEach((sec) => {
-      if (sec.id === 'tab-groups') {
-        sec.classList.remove('hidden');
-        sec.classList.add('active', 'gf-active-tab');
-        sec.style.removeProperty('display');
-      } else {
-        sec.classList.remove('active', 'gf-active-tab');
-        sec.classList.add('hidden');
-      }
-    });
-    if (tabGroups && typeof window.ensureWaGroupsLoaded === 'function') {
-      window.ensureWaGroupsLoaded();
-    }
-  }
-  setTimeout(syncGroupTabVisibility, 25);
-  setTimeout(syncGroupTabVisibility, 120);
+  setTimeout(syncGroupTabVisibility, 0);
+  setTimeout(syncGroupTabVisibility, 60);
 });
 
+window.isGroupTabSelected = isGroupTabSelected;
 window.syncGroupTabVisibility = syncGroupTabVisibility;
 // === GROUP_TAB_STRICT_VISIBILITY_END ===
-
-// === GROUP_TAB_VISIBILITY_GUARD ===
-(function initGroupForwardCardStaticGuard() {
-  function ensureGroupCardsVisible() {
-    const tab = document.getElementById('tab-groups');
-    if (!tab || tab.classList.contains('hidden')) return;
-    ['groupReplySettingsCard', 'groupForwardCard'].forEach((id) => {
-      const card = document.getElementById(id);
-      if (!card) return;
-      card.classList.remove('hidden', 'gf-hidden-by-tab');
-      card.removeAttribute('hidden');
-      if (card.style.display !== 'block') {
-        card.style.setProperty('display', 'block', 'important');
-      }
-    });
-  }
-  if (document.readyState === 'loading') {
-    document.addEventListener('DOMContentLoaded', ensureGroupCardsVisible);
-  } else {
-    ensureGroupCardsVisible();
-  }
-})();

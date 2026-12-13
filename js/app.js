@@ -1,4 +1,4 @@
-﻿// ============================================================================
+// ============================================================================
 // POLLING STATE UTAMA & INISIALISASI DASHBOARD
 // ============================================================================
 function updateQrAndConnectionUi(cfg, statePayload) {
@@ -248,6 +248,29 @@ document.addEventListener('DOMContentLoaded', async () => {
       const res = await origSwitchAccount.apply(this, arguments);
       if (typeof window.renderMasterSelectedUserProfile === "function") {
         await window.renderMasterSelectedUserProfile(true);
+      }
+      return res;
+    };
+  }
+})();
+/* === APP_STATE_VISIBILITY_SYNC_V1 === */
+(function () {
+  if (window.__APP_STATE_VISIBILITY_SYNC_V1__) return;
+  window.__APP_STATE_VISIBILITY_SYNC_V1__ = true;
+
+  const origApplyStateToUi = window.applyStateToUi;
+  if (typeof origApplyStateToUi === 'function') {
+    window.applyStateToUi = function wrappedApplyStateToUi(data, forceFormSync) {
+      const res = origApplyStateToUi.apply(this, arguments);
+      const isBasic = typeof window.getDashboardUiMode === 'function' && window.getDashboardUiMode() === 'basic';
+      const activeTab = isBasic
+        ? 'tab-chat'
+        : (window.AppState?.ACTIVE_TAB || localStorage.getItem(window.ACTIVE_TAB_KEY) || 'tab-chat');
+      if (typeof window.syncTabFeatureCards === 'function') {
+        window.syncTabFeatureCards(null, activeTab);
+      }
+      if (typeof window.syncGroupTabVisibility === 'function') {
+        window.syncGroupTabVisibility();
       }
       return res;
     };
