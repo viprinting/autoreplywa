@@ -4,3 +4,4 @@ chat-media/
 public/uploads/
 *.bak
 _backups/
+*.bak_*
