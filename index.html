@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>WhatsApp AI &amp; Multi-Account Dashboard</title>
-  <link rel="stylesheet" href="css/dashboard.css?v=20261214075208" />
+  <link rel="stylesheet" href="css/dashboard.css?v=20261214144712" />
   <!-- PRE-PAINT AUTH GATE (ANTI-FLICKER) -->
   <style>
     html.auth-gate-pending .server-bar,
@@ -518,6 +518,8 @@
     #groupReplySettingsCard *,
     #groupForwardCard,
     #groupForwardCard *,
+    #telegramGroupCard,
+    #telegramGroupCard *,
     #groupForwardTargetsList,
     #groupForwardTargetsList * {
       animation: none !important;
@@ -895,6 +897,13 @@
           <span>Bot &amp; Forward Grup</span>
         </span>
         <span id="fnBadgeGroups" class="fonnte-nav-badge neutral">0</span>
+      </button>
+      <button type="button" class="fonnte-nav-item" data-fn-tab="tab-groups" data-fn-card="telegramGroupCard" onclick="focusFeatureCard('telegramGroupCard', 'tab-groups')">
+        <span class="fonnte-nav-left">
+          <svg class="pro-nav-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><line x1="22" y1="2" x2="11" y2="13"/><polygon points="22 2 15 22 11 13 2 9 22 2"/></svg>
+          <span>Integrasi Grup Telegram</span>
+        </span>
+        <span id="fnBadgeTelegram" class="fonnte-nav-badge neutral">OFF</span>
       </button>
 
       <div class="fonnte-nav-group">TOKO &amp; PENGATURAN</div>
@@ -1376,6 +1385,61 @@
     </div>
     <div id="groupForwardTargetsList"></div>
   </div>
+
+  <!-- TELEGRAM_GROUP_CARD_START -->
+  <div id="telegramGroupCard" class="card">
+    <div class="card-header">
+      <h3>✈️ Integrasi Grup Telegram (Pengganti Grup WA)</h3>
+      <span id="telegramStatusBadge" class="sync-pill neutral">Nonaktif</span>
+    </div>
+
+    <div class="info-banner">
+      Hubungkan bot Telegram untuk menggantikan notifikasi Grup WhatsApp (bukti transfer, nota pembelian/operasional, eskalasi admin, dan laporan keuangan PDF) serta menjalankan perintah Admin/Kasir langsung dari Telegram. Kirim perintah <code>/id</code> ke bot atau grup Telegram untuk melihat <strong>Chat ID</strong> dan <strong>User ID</strong> Anda.
+    </div>
+
+    <div class="form-grid" style="margin-bottom: 10px;">
+      <div class="form-group">
+        <label class="switch-wrap" style="margin-top: 6px;">
+          <input type="checkbox" id="telegramEnabledCheckbox" onchange="updateTelegramStatusBadge()" />
+          <span>Aktifkan Telegram Bot</span>
+        </label>
+      </div>
+      <div class="form-group">
+        <label class="switch-wrap" style="margin-top: 6px;">
+          <input type="checkbox" id="telegramReplaceWaGroupCheckbox" onchange="updateTelegramStatusBadge()" />
+          <span>Alihkan seluruh forward Grup WA ke Telegram</span>
+        </label>
+      </div>
+    </div>
+
+    <div class="form-grid">
+      <div class="form-group">
+        <label for="telegramBotTokenInput">Token Bot Telegram (dari @BotFather)</label>
+        <div style="display: flex; gap: 6px; align-items: center;">
+          <input type="password" id="telegramBotTokenInput" placeholder="Contoh: 123456789:AAHxxxxxxxxxxxxxxxxxxxxxxxxxxxx" autocomplete="off" style="flex: 1;" />
+          <button type="button" id="btnToggleTelegramToken" class="secondary sm" onclick="toggleTelegramTokenVisibility()" title="Tampilkan atau sembunyikan Token Bot">👁️</button>
+        </div>
+      </div>
+
+      <div class="form-group">
+        <label for="telegramChatIdInput">Chat ID Grup Telegram</label>
+        <input type="text" id="telegramChatIdInput" placeholder="Contoh: -1001234567890" />
+      </div>
+
+      <div class="form-group">
+        <label for="telegramAdminIdsInput">ID User Admin Telegram (pisahkan koma)</label>
+        <input type="text" id="telegramAdminIdsInput" placeholder="Contoh: 123456789, 987654321" />
+      </div>
+    </div>
+
+    <div id="telegramTestFeedbackBox" class="info-banner hidden" style="margin-top: 8px; margin-bottom: 10px;"></div>
+
+    <div style="display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap; margin-top: 12px;">
+      <button type="button" id="btnTestTelegramSend" class="secondary" onclick="testTelegramSend()">📨 Tes Kirim ke Telegram</button>
+      <button type="button" id="btnSaveTelegramSettings" class="success" onclick="saveTelegramSettings()">💾 Simpan Pengaturan Telegram</button>
+    </div>
+  </div>
+  <!-- TELEGRAM_GROUP_CARD_END -->
 </section>
           <!-- TAB 3: KONFIGURASI AI & PROMPT -->
           <section id="tab-ai" class="tab-content hidden">
@@ -2113,27 +2177,27 @@
   </div>
 
   <!-- MODUL JAVASCRIPT TERPISAH (URUTAN SESUAI KETERGANTUNGAN STATE) -->
-  <script src="dashboard-config.js?v=20261212110932"></script>
-  <script src="js/state.js?v=20261214075208"></script>
-  <script src="js/api.js?v=20261214075208"></script>
-  <script src="js/storeVars.js?v=20261214075208"></script>
-  <script src="js/navigation.js?v=20261214075208"></script>
-  <script src="js/tabChat.js?v=20261214075208"></script>
-  <script src="js/tabRules.js?v=20261214075208"></script>
-  <script src="js/tabGroups.js?v=20261214075208"></script>
-  <script src="js/tabAi.js?v=20261214075208"></script>
-  <script src="js/tabPricing.js?v=20261214075208"></script>
-  <script src="js/tabStore.js?v=20261214075208"></script>
-  <script src="js/tabBroadcast.js?v=20261214075208"></script>
-  <script src="js/accountActions.js?v=20261214075208"></script>
-  <script src="js/contactPicker.js?v=20261214075208"></script>
-  <script src="js/authProfile.js?v=20261214075208"></script>
-  <script src="js/app.js?v=20261214075208"></script>
-  <script src="chat-sync-modal.js?v=20261212110932"></script>
-  <script src="copy-rules-modal.js?v=20261212110932"></script>
-  <script src="js/activeBotProfilePatch.js?v=20261214075208"></script>
-  <script src="js/autoSaveContactSettings.js?v=20261214075208"></script>
-  <script src="/js/supplier-contacts-ui.js?v=20261212110932" defer></script>
+  <script src="dashboard-config.js?v=20261214144712"></script>
+  <script src="js/state.js?v=20261214144712"></script>
+  <script src="js/api.js?v=20261214144712"></script>
+  <script src="js/storeVars.js?v=20261214144712"></script>
+  <script src="js/navigation.js?v=20261214144712"></script>
+  <script src="js/tabChat.js?v=20261214144712"></script>
+  <script src="js/tabRules.js?v=20261214144712"></script>
+  <script src="js/tabGroups.js?v=20261214144712"></script>
+  <script src="js/tabAi.js?v=20261214144712"></script>
+  <script src="js/tabPricing.js?v=20261214144712"></script>
+  <script src="js/tabStore.js?v=20261214144712"></script>
+  <script src="js/tabBroadcast.js?v=20261214144712"></script>
+  <script src="js/accountActions.js?v=20261214144712"></script>
+  <script src="js/contactPicker.js?v=20261214144712"></script>
+  <script src="js/authProfile.js?v=20261214144712"></script>
+  <script src="js/app.js?v=20261214144712"></script>
+  <script src="chat-sync-modal.js?v=20261214144712"></script>
+  <script src="copy-rules-modal.js?v=20261214144712"></script>
+  <script src="js/activeBotProfilePatch.js?v=20261214144712"></script>
+  <script src="js/autoSaveContactSettings.js?v=20261214144712"></script>
+  <script src="/js/supplier-contacts-ui.js?v=20261214144712" defer></script>
 <!-- === FITUR BALAS KUTIP, TERUSKAN & TARIK PESAN === -->
 <div id="waMsgContextMenu" class="wa-msg-context-menu" style="display:none;" role="menu">
   <button type="button" class="wa-msg-ctx-item" data-wa-action="reply">

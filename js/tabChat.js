@@ -1297,9 +1297,23 @@ function classifyChatMediaKind(row) {
   return 'document';
 }
 
+function isRawMediaPlaceholderLine(line) {
+  return /^\s*\[(?:media(?:\s*:[^\]]*)?|gambar|foto|image|video|dokumen(?:\s*:[^\]]*)?|audio|pesan\s*suara|sticker)\]\s*$/i.test(String(line || '').trim());
+}
+
+function stripRedundantMediaPlaceholder(rawText, hasMediaRendered) {
+  const src = String(rawText || '').trim();
+  if (!src) return '';
+  if (!hasMediaRendered) return src;
+  const cleanedLines = src
+    .split(/\r?\n/)
+    .filter((line) => !isRawMediaPlaceholderLine(line));
+  return cleanedLines.join('\n').trim();
+}
+
 function formatChatMediaPreviewLabel(row) {
   const txt = stripMediaTags(row?.reply || row?.incoming || '');
-  const isGenericPlaceholder = /^\[(media|gambar|video|dokumen|audio|sticker)\]$/i.test(txt);
+  const isGenericPlaceholder = isRawMediaPlaceholderLine(txt);
   const rawUrl = String(row?.media_url || '').trim();
   if (!rawUrl) return isGenericPlaceholder ? '📎 Lampiran media' : txt;
 
@@ -1315,6 +1329,7 @@ function formatChatMediaPreviewLabel(row) {
 function stripMediaTags(t) {
   return String(t || '')
     .replace(/\[IMG:[^\]]+\]/g, '📷 Gambar ')
+    .replace(/\[MEDIA:[^\]|]+(?:\|([^\]]+))?\]/g, (_, n) => `📎 ${n || 'Media'} `)
     .replace(/\[VIDEO:[^\]|]+(?:\|([^\]]+))?\]/g, (_, n) => `🎥 ${n || 'Video'} `)
     .replace(/\[AUDIO:[^\]|]+(?:\|([^\]]+))?\]/g, (_, n) => `🎵 ${n || 'Audio'} `)
     .replace(/\[(?:FILE|DOC):[^\]|]+(?:\|([^\]]+))?\]/g, (_, n) => `📄 ${n || 'Dokumen'} `)
@@ -1324,7 +1339,7 @@ function stripMediaTags(t) {
 
 function renderTextWithMediaTags(t) {
   const s = String(t || '');
-  const rx = /\[(IMG|VIDEO|AUDIO|FILE|DOC):([^\]|<>\s]+)(?:\|([^\]]+))?\]/g;
+  const rx = /\[(IMG|MEDIA|VIDEO|AUDIO|FILE|DOC):([^\]|<>\s]+)(?:\|([^\]]+))?\]/g;
   let out = '';
   let last = 0;
   let m;
@@ -1335,7 +1350,7 @@ function renderTextWithMediaTags(t) {
     const tagType = m[1];
     const tagUrl = m[2];
     const tagName = m[3] || '';
-    const kindMap = { IMG: 'image', VIDEO: 'video', AUDIO: 'audio', FILE: 'document', DOC: 'document' };
+    const kindMap = { IMG: 'image', MEDIA: 'document', VIDEO: 'video', AUDIO: 'audio', FILE: 'document', DOC: 'document' };
     out += buildMediaAttachmentHtml({
       media_url: tagUrl,
       media_type: kindMap[tagType] || 'document',
@@ -2208,6 +2223,8 @@ function renderContactBubblesHtml(rows, senderName) {
 
   const parts = [];
   const seenOutBubbles = [];
+  const seenIncomingMediaIds = new Set();
+  const seenIncomingMediaFingerprints = [];
   let lastDateLabel = '';
 
   for (let i = 0; i < sorted.length; i++) {
@@ -2257,9 +2274,10 @@ function renderContactBubblesHtml(rows, senderName) {
     };
 
     const mediaHtml = buildMediaAttachmentHtml(m, `${rawInText}\n${rawOutText}`);
-    const isMediaPlaceholderOnly = (val) => /^\[(media|gambar|video|dokumen|audio|sticker)\]$/i.test(String(val || '').trim());
-    const inText = (mediaHtml && isMediaPlaceholderOnly(rawInText)) ? '' : rawInText;
-    const outText = (mediaHtml && isMediaPlaceholderOnly(rawOutText)) ? '' : rawOutText;
+    const hasEmbeddedInMedia = /\[(?:IMG|MEDIA|VIDEO|AUDIO|FILE|DOC):/i.test(rawInText);
+    const hasEmbeddedOutMedia = /\[(?:IMG|MEDIA|VIDEO|AUDIO|FILE|DOC):/i.test(rawOutText);
+    const inText = stripRedundantMediaPlaceholder(rawInText, Boolean(mediaHtml || hasEmbeddedInMedia));
+    const outText = stripRedundantMediaPlaceholder(rawOutText, Boolean(mediaHtml || hasEmbeddedOutMedia));
 
     const isOutgoingMediaOnly =
       !inText &&
@@ -2277,6 +2295,38 @@ function renderContactBubblesHtml(rows, senderName) {
     const inWaId = String((!outText && !isOutgoingMediaOnly ? (m.wa_message_id || m.message_id) : m.message_id) || '').trim();
     const outWaId = String(m.wa_message_id || m.reply_message_id || m.message_id || '').trim();
 
+    const normInWaId = inWaId.replace(/^(?:true|false)_[^_]+_/i, '').trim();
+    const isIncomingMediaCandidate = Boolean(
+      !isOutgoingMediaOnly &&
+      (mediaHtml || hasEmbeddedInMedia || String(m.media_url || '').trim() || isRawMediaPlaceholderLine(rawInText))
+    );
+    const inTsMs = new Date(rawInTs || 0).getTime() || 0;
+    const inMediaKind = classifyChatMediaKind(m);
+    const inMediaUrlClean = String(m.media_url || '').trim();
+
+    let skipDuplicateIncomingMedia = false;
+    if (isIncomingMediaCandidate) {
+      if (normInWaId && seenIncomingMediaIds.has(normInWaId)) {
+        skipDuplicateIncomingMedia = true;
+      } else if (
+        inTsMs > 0 &&
+        seenIncomingMediaFingerprints.some(
+          (fp) =>
+            Math.abs(inTsMs - fp.tsMs) < 5000 &&
+            ((inMediaUrlClean && fp.mediaUrl === inMediaUrlClean) || fp.kind === inMediaKind)
+        )
+      ) {
+        skipDuplicateIncomingMedia = true;
+      } else {
+        if (normInWaId) seenIncomingMediaIds.add(normInWaId);
+        seenIncomingMediaFingerprints.push({
+          tsMs: inTsMs,
+          mediaUrl: inMediaUrlClean,
+          kind: inMediaKind
+        });
+      }
+    }
+
     const hasLaterReply = sorted.slice(i + 1).some((later) =>
       Boolean(
         String(later?.reply || '')
@@ -2287,7 +2337,7 @@ function renderContactBubblesHtml(rows, senderName) {
     const isUnanswered = (!outText && !isOutgoingMediaOnly && !hasLaterReply) || (logType === 'unanswered' && !hasLaterReply);
 
     // 1. Pesan masuk dari pelanggan (bubble kiri putih khas WA)
-    if (inText || (!outText && !isOutgoingMediaOnly && mediaHtml)) {
+    if (!skipDuplicateIncomingMedia && (inText || (!outText && !isOutgoingMediaOnly && mediaHtml))) {
       const inRevoked = !outText && isRevoked;
       parts.push(`
         <div

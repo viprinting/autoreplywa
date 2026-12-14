@@ -354,3 +354,314 @@ document.addEventListener('click', (ev) => {
 window.isGroupTabSelected = isGroupTabSelected;
 window.syncGroupTabVisibility = syncGroupTabVisibility;
 // === GROUP_TAB_STRICT_VISIBILITY_END ===
+
+// === TELEGRAM_GROUP_INTEGRATION_START ===
+function updateTelegramStatusBadge() {
+  const enabledEl = document.getElementById('telegramEnabledCheckbox');
+  const replaceEl = document.getElementById('telegramReplaceWaGroupCheckbox');
+  const badgeEl = document.getElementById('telegramStatusBadge');
+  const navBadgeEl = document.getElementById('fnBadgeTelegram');
+  const forwardCard = document.getElementById('groupForwardCard');
+
+  const isEnabled = Boolean(enabledEl && enabledEl.checked);
+  const isReplacingWa = Boolean(replaceEl && replaceEl.checked);
+
+  if (badgeEl) {
+    if (isEnabled && isReplacingWa) {
+      badgeEl.className = 'sync-pill ok';
+      badgeEl.textContent = 'Aktif • Pengganti Grup WA';
+    } else if (isEnabled) {
+      badgeEl.className = 'sync-pill ai';
+      badgeEl.textContent = 'Aktif • Mode Paralel';
+    } else {
+      badgeEl.className = 'sync-pill neutral';
+      badgeEl.textContent = 'Nonaktif';
+    }
+  }
+
+  if (navBadgeEl) {
+    navBadgeEl.className = isEnabled ? 'fonnte-nav-badge' : 'fonnte-nav-badge neutral';
+    navBadgeEl.textContent = isEnabled ? 'ON' : 'OFF';
+  }
+
+  if (forwardCard) {
+    let notice = document.getElementById('telegramReplaceWaNotice');
+    if (isEnabled && isReplacingWa) {
+      if (!notice) {
+        notice = document.createElement('div');
+        notice.id = 'telegramReplaceWaNotice';
+        notice.className = 'info-banner';
+        notice.style.cssText = 'background:#eff6ff;border:1px solid #93c5fd;color:#1e40af;margin-bottom:12px;';
+        notice.innerHTML = '✈️ <strong>Mode Pengganti Grup WA Aktif:</strong> Seluruh forward notifikasi grup saat ini dialihkan ke <strong>Grup Telegram</strong> sesuai pengaturan di kartu <em>Integrasi Grup Telegram</em> di bawah.';
+        const headerEl = forwardCard.querySelector('.card-header');
+        if (headerEl && headerEl.nextSibling) {
+          forwardCard.insertBefore(notice, headerEl.nextSibling);
+        } else {
+          forwardCard.prepend(notice);
+        }
+      }
+    } else if (notice) {
+      notice.remove();
+    }
+  }
+}
+
+function toggleTelegramTokenVisibility() {
+  const input = document.getElementById('telegramBotTokenInput');
+  const btn = document.getElementById('btnToggleTelegramToken');
+  if (!input) return;
+  const nextType = input.type === 'password' ? 'text' : 'password';
+  input.type = nextType;
+  if (btn) {
+    btn.textContent = nextType === 'password' ? '👁️' : '🙈';
+  }
+}
+
+function populateTelegramSettingsForm(cfg, force = false) {
+  if (!cfg || typeof cfg !== 'object') return;
+  const card = document.getElementById('telegramGroupCard');
+  const activeEl = document.activeElement;
+  if (!force && card && activeEl && card.contains(activeEl)) {
+    updateTelegramStatusBadge();
+    return;
+  }
+
+  const enabledEl = document.getElementById('telegramEnabledCheckbox');
+  const replaceEl = document.getElementById('telegramReplaceWaGroupCheckbox');
+  const tokenEl = document.getElementById('telegramBotTokenInput');
+  const chatIdEl = document.getElementById('telegramChatIdInput');
+  const adminIdsEl = document.getElementById('telegramAdminIdsInput');
+
+  if (enabledEl) {
+    enabledEl.checked = Number(cfg.telegram_enabled) === 1 || cfg.telegram_enabled === true;
+  }
+  if (replaceEl) {
+    replaceEl.checked = Number(cfg.telegram_replace_wa_group) === 1 || cfg.telegram_replace_wa_group === true;
+  }
+  if (tokenEl && cfg.telegram_bot_token !== undefined) {
+    tokenEl.value = String(cfg.telegram_bot_token || '');
+  }
+  if (chatIdEl && cfg.telegram_chat_id !== undefined) {
+    chatIdEl.value = String(cfg.telegram_chat_id || '');
+  }
+  if (adminIdsEl && cfg.telegram_admin_ids !== undefined) {
+    if (Array.isArray(cfg.telegram_admin_ids)) {
+      adminIdsEl.value = cfg.telegram_admin_ids.join(', ');
+    } else {
+      adminIdsEl.value = String(cfg.telegram_admin_ids || '');
+    }
+  }
+
+  updateTelegramStatusBadge();
+}
+
+function showTelegramFeedback(message, isError = false) {
+  const box = document.getElementById('telegramTestFeedbackBox');
+  if (!box) return;
+  box.textContent = message;
+  box.classList.remove('hidden');
+  box.style.background = isError ? '#fef2f2' : '#ecfdf5';
+  box.style.border = isError ? '1px solid #fecaca' : '1px solid #a7f3d0';
+  box.style.color = isError ? '#b91c1c' : '#065f46';
+}
+
+async function saveTelegramSettings() {
+  const botId = window.AppState?.ACTIVE_BOT_ID || 'bot_utama';
+  const enabledEl = document.getElementById('telegramEnabledCheckbox');
+  const replaceEl = document.getElementById('telegramReplaceWaGroupCheckbox');
+  const tokenEl = document.getElementById('telegramBotTokenInput');
+  const chatIdEl = document.getElementById('telegramChatIdInput');
+  const adminIdsEl = document.getElementById('telegramAdminIdsInput');
+  const saveBtn = document.getElementById('btnSaveTelegramSettings');
+
+  const telegramEnabled = enabledEl && enabledEl.checked ? 1 : 0;
+  const telegramReplaceWaGroup = replaceEl && replaceEl.checked ? 1 : 0;
+  const telegramBotToken = tokenEl ? tokenEl.value.trim() : '';
+  const telegramChatId = chatIdEl ? chatIdEl.value.trim() : '';
+  const telegramAdminIds = adminIdsEl
+    ? adminIdsEl.value
+        .split(/[\s,;]+/)
+        .map((s) => s.trim())
+        .filter(Boolean)
+        .join(', ')
+    : '';
+
+  if (telegramEnabled && !telegramBotToken) {
+    alert('Masukkan Token Bot Telegram terlebih dahulu sebelum mengaktifkan Bot Telegram.');
+    if (tokenEl) tokenEl.focus();
+    return;
+  }
+
+  if (saveBtn) saveBtn.disabled = true;
+  try {
+    await apiFetch('/api/config', {
+      method: 'POST',
+      body: JSON.stringify({
+        bot_id: botId,
+        telegram_enabled: telegramEnabled,
+        telegram_replace_wa_group: telegramReplaceWaGroup,
+        telegram_bot_token: telegramBotToken,
+        telegram_chat_id: telegramChatId,
+        telegram_admin_ids: telegramAdminIds
+      })
+    });
+
+    if (window.AppState?.latestBotConfig && typeof window.AppState.latestBotConfig === 'object') {
+      Object.assign(window.AppState.latestBotConfig, {
+        telegram_enabled: telegramEnabled,
+        telegram_replace_wa_group: telegramReplaceWaGroup,
+        telegram_bot_token: telegramBotToken,
+        telegram_chat_id: telegramChatId,
+        telegram_admin_ids: telegramAdminIds
+      });
+    }
+
+    updateTelegramStatusBadge();
+    showTelegramFeedback('✅ Pengaturan Integrasi Grup Telegram berhasil disimpan.', false);
+    if (typeof window.pollState === 'function') {
+      await window.pollState(true);
+    }
+  } catch (err) {
+    showTelegramFeedback('❌ Gagal menyimpan pengaturan Telegram: ' + err.message, true);
+    alert('Gagal menyimpan pengaturan Telegram: ' + err.message);
+  } finally {
+    if (saveBtn) saveBtn.disabled = false;
+  }
+}
+
+async function testTelegramSend() {
+  const botId = window.AppState?.ACTIVE_BOT_ID || 'bot_utama';
+  const enabledEl = document.getElementById('telegramEnabledCheckbox');
+  const replaceEl = document.getElementById('telegramReplaceWaGroupCheckbox');
+  const tokenEl = document.getElementById('telegramBotTokenInput');
+  const chatIdEl = document.getElementById('telegramChatIdInput');
+  const adminIdsEl = document.getElementById('telegramAdminIdsInput');
+  const testBtn = document.getElementById('btnTestTelegramSend');
+
+  const telegramBotToken = tokenEl ? tokenEl.value.trim() : '';
+  const telegramChatId = chatIdEl ? chatIdEl.value.trim() : '';
+  const telegramAdminIds = adminIdsEl ? adminIdsEl.value.trim() : '';
+
+  if (!telegramBotToken) {
+    alert('Isi Token Bot Telegram terlebih dahulu untuk melakukan tes pengiriman.');
+    if (tokenEl) tokenEl.focus();
+    return;
+  }
+  if (!telegramChatId && !telegramAdminIds) {
+    alert('Isi Chat ID Grup Telegram atau ID User Admin Telegram sebagai tujuan tes pengiriman.');
+    if (chatIdEl) chatIdEl.focus();
+    return;
+  }
+
+  const origLabel = testBtn ? testBtn.textContent : '📨 Tes Kirim ke Telegram';
+  if (testBtn) {
+    testBtn.disabled = true;
+    testBtn.textContent = '⏳ Mengirim Tes...';
+  }
+
+  try {
+    const res = await apiFetch('/api/accounts/' + encodeURIComponent(botId) + '/telegram/test', {
+      method: 'POST',
+      timeoutMs: 20000,
+      body: JSON.stringify({
+        bot_id: botId,
+        telegram_enabled: enabledEl && enabledEl.checked ? 1 : 0,
+        telegram_replace_wa_group: replaceEl && replaceEl.checked ? 1 : 0,
+        telegram_bot_token: telegramBotToken,
+        telegram_chat_id: telegramChatId,
+        telegram_admin_ids: telegramAdminIds,
+        message: '✅ Tes koneksi Integrasi Grup Telegram dari Dashboard berhasil!'
+      })
+    });
+
+    const successMsg = res?.message || '✅ Pesan tes berhasil dikirim ke Telegram!';
+    showTelegramFeedback(successMsg, false);
+  } catch (err) {
+    const errMsg = '❌ Tes kirim ke Telegram gagal: ' + err.message;
+    showTelegramFeedback(errMsg, true);
+    alert(errMsg);
+  } finally {
+    if (testBtn) {
+      testBtn.disabled = false;
+      testBtn.textContent = origLabel;
+    }
+  }
+}
+
+function syncTelegramCardVisibility() {
+  const active = typeof isGroupTabSelected === 'function' ? isGroupTabSelected() : false;
+  const tabGroups = document.getElementById('tab-groups');
+  const forwardCard = document.getElementById('groupForwardCard');
+  const telegramCard = document.getElementById('telegramGroupCard');
+
+  if (telegramCard) {
+    if (tabGroups && telegramCard.parentElement !== tabGroups) {
+      if (forwardCard && forwardCard.parentElement === tabGroups && forwardCard.nextSibling) {
+        tabGroups.insertBefore(telegramCard, forwardCard.nextSibling);
+      } else {
+        tabGroups.appendChild(telegramCard);
+      }
+    }
+    telegramCard.classList.remove('hidden', 'gf-hidden-by-tab');
+    telegramCard.removeAttribute('hidden');
+    if (active) {
+      telegramCard.style.removeProperty('display');
+    } else {
+      telegramCard.style.setProperty('display', 'none', 'important');
+    }
+  }
+
+  // Pastikan tombol sub-navigasi Telegram juga muncul di sidebar fitur tab-groups
+  if (active) {
+    const sidebarList = document.getElementById('featureSidebarList');
+    if (sidebarList && !sidebarList.querySelector('[data-tg-sidebar-btn="1"]')) {
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'feature-nav-item';
+      btn.setAttribute('data-tg-sidebar-btn', '1');
+      btn.textContent = '✈️ Integrasi Grup Telegram';
+      btn.onclick = () => {
+        const el = document.getElementById('telegramGroupCard');
+        if (el) {
+          el.classList.remove('hidden');
+          el.style.removeProperty('display');
+          el.scrollIntoView({ behavior: 'smooth', block: 'start' });
+        }
+      };
+      sidebarList.appendChild(btn);
+    }
+  }
+
+  updateTelegramStatusBadge();
+}
+
+(function wrapGroupTabVisibilityForTelegram() {
+  const origSyncGroup = window.syncGroupTabVisibility;
+  if (typeof origSyncGroup === 'function' && !origSyncGroup.__telegramWrapped) {
+    const wrapped = function syncedGroupAndTelegramVisibility() {
+      const res = origSyncGroup.apply(this, arguments);
+      syncTelegramCardVisibility();
+      return res;
+    };
+    wrapped.__telegramWrapped = true;
+    window.syncGroupTabVisibility = wrapped;
+  }
+})();
+
+document.addEventListener('DOMContentLoaded', () => {
+  if (window.AppState?.latestBotConfig) {
+    populateTelegramSettingsForm(window.AppState.latestBotConfig, true);
+  }
+  syncTelegramCardVisibility();
+  setTimeout(syncTelegramCardVisibility, 120);
+});
+
+Object.assign(window, {
+  updateTelegramStatusBadge,
+  toggleTelegramTokenVisibility,
+  populateTelegramSettingsForm,
+  saveTelegramSettings,
+  testTelegramSend,
+  syncTelegramCardVisibility
+});
+// === TELEGRAM_GROUP_INTEGRATION_END ===
