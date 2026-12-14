@@ -157,43 +157,96 @@ async function toggleBotEnabled(isEnabled) {
   }
 }
 
+let __waQrFastPollTimer = null;
+
+function startFastQrPolling(targetBotId, durationMs = 30000) {
+  if (__waQrFastPollTimer) {
+    clearInterval(__waQrFastPollTimer);
+    __waQrFastPollTimer = null;
+  }
+  const startedAt = Date.now();
+  __waQrFastPollTimer = setInterval(async () => {
+    const currentId = window.AppState?.ACTIVE_BOT_ID || 'bot_utama';
+    if (currentId !== targetBotId || Date.now() - startedAt > durationMs) {
+      clearInterval(__waQrFastPollTimer);
+      __waQrFastPollTimer = null;
+      return;
+    }
+    const cfg = window.AppState?.latestBotConfig || {};
+    const st = String(cfg.status || '');
+    const hasQr = Boolean(cfg.qr_code || cfg.qr);
+    const hasErr = Boolean(String(cfg.last_error || '').trim());
+    if (st === 'connected' || hasQr || hasErr) {
+      clearInterval(__waQrFastPollTimer);
+      __waQrFastPollTimer = null;
+      return;
+    }
+    if (typeof window.pollState === 'function') {
+      await window.pollState(false);
+    }
+  }, 1500);
+}
+
 async function restartAccountSession(preferredEngine = '') {
   const activeId = window.AppState.ACTIVE_BOT_ID || 'bot_utama';
-  const resolvedEngine =
-    (typeof window.normalizeWaEngine === 'function' && window.normalizeWaEngine(preferredEngine)) ||
-    (typeof window.getAccountWaEngine === 'function' ? window.getAccountWaEngine(activeId) : 'wwebjs');
+  const resolvedEngine = 'wwebjs';
 
   if (typeof window.setAccountWaEngine === 'function') {
     window.setAccountWaEngine(activeId, resolvedEngine);
   }
 
-  const engineLabel = resolvedEngine === 'wwebjs' ? '[3001|WWebJS]' : '[3000|Baileys]';
   const qrSection = document.getElementById('qrSection');
+  const qrImg = document.getElementById('qrImage');
   const statusEl = document.getElementById('statusText');
+  const actionButtons = Array.from(document.querySelectorAll('#qrSection button, #waEngineQuickControlBar button'));
+
+  actionButtons.forEach((btn) => { btn.disabled = true; });
   if (qrSection) {
     qrSection.classList.remove('hidden');
   }
+  if (qrImg) {
+    qrImg.style.display = 'none';
+    qrImg.src = '';
+  }
   if (statusEl) {
-    statusEl.textContent = `Meminta sesi & QR Code baru via ${engineLabel}...`;
+    statusEl.style.color = '#334155';
+    statusEl.textContent = 'Meminta QR baru... Sedang menyiapkan Chromium [3001|WWebJS], mohon tunggu...';
   }
 
+  startFastQrPolling(activeId, 35000);
+
   try {
-    await apiFetch(`/api/accounts/${encodeURIComponent(activeId)}/connect`, {
+    const res = await apiFetch(`/api/accounts/${encodeURIComponent(activeId)}/connect`, {
       method: 'POST',
-      timeoutMs: 25000,
+      timeoutMs: 35000,
       waEngine: resolvedEngine,
       botId: activeId,
       body: JSON.stringify({
         bot_id: activeId,
         engine: resolvedEngine,
-        forceRestart: true
+        forceRestart: true,
+        forceNewQr: true
       })
     });
+
+    if (res && typeof window.updateQrAndConnectionUi === 'function') {
+      window.updateQrAndConnectionUi(res, res);
+    }
     if (typeof window.pollState === 'function') {
       await window.pollState(true);
     }
   } catch (err) {
-    alert(`Gagal memuat ulang sesi WhatsApp (${engineLabel}): ${err.message}`);
+    if (__waQrFastPollTimer) {
+      clearInterval(__waQrFastPollTimer);
+      __waQrFastPollTimer = null;
+    }
+    if (statusEl) {
+      statusEl.style.color = '#dc2626';
+      statusEl.textContent = `Gagal meminta QR baru: ${err.message}`;
+    }
+    alert(`Gagal memuat ulang sesi WhatsApp ([3001|WWebJS]): ${err.message}`);
+  } finally {
+    actionButtons.forEach((btn) => { btn.disabled = false; });
   }
 }
 

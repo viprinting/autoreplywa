@@ -4,7 +4,15 @@
 function updateQrAndConnectionUi(cfg, statePayload) {
   const safeCfg = (cfg && typeof cfg === 'object') ? cfg : {};
   const status = String(safeCfg.status || statePayload?.status || 'disconnected');
-  const qrData = safeCfg.qr || safeCfg.qrCode || statePayload?.qr || '';
+  const qrData = String(
+    safeCfg.qr_code ||
+    safeCfg.qr ||
+    safeCfg.qrCode ||
+    statePayload?.qr_code ||
+    statePayload?.qr ||
+    ''
+  ).trim();
+  const lastError = String(safeCfg.last_error || statePayload?.last_error || '').trim();
 
   const qrSection = document.getElementById('qrSection');
   const qrImg = document.getElementById('qrImage');
@@ -34,21 +42,31 @@ function updateQrAndConnectionUi(cfg, statePayload) {
     qrSection.classList.add('hidden');
     qrImg.style.display = 'none';
     qrImg.src = '';
+    statusText.style.color = '';
   } else {
     qrSection.classList.remove('hidden');
     if (qrData) {
       qrImg.src = qrData.startsWith('data:')
         ? qrData
-        : `https://api.qrserver.com/v1/create-qr-code/?size=240x240&data=${encodeURIComponent(qrData)}`;
+        : `https://api.qrserver.com/v1/create-qr-code/?size=280x280&data=${encodeURIComponent(qrData)}`;
       qrImg.style.display = 'block';
+      statusText.style.color = '#166534';
       statusText.textContent =
         'Buka WhatsApp di HP Anda > Perangkat Tertaut > Tautkan Perangkat, lalu scan QR Code di atas.';
     } else {
       qrImg.style.display = 'none';
-      statusText.textContent =
-        status === 'connecting'
-          ? 'Sedang menghubungkan ke WhatsApp, mohon tunggu beberapa detik...'
-          : 'Sesi WhatsApp belum terhubung. Klik "Refresh / Minta QR Baru" untuk memunculkan QR Code.';
+      qrImg.src = '';
+      if (lastError) {
+        statusText.style.color = '#dc2626';
+        statusText.textContent = lastError;
+      } else if (status === 'connecting') {
+        statusText.style.color = '#334155';
+        statusText.textContent = 'Meminta QR baru... Sedang menghubungkan ke Chromium WhatsApp Web, mohon tunggu...';
+      } else {
+        statusText.style.color = '';
+        statusText.textContent =
+          'Sesi WhatsApp belum terhubung. Klik "Minta QR Baru" untuk memunculkan QR Code.';
+      }
     }
   }
 }
@@ -67,7 +85,7 @@ function renderPerAccountLogoutBar(accounts, activeBotId) {
     const st = String(acc.status || 'disconnected');
     const isConn = st === 'connected';
     const isActive = id === activeBotId;
-    const dot = isConn ? '🟢' : (st === 'connecting' || st === 'qr' ? '🟡' : '⚪');
+    const dot = isConn ? '🟢' : (st === 'connecting' || st === 'qr' || st === 'qr_ready' ? '🟡' : '⚪');
     const borderStyle = isActive ? 'border: 1.5px solid #2563eb; background: #eff6ff;' : 'border: 1px solid #cbd5e1; background: #f8fafc;';
     return `
       <div style="display:inline-flex;align-items:center;gap:6px;padding:3px 8px;border-radius:999px;font-size:0.78rem;${borderStyle}">
