@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>WhatsApp AI &amp; Multi-Account Dashboard</title>
-  <link rel="stylesheet" href="css/dashboard.css?v=20261215_082734" />
+  <link rel="stylesheet" href="css/dashboard.css?v=20261215_202642" />
   <!-- PRE-PAINT AUTH GATE (ANTI-FLICKER) -->
   <style>
     html.auth-gate-pending .server-bar,
@@ -2129,7 +2129,27 @@
                 </div>
               </div>
               <div class="form-actions-right">
-                <button type="button" class="success" onclick="saveBotSpecificSupabaseConfig()">💾 Simpan Supabase Akun WA Ini</button>
+                <div id="botHrisSupabaseSection" style="margin-top: 16px; padding-top: 14px; border-top: 1px dashed #cbd5e1;">
+          <div style="display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 6px; margin-bottom: 6px;">
+            <strong style="font-size: 0.92rem; color: #0f172a;">&#128084; Konfigurasi Supabase HRD / HRIS VIP (Akun WA Ini)</strong>
+            <span id="botHrisSupabaseStatusPill" class="sync-pill neutral" style="font-size: 0.72rem;">Belum Diatur</span>
+          </div>
+          <p style="font-size: 0.8rem; color: #475569; margin: 0 0 10px 0;">
+            Opsional: isi URL &amp; Anon Key database <strong>HRIS VIP</strong> khusus akun/toko ini. Jika dikosongkan, otomatis mewarisi konfigurasi HRD milik Bot Utama toko ini atau fallback <code>.env</code>.
+          </p>
+          <div class="form-grid">
+            <div class="form-group">
+              <label for="botHrisSupabaseUrlInput">Supabase HRD Project URL</label>
+              <input type="url" id="botHrisSupabaseUrlInput" placeholder="https://xxxx.supabase.co" autocomplete="off" />
+            </div>
+            <div class="form-group">
+              <label for="botHrisSupabaseAnonKeyInput">Supabase HRD Anon Key</label>
+              <input type="password" id="botHrisSupabaseAnonKeyInput" placeholder="eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9..." autocomplete="off" />
+            </div>
+          </div>
+        </div>
+
+        <button type="button" class="success" onclick="saveBotSpecificSupabaseConfig()">💾 Simpan Supabase Akun WA Ini</button>
               </div>
             </div>
 
@@ -2273,27 +2293,27 @@
   </div>
 
   <!-- MODUL JAVASCRIPT TERPISAH (URUTAN SESUAI KETERGANTUNGAN STATE) -->
-  <script src="dashboard-config.js?v=20261215_082734"></script>
-  <script src="js/state.js?v=20261215_082734"></script>
-  <script src="js/api.js?v=20261215_082734"></script>
-  <script src="js/storeVars.js?v=20261215_082734"></script>
-  <script src="js/navigation.js?v=20261215_082734"></script>
-  <script src="js/tabChat.js?v=20261215_082734"></script>
-  <script src="js/tabRules.js?v=20261215_082734"></script>
-  <script src="js/tabGroups.js?v=20261215_082734"></script>
-  <script src="js/tabAi.js?v=20261215_082734"></script>
-  <script src="js/tabPricing.js?v=20261215_082734"></script>
-  <script src="js/tabStore.js?v=20261215_082734"></script>
-  <script src="js/tabBroadcast.js?v=20261215_082734"></script>
-  <script src="js/accountActions.js?v=20261215_082734"></script>
-  <script src="js/contactPicker.js?v=20261215_082734"></script>
-  <script src="js/authProfile.js?v=20261215_082734"></script>
-  <script src="js/app.js?v=20261215_082734"></script>
-  <script src="chat-sync-modal.js?v=20261215_082734"></script>
-  <script src="copy-rules-modal.js?v=20261215_082734"></script>
-  <script src="js/activeBotProfilePatch.js?v=20261215_082734"></script>
-  <script src="js/autoSaveContactSettings.js?v=20261215_082734"></script>
-  <script src="/js/supplier-contacts-ui.js?v=20261215_082734" defer></script>
+  <script src="dashboard-config.js?v=20261215_202642"></script>
+  <script src="js/state.js?v=20261215_202642"></script>
+  <script src="js/api.js?v=20261215_202642"></script>
+  <script src="js/storeVars.js?v=20261215_202642"></script>
+  <script src="js/navigation.js?v=20261215_202642"></script>
+  <script src="js/tabChat.js?v=20261215_202642"></script>
+  <script src="js/tabRules.js?v=20261215_202642"></script>
+  <script src="js/tabGroups.js?v=20261215_202642"></script>
+  <script src="js/tabAi.js?v=20261215_202642"></script>
+  <script src="js/tabPricing.js?v=20261215_202642"></script>
+  <script src="js/tabStore.js?v=20261215_202642"></script>
+  <script src="js/tabBroadcast.js?v=20261215_202642"></script>
+  <script src="js/accountActions.js?v=20261215_202642"></script>
+  <script src="js/contactPicker.js?v=20261215_202642"></script>
+  <script src="js/authProfile.js?v=20261215_202642"></script>
+  <script src="js/app.js?v=20261215_202642"></script>
+  <script src="chat-sync-modal.js?v=20261215_202642"></script>
+  <script src="copy-rules-modal.js?v=20261215_202642"></script>
+  <script src="js/activeBotProfilePatch.js?v=20261215_202642"></script>
+  <script src="js/autoSaveContactSettings.js?v=20261215_202642"></script>
+  <script src="/js/supplier-contacts-ui.js?v=20261215_202642" defer></script>
 <!-- === FITUR BALAS KUTIP, TERUSKAN & TARIK PESAN === -->
 <div id="waMsgContextMenu" class="wa-msg-context-menu" style="display:none;" role="menu">
   <button type="button" class="wa-msg-ctx-item" data-wa-action="reply">

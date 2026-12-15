@@ -839,3 +839,49 @@ window.syncAccountTelegramOnlyUi = syncAccountTelegramOnlyUi;
 window.populateAccountIntegrationSettingsForm = populateAccountIntegrationSettingsForm;
 window.saveAccountIntegrationSettings = saveAccountIntegrationSettings;
 window.testAccountTelegramConnection = testAccountTelegramConnection;
+
+/* === HRIS_ACCOUNT_ACTIONS_SAVE_PATCH === */
+(function () {
+  if (typeof window.fetch === "function" && !window.__hrisFetchWrapped) {
+    window.__hrisFetchWrapped = true;
+    const origFetch = window.fetch.bind(window);
+    window.fetch = function (input, init) {
+      try {
+        const urlStr = typeof input === "string" ? input : (input && input.url ? String(input.url) : "");
+        const method = String((init && init.method) || (input && input.method) || "GET").toUpperCase();
+        const isConfigSaveEndpoint =
+          (method === "POST" || method === "PUT") &&
+          (/\/api\/(?:config|bot-config)(?:\?|$)/i.test(urlStr) || /\/api\/accounts\/[^/]+\/config(?:\?|$)/i.test(urlStr));
+
+        if (isConfigSaveEndpoint && init && typeof init.body === "string") {
+          const parsedBody = JSON.parse(init.body);
+          if (parsedBody && typeof parsedBody === "object" && ("supabase_url" in parsedBody || "supabase_anon_key" in parsedBody)) {
+            const hrisUrlEl = document.getElementById("botHrisSupabaseUrlInput");
+            const hrisKeyEl = document.getElementById("botHrisSupabaseAnonKeyInput");
+            if (hrisUrlEl && parsedBody.hris_supabase_url === undefined) {
+              parsedBody.hris_supabase_url = String(hrisUrlEl.value || "").trim().replace(/\/+$/, "");
+            }
+            if (hrisKeyEl && parsedBody.hris_supabase_anon_key === undefined) {
+              parsedBody.hris_supabase_anon_key = String(hrisKeyEl.value || "").trim();
+            }
+            const nextInit = Object.assign({}, init, { body: JSON.stringify(parsedBody) });
+            return origFetch(input, nextInit).then(function (resp) {
+              try {
+                resp.clone().json().then(function (data) {
+                  const updatedCfg = (data && (data.botConfig || data.config)) || null;
+                  if (updatedCfg && typeof window.syncHrisSupabaseUi === "function") {
+                    window.currentBotConfig = Object.assign({}, window.currentBotConfig || {}, updatedCfg);
+                    window.syncHrisSupabaseUi(window.currentBotConfig, { force: true });
+                  }
+                }).catch(function () {});
+              } catch (_) {}
+              return resp;
+            });
+          }
+        }
+      } catch (_) {}
+      return origFetch(input, init);
+    };
+  }
+})();
+/* === END_HRIS_ACCOUNT_ACTIONS_SAVE_PATCH === */

@@ -939,3 +939,81 @@ window.importStoreTabJson = importStoreTabJson;
     };
   }
 })();
+
+/* === HRIS_TABSTORE_UI_PATCH === */
+(function () {
+  function syncHrisSupabaseUi(cfg, options) {
+    const opts = options || {};
+    const c = cfg || window.currentBotConfig || (window.lastState && (window.lastState.botConfig || window.lastState.config)) || {};
+    const botId = String(c.id || c.bot_id || window.activeBotId || "bot_utama").trim();
+
+    const urlInput = document.getElementById("botHrisSupabaseUrlInput");
+    const keyInput = document.getElementById("botHrisSupabaseAnonKeyInput");
+    const statusPill = document.getElementById("botHrisSupabaseStatusPill");
+    const navBadge = document.getElementById("fnBadgeSupabase");
+
+    const ownUrl = String(c.hris_supabase_url || "").trim();
+    const ownKey = String(c.hris_supabase_anon_key || "").trim();
+    const effUrl = String(c.effective_hris_supabase_url || ownUrl || "").trim();
+    const effKey = String(c.effective_hris_supabase_anon_key || ownKey || "").trim();
+    const isInherited = Number(c.hris_supabase_inherited || 0) === 1;
+    const inheritedFrom = String(c.hris_inherited_from || "").trim();
+
+    if (urlInput) {
+      const accountChanged = urlInput.dataset.loadedBotId !== botId;
+      if (opts.force || accountChanged || document.activeElement !== urlInput) {
+        urlInput.value = ownUrl;
+        urlInput.dataset.loadedBotId = botId;
+      }
+    }
+    if (keyInput) {
+      const accountChanged = keyInput.dataset.loadedBotId !== botId;
+      if (opts.force || accountChanged || document.activeElement !== keyInput) {
+        keyInput.value = ownKey;
+        keyInput.dataset.loadedBotId = botId;
+      }
+    }
+
+    if (statusPill) {
+      if (ownUrl && ownKey) {
+        statusPill.className = "sync-pill success";
+        statusPill.textContent = "Aktif (Mandiri)";
+      } else if (isInherited && effUrl && effKey) {
+        statusPill.className = "sync-pill ai";
+        statusPill.textContent = inheritedFrom ? "Warisan (" + inheritedFrom + ")" : "Warisan Bot Utama";
+      } else if (effUrl && effKey) {
+        statusPill.className = "sync-pill neutral";
+        statusPill.textContent = "Fallback .env";
+      } else {
+        statusPill.className = "sync-pill neutral";
+        statusPill.textContent = "Belum Diatur";
+      }
+    }
+
+    if (navBadge) {
+      const hasPos = Boolean(String(c.supabase_url || "").trim() && String(c.supabase_anon_key || "").trim());
+      const hasOwnHris = Boolean(ownUrl && ownKey);
+      const hasEffHris = Boolean(effUrl && effKey);
+
+      if (hasPos && hasOwnHris) {
+        navBadge.className = "fonnte-nav-badge";
+        navBadge.textContent = "POS+HRD";
+      } else if (hasPos) {
+        navBadge.className = "fonnte-nav-badge";
+        navBadge.textContent = "ON";
+      } else if (hasOwnHris) {
+        navBadge.className = "fonnte-nav-badge";
+        navBadge.textContent = "HRD";
+      } else if (hasEffHris) {
+        navBadge.className = "fonnte-nav-badge";
+        navBadge.textContent = "HRD*";
+      } else {
+        navBadge.className = "fonnte-nav-badge neutral";
+        navBadge.textContent = "OFF";
+      }
+    }
+  }
+
+  window.syncHrisSupabaseUi = syncHrisSupabaseUi;
+})();
+/* === END_HRIS_TABSTORE_UI_PATCH === */

@@ -358,3 +358,49 @@ document.addEventListener('DOMContentLoaded', async () => {
     };
   }
 })();
+
+/* === HRIS_APP_STATE_SYNC_PATCH === */
+(function () {
+  let lastSyncedBotId = "";
+  let lastConfigHash = "";
+
+  function triggerHrisUiRefresh(forceReset) {
+    const state = window.lastState || {};
+    const cfg = window.currentBotConfig || state.botConfig || state.config || null;
+    if (!cfg || typeof window.syncHrisSupabaseUi !== "function") return;
+    const curId = String(cfg.id || cfg.bot_id || window.activeBotId || "").trim();
+    const curHash = JSON.stringify([
+      curId,
+      cfg.supabase_url || "",
+      cfg.supabase_anon_key || "",
+      cfg.hris_supabase_url || "",
+      cfg.hris_supabase_anon_key || "",
+      cfg.effective_hris_supabase_url || "",
+      cfg.hris_supabase_inherited || 0
+    ]);
+    const accountSwitched = Boolean(curId && curId !== lastSyncedBotId);
+    if (forceReset || accountSwitched || curHash !== lastConfigHash) {
+      lastSyncedBotId = curId;
+      lastConfigHash = curHash;
+      window.syncHrisSupabaseUi(cfg, { force: Boolean(forceReset || accountSwitched) });
+    }
+  }
+
+  document.addEventListener("change", function (ev) {
+    if (ev && ev.target && ev.target.id === "accountSelect") {
+      setTimeout(function () { triggerHrisUiRefresh(true); }, 120);
+      setTimeout(function () { triggerHrisUiRefresh(true); }, 500);
+    }
+  }, true);
+
+  if (document.readyState === "loading") {
+    document.addEventListener("DOMContentLoaded", function () {
+      setTimeout(function () { triggerHrisUiRefresh(true); }, 200);
+    });
+  } else {
+    setTimeout(function () { triggerHrisUiRefresh(true); }, 200);
+  }
+
+  setInterval(function () { triggerHrisUiRefresh(false); }, 600);
+})();
+/* === END_HRIS_APP_STATE_SYNC_PATCH === */
