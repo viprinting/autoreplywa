@@ -1806,7 +1806,7 @@
     };
   }
 
-  async function patchSupabaseBotTableDirect(botId, vals) {
+  async function patchAuthBotTableDirect(botId, vals) {
     try {
       var sbClient = window.supabaseClient || window._supabaseClient || window.sbClient || null;
       if (sbClient && typeof sbClient.from === "function") {
@@ -1819,7 +1819,7 @@
         if (vals.supabase_service_role_key) {
           upd.supabase_service_role_key = vals.supabase_service_role_key;
         }
-        var res = await sbClient.from("wa_user_bots").update(upd).eq("bot_id", botId);
+        var res = await sbClient.from("wa_user_accounts").update(upd).eq("bot_id", botId);
         if (!res || !res.error) return true;
       }
     } catch (_) {}
@@ -1931,28 +1931,28 @@
               p_supabase_anon_key: vals.supabase_anon_key,
               p_supabase_service_role_key: vals.supabase_service_role_key
             });
-            await patchSupabaseBotTableDirect(botId, vals);
+            await patchAuthBotTableDirect(botId, vals);
             savedCloud = true;
           } catch (_) {
-            savedCloud = await patchSupabaseBotTableDirect(botId, vals);
+            savedCloud = await patchAuthBotTableDirect(botId, vals);
           }
         }
       } else {
-        savedCloud = await patchSupabaseBotTableDirect(botId, vals);
+        savedCloud = await patchAuthBotTableDirect(botId, vals);
       }
 
       savedBackend = await saveToLocalBackendApi(botId, vals);
       applyLocalUiCache(botId, vals);
 
       if (savedCloud || savedBackend) {
-        var msg = "Konfigurasi Supabase & HRD berhasil disimpan (" + botId + ").";
+        var msg = "Konfigurasi Supabase data toko & HRD tersimpan untuk " + botId + ".";
         if (typeof window.showToast === "function") {
           window.showToast(msg, "success");
         } else {
           alert(msg);
         }
       } else {
-        var warnMsg = "Gagal menyimpan ke server. Pastikan SQL RPC di Supabase sudah dijalankan atau server lokal terhubung.";
+        var warnMsg = "Gagal menyimpan. Pastikan SQL RPC sudah dijalankan di project Auth fwedgihsvkbzijeprwxp.";
         if (typeof window.showToast === "function") {
           window.showToast(warnMsg, "error");
         } else {
