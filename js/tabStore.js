@@ -1260,3 +1260,48 @@ window.importStoreTabJson = importStoreTabJson;
   });
 })();
 /* === END_HRIS_TABSTORE_UI_PATCH === */
+
+/* === HRIS_ACCOUNT_LIST_FALLBACK_PATCH === */
+(function () {
+  if (typeof window.syncHrisSupabaseUi === "function" && !window.syncHrisSupabaseUi.__listFallbackWrapped) {
+    var origSyncHris = window.syncHrisSupabaseUi;
+    var wrappedSyncHris = function (cfg, options) {
+      var base = Object.assign(
+        {},
+        (window.AppState && window.AppState.latestBotConfig) || {},
+        window.currentBotConfig || {},
+        cfg || {}
+      );
+      var activeId = String(
+        (window.AppState && window.AppState.ACTIVE_BOT_ID) ||
+        base.id ||
+        base.bot_id ||
+        "bot_utama"
+      ).trim();
+
+      var list = (window.AppState && Array.isArray(window.AppState.accounts)) ? window.AppState.accounts : [];
+      for (var i = 0; i < list.length; i++) {
+        var acc = list[i];
+        if (acc && (acc.id === activeId || acc.bot_id === activeId)) {
+          if (!base.hris_supabase_url && acc.hris_supabase_url) {
+            base.hris_supabase_url = acc.hris_supabase_url;
+          }
+          if (!base.hris_supabase_anon_key && acc.hris_supabase_anon_key) {
+            base.hris_supabase_anon_key = acc.hris_supabase_anon_key;
+          }
+          if (!base.supabase_url && acc.supabase_url) {
+            base.supabase_url = acc.supabase_url;
+          }
+          if (!base.supabase_anon_key && acc.supabase_anon_key) {
+            base.supabase_anon_key = acc.supabase_anon_key;
+          }
+          break;
+        }
+      }
+      return origSyncHris.call(this, base, options);
+    };
+    wrappedSyncHris.__listFallbackWrapped = true;
+    window.syncHrisSupabaseUi = wrappedSyncHris;
+  }
+})();
+/* === END_HRIS_ACCOUNT_LIST_FALLBACK_PATCH === */

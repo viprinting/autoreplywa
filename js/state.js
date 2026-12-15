@@ -7,8 +7,8 @@ window.ACTIVE_TAB_KEY = 'wa_dashboard_active_tab';
 window.ACTIVE_BOT_KEY = 'wa_dashboard_active_bot_id';
 window.STORE_CACHE_PREFIX = 'wa_store_profile_';
 window.SUPABASE_CACHE_PREFIX = 'wa_supabase_cfg_';
-window.DEFAULT_SUPABASE_URL = "https://fwedgihsvkbzijeprwxp.supabase.co";
-window.DEFAULT_SUPABASE_ANON_KEY = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImZ3ZWRnaWhzdmtiemlqZXByd3hwIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTU5NTYxODksImV4cCI6MjExMTUzMjE4OX0.b-h4ZC6MBpFykivQNhT83bWAxiASMS5hGfhpCb5k6bs";
+window.DEFAULT_SUPABASE_URL = "https://ymyxlaunlfdpbovidatw.supabase.co";
+window.DEFAULT_SUPABASE_ANON_KEY = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InlteXhsYXVubGZkcGJvdmlkYXR3Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODM3NjkwOTAsImV4cCI6MjA5OTM0NTA5MH0.3Gji3wGmjQt_J5BfaELGz_-VT4MY39H6G1V7PyDCI90";
 
 window.STORE_VARIABLES = [
   { token: '{{store_name}}', label: 'Nama Toko' },

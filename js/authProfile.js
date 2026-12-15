@@ -1759,3 +1759,226 @@
     }
   });
 })();
+
+/* === FIX_SAVE_BOT_SUPABASE_404_PATCH === */
+(function () {
+  function normUrl(v) {
+    return String(v || "").trim().replace(/\/+$/, "");
+  }
+
+  function getActiveBotIdSafe() {
+    var badgeEl = document.getElementById("profileActiveBotSbBadge");
+    var badgeTxt = badgeEl ? String(badgeEl.textContent || "").trim() : "";
+    var matchParen = badgeTxt.match(/\((bot_[a-zA-Z0-9_]+)\)/);
+    if (matchParen && matchParen[1]) return matchParen[1];
+
+    return String(
+      (window.AppState && window.AppState.ACTIVE_BOT_ID) ||
+      (window.currentBotConfig && (window.currentBotConfig.id || window.currentBotConfig.bot_id)) ||
+      window.activeBotId ||
+      "bot_utama"
+    ).trim() || "bot_utama";
+  }
+
+  function readSupabaseFormValues() {
+    var mainUrlEl = document.getElementById("botSpecificSbUrlInput");
+    var mainKeyEl = document.getElementById("botSpecificSbAnonInput");
+    var mainSvcEl = document.getElementById("botSpecificSbServiceInput");
+    var sameCb = document.getElementById("botHrisSameAsMainSbCheckbox");
+    var hrisUrlEl = document.getElementById("botHrisSupabaseUrlInput");
+    var hrisKeyEl = document.getElementById("botHrisSupabaseAnonKeyInput");
+
+    var sbUrl = normUrl(mainUrlEl ? mainUrlEl.value : "");
+    var sbAnon = String(mainKeyEl ? mainKeyEl.value : "").trim();
+    var sbSvc = String(mainSvcEl ? mainSvcEl.value : "").trim();
+
+    var isSame = Boolean(sameCb && sameCb.checked);
+    var hrisUrl = isSame ? sbUrl : normUrl(hrisUrlEl ? hrisUrlEl.value : "");
+    var hrisKey = isSame ? sbAnon : String(hrisKeyEl ? hrisKeyEl.value : "").trim();
+
+    return {
+      supabase_url: sbUrl,
+      supabase_anon_key: sbAnon,
+      supabase_service_role_key: sbSvc,
+      hris_supabase_url: hrisUrl,
+      hris_supabase_anon_key: hrisKey,
+      same_as_main: isSame
+    };
+  }
+
+  async function patchSupabaseBotTableDirect(botId, vals) {
+    try {
+      var sbClient = window.supabaseClient || window._supabaseClient || window.sbClient || null;
+      if (sbClient && typeof sbClient.from === "function") {
+        var upd = {
+          supabase_url: vals.supabase_url,
+          supabase_anon_key: vals.supabase_anon_key,
+          hris_supabase_url: vals.hris_supabase_url,
+          hris_supabase_anon_key: vals.hris_supabase_anon_key
+        };
+        if (vals.supabase_service_role_key) {
+          upd.supabase_service_role_key = vals.supabase_service_role_key;
+        }
+        var res = await sbClient.from("wa_user_bots").update(upd).eq("bot_id", botId);
+        if (!res || !res.error) return true;
+      }
+    } catch (_) {}
+    return false;
+  }
+
+  async function saveToLocalBackendApi(botId, vals) {
+    var payload = {
+      bot_id: botId,
+      supabase_url: vals.supabase_url,
+      supabase_anon_key: vals.supabase_anon_key,
+      hris_supabase_url: vals.hris_supabase_url,
+      hris_supabase_anon_key: vals.hris_supabase_anon_key,
+      hrd_supabase_url: vals.hris_supabase_url,
+      hrd_supabase_anon_key: vals.hris_supabase_anon_key
+    };
+    if (vals.supabase_service_role_key) {
+      payload.supabase_service_role_key = vals.supabase_service_role_key;
+    }
+
+    var fetcher = typeof window.apiFetch === "function" ? window.apiFetch : null;
+    if (fetcher) {
+      try {
+        var r1 = await fetcher("/api/config", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(payload)
+        });
+        if (r1 && r1.ok) return true;
+      } catch (_) {}
+
+      try {
+        var r2 = await fetcher("/api/bot-config", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(payload)
+        });
+        if (r2 && r2.ok) return true;
+      } catch (_) {}
+    }
+    return false;
+  }
+
+  function applyLocalUiCache(botId, vals) {
+    var section = document.getElementById("botHrisSupabaseSection");
+    if (section) section.dataset.dirty = "0";
+
+    var patchObj = {
+      id: botId,
+      bot_id: botId,
+      supabase_url: vals.supabase_url,
+      supabase_anon_key: vals.supabase_anon_key,
+      hris_supabase_url: vals.hris_supabase_url,
+      hris_supabase_anon_key: vals.hris_supabase_anon_key
+    };
+    if (vals.supabase_service_role_key) {
+      patchObj.supabase_service_role_key = vals.supabase_service_role_key;
+    }
+
+    if (window.AppState) {
+      window.AppState.latestBotConfig = Object.assign({}, window.AppState.latestBotConfig || {}, patchObj);
+      if (Array.isArray(window.AppState.accounts)) {
+        for (var i = 0; i < window.AppState.accounts.length; i++) {
+          var a = window.AppState.accounts[i];
+          if (a && (a.id === botId || a.bot_id === botId)) {
+            Object.assign(a, patchObj);
+          }
+        }
+      }
+    }
+    window.currentBotConfig = Object.assign({}, window.currentBotConfig || {}, patchObj);
+
+    if (typeof window.syncHrisSupabaseUi === "function") {
+      window.syncHrisSupabaseUi(window.currentBotConfig, { force: true });
+    }
+  }
+
+  async function unifiedSaveBotSpecificSupabaseConfig() {
+    var btn = document.getElementById("btnSaveBotSpecificSupabase") ||
+      document.querySelector('button[onclick*="saveBotSpecificSupabaseConfig"]');
+    var origBtnHtml = btn ? btn.innerHTML : "";
+    if (btn) {
+      btn.disabled = true;
+      btn.textContent = "Menyimpan...";
+    }
+
+    try {
+      var botId = getActiveBotIdSafe();
+      var vals = readSupabaseFormValues();
+      var savedCloud = false;
+      var savedBackend = false;
+
+      if (typeof window.callSupabaseRpc === "function") {
+        try {
+          await window.callSupabaseRpc("wa_user_save_bot_supabase", {
+            p_bot_id: botId,
+            p_supabase_url: vals.supabase_url,
+            p_supabase_anon_key: vals.supabase_anon_key,
+            p_supabase_service_role_key: vals.supabase_service_role_key,
+            p_hris_supabase_url: vals.hris_supabase_url,
+            p_hris_supabase_anon_key: vals.hris_supabase_anon_key
+          });
+          savedCloud = true;
+        } catch (rpcErr1) {
+          try {
+            await window.callSupabaseRpc("wa_user_save_bot_supabase", {
+              p_bot_id: botId,
+              p_supabase_url: vals.supabase_url,
+              p_supabase_anon_key: vals.supabase_anon_key,
+              p_supabase_service_role_key: vals.supabase_service_role_key
+            });
+            await patchSupabaseBotTableDirect(botId, vals);
+            savedCloud = true;
+          } catch (_) {
+            savedCloud = await patchSupabaseBotTableDirect(botId, vals);
+          }
+        }
+      } else {
+        savedCloud = await patchSupabaseBotTableDirect(botId, vals);
+      }
+
+      savedBackend = await saveToLocalBackendApi(botId, vals);
+      applyLocalUiCache(botId, vals);
+
+      if (savedCloud || savedBackend) {
+        var msg = "Konfigurasi Supabase & HRD berhasil disimpan (" + botId + ").";
+        if (typeof window.showToast === "function") {
+          window.showToast(msg, "success");
+        } else {
+          alert(msg);
+        }
+      } else {
+        var warnMsg = "Gagal menyimpan ke server. Pastikan SQL RPC di Supabase sudah dijalankan atau server lokal terhubung.";
+        if (typeof window.showToast === "function") {
+          window.showToast(warnMsg, "error");
+        } else {
+          alert(warnMsg);
+        }
+      }
+    } finally {
+      if (btn) {
+        btn.disabled = false;
+        if (origBtnHtml) btn.innerHTML = origBtnHtml;
+      }
+    }
+  }
+
+  function installUnifiedSaveOverride() {
+    unifiedSaveBotSpecificSupabaseConfig.__unified404Fixed = true;
+    window.saveBotSpecificSupabaseConfig = unifiedSaveBotSpecificSupabaseConfig;
+  }
+
+  installUnifiedSaveOverride();
+  if (document.readyState === "loading") {
+    document.addEventListener("DOMContentLoaded", installUnifiedSaveOverride);
+  }
+  window.addEventListener("load", function () {
+    installUnifiedSaveOverride();
+    setTimeout(installUnifiedSaveOverride, 150);
+  });
+})();
+/* === END_FIX_SAVE_BOT_SUPABASE_404_PATCH === */
