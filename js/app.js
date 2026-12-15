@@ -300,3 +300,61 @@ document.addEventListener('DOMContentLoaded', async () => {
     };
   }
 })();
+
+
+/* === TAHAP4_APP_MULTI_STORE_TG_HOOK === */
+(function () {
+  if (window.__TAHAP4_APP_HOOK_INSTALLED__) return;
+  window.__TAHAP4_APP_HOOK_INSTALLED__ = true;
+
+  const origUpdateQr = window.updateQrAndConnectionUi;
+  if (typeof origUpdateQr === 'function') {
+    window.updateQrAndConnectionUi = function wrappedUpdateQrAndConnectionUi(cfg, statePayload) {
+      const res = origUpdateQr.apply(this, arguments);
+      if (typeof window.syncAccountTelegramOnlyUi === 'function') {
+        window.syncAccountTelegramOnlyUi(cfg, statePayload?.accounts || window.AppState?.accountsCache);
+      }
+      return res;
+    };
+  }
+
+  const origRenderLogoutBar = window.renderPerAccountLogoutBar;
+  if (typeof origRenderLogoutBar === 'function') {
+    window.renderPerAccountLogoutBar = function wrappedRenderPerAccountLogoutBar(accounts, activeBotId) {
+      const res = origRenderLogoutBar.apply(this, arguments);
+      const container = document.getElementById('accountQuickList');
+      if (container && Array.isArray(accounts)) {
+        accounts.forEach((acc) => {
+          if (typeof window.isAccountWaEnabled === 'function' && !window.isAccountWaEnabled(acc)) {
+            const id = String(acc.id || '');
+            const pill = Array.from(container.children).find((el) => el.innerHTML.includes(`switchAccount('${id}')`));
+            if (pill) {
+              const logoutBtn = pill.querySelector('button');
+              if (logoutBtn) logoutBtn.style.display = 'none';
+              const labelSpan = pill.querySelector('span');
+              if (labelSpan && !labelSpan.textContent.includes('[Telegram Only]')) {
+                labelSpan.innerHTML = `✈️ ${escapeHtml(acc.name || acc.account_name || id)} <span style="background:#e0e7ff;color:#3730a3;padding:1px 6px;border-radius:999px;font-size:0.68rem;font-weight:700;">[Telegram Only]</span>`;
+              }
+            }
+          }
+        });
+      }
+      return res;
+    };
+  }
+
+  const origApplyState = window.applyStateToUi;
+  if (typeof origApplyState === 'function') {
+    window.applyStateToUi = function wrappedApplyStateTahap4(data, forceFormSync) {
+      const res = origApplyState.apply(this, arguments);
+      const cfg = data?.config || data?.botConfig || window.AppState?.latestBotConfig || {};
+      if (typeof window.populateAccountIntegrationSettingsForm === 'function') {
+        window.populateAccountIntegrationSettingsForm(cfg, Boolean(forceFormSync));
+      }
+      if (typeof window.syncAccountTelegramOnlyUi === 'function') {
+        window.syncAccountTelegramOnlyUi(cfg, data?.accounts || window.AppState?.accountsCache);
+      }
+      return res;
+    };
+  }
+})();

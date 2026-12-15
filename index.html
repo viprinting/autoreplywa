@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>WhatsApp AI &amp; Multi-Account Dashboard</title>
-  <link rel="stylesheet" href="css/dashboard.css?v=20261214_150113" />
+  <link rel="stylesheet" href="css/dashboard.css?v=20261215_082734" />
   <!-- PRE-PAINT AUTH GATE (ANTI-FLICKER) -->
   <style>
     html.auth-gate-pending .server-bar,
@@ -809,7 +809,8 @@
     <div class="fonnte-device-card" onclick="focusFeatureCard('accountHeaderCard', 'tab-account')" title="Klik untuk kelola akun &amp; scan QR WhatsApp">
       <div class="fonnte-device-top">
         <span class="fonnte-device-label">DEVICE AKTIF</span>
-        <span id="fnSidebarDevicePill" class="sync-pill danger" style="font-size: 0.67rem; padding: 2px 8px;"><span class="wa-status-dot"></span> Terputus</span>
+        <span id="fnSidebarDevicePill" class="sync-pill danger" style="font-size: 0.67rem; padding: 2px 8px;"><span class="wa-status-dot"></span>
+        <span id="fnSidebarTelegramOnlyBadge" class="sync-pill ai hidden" style="font-size: 0.65rem; padding: 2px 7px;">[Telegram Only]</span> Terputus</span>
       </div>
       <div id="fnSidebarDeviceName" class="fonnte-device-name">Memuat akun...</div>
       <div class="fonnte-device-foot">
@@ -1081,7 +1082,8 @@
       <div>
         <div style="display: flex; align-items: center; gap: 8px; flex-wrap: wrap;">
           <h1 id="activeAccountHeaderTitle" style="margin: 0; font-size: 1.2rem;">WhatsApp Bot &amp; Broadcast</h1>
-          <span id="accountStatusPill" class="sync-pill danger"><span class="wa-status-dot"></span> Terputus</span>
+          <span id="accountStatusPill" class="sync-pill danger"><span class="wa-status-dot"></span>
+          <span id="accountTelegramOnlyBadge" class="sync-pill ai hidden" style="font-weight: 700;">[Telegram Only]</span> Terputus</span>
           <span id="adminAssistActiveBadge" class="sync-pill ai hidden">Admin Assist Aktif</span>
           <span id="contactCountPill" class="sync-pill">0 Kontak</span>
         </div>
@@ -1114,6 +1116,100 @@
         <button type="button" class="secondary sm" onclick="restartAccountSession()">Minta QR Baru</button>
         <button type="button" class="secondary sm" onclick="pollState(true)">Cek Status Sekarang</button>
         <button type="button" class="secondary sm" onclick="triggerChatHistorySync()">Sync Riwayat WA</button>
+      </div>
+    </div>
+    <!-- PANEL PENGATURAN TELEGRAM & SUPABASE PER AKUN TOKO (TAHAP 4) -->
+    <div id="accountIntegrationSettingsCard" class="card" style="margin-top: 14px;">
+      <div class="card-header">
+        <div>
+          <h3 style="margin: 0;">⚙️ Konfigurasi Bot Telegram &amp; Database Supabase (Per Akun Toko)</h3>
+          <div style="font-size: 0.79rem; color: #64748b; margin-top: 2px;">
+            Pengaturan terisolasi khusus untuk akun <strong id="accIntegrationBotLabel">bot_utama</strong>. Berlaku untuk mode WhatsApp maupun Khusus Telegram.
+          </div>
+        </div>
+        <span id="accIntegrationModeBadge" class="sync-pill ok">WA + Telegram</span>
+      </div>
+
+      <!-- Bagian A: Integrasi Bot Telegram -->
+      <div style="border: 1px solid #e2e8f0; border-radius: 10px; padding: 12px; background: #f8fafc; margin-bottom: 12px;">
+        <div style="display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap; margin-bottom: 10px;">
+          <strong style="font-size: 0.92rem; color: #0f172a;">✈️ A. Integrasi Bot Telegram Akun Ini</strong>
+          <label class="switch-wrap" style="margin: 0;">
+            <input type="checkbox" id="accTgEnabledCheckbox" />
+            <span>Aktifkan Bot Telegram</span>
+          </label>
+        </div>
+
+        <div class="form-grid">
+          <div class="form-group">
+            <label for="accTgBotTokenInput">Bot Token Telegram (dari @BotFather)</label>
+            <div style="display: flex; gap: 6px; align-items: center;">
+              <input type="password" id="accTgBotTokenInput" placeholder="123456789:AAHxxxxxxxxxxxxxxxxxxxxxxxx" autocomplete="off" style="flex: 1;" />
+              <button type="button" class="secondary sm" onclick="const el=document.getElementById('accTgBotTokenInput'); if(el) el.type = el.type === 'password' ? 'text' : 'password';" title="Tampilkan/Sembunyikan Token">👁️</button>
+            </div>
+          </div>
+          <div class="form-group">
+            <label for="accTgAdminChatIdInput">Chat ID Admin / Grup Utama</label>
+            <input type="text" id="accTgAdminChatIdInput" placeholder="Contoh: -1001234567890 atau 123456789" />
+          </div>
+          <div class="form-group">
+            <label for="accTgEscalationChatIdInput">Chat ID Eskalasi / Laporan Khusus</label>
+            <input type="text" id="accTgEscalationChatIdInput" placeholder="Contoh: -1009876543210 (opsional)" />
+          </div>
+        </div>
+
+        <div id="accTgTestFeedback" class="info-banner hidden" style="margin-top: 8px; margin-bottom: 8px;"></div>
+
+        <div style="display: flex; justify-content: flex-end; gap: 8px; flex-wrap: wrap; margin-top: 6px;">
+          <button type="button" id="btnAccTestTelegram" class="secondary sm" onclick="testAccountTelegramConnection()">📨 Tes Koneksi Telegram</button>
+        </div>
+      </div>
+
+      <!-- Bagian B: Supabase Transaksi & Katalog -->
+      <div style="border: 1px solid #e2e8f0; border-radius: 10px; padding: 12px; background: #f8fafc; margin-bottom: 12px;">
+        <div style="margin-bottom: 8px;">
+          <strong style="font-size: 0.92rem; color: #0f172a;">🗄️ B. Supabase Transaksi &amp; Katalog Produk</strong>
+          <div style="font-size: 0.78rem; color: #64748b;">Digunakan untuk cek mutasi transfer, katalog harga produk, dan rekap penjualan cabang ini.</div>
+        </div>
+        <div class="form-grid">
+          <div class="form-group">
+            <label for="accSbTransUrlInput">Supabase URL Transaksi</label>
+            <input type="url" id="accSbTransUrlInput" placeholder="https://xxxx-transaksi.supabase.co" />
+          </div>
+          <div class="form-group">
+            <label for="accSbTransKeyInput">Supabase Anon / Service Key Transaksi</label>
+            <div style="display: flex; gap: 6px; align-items: center;">
+              <input type="password" id="accSbTransKeyInput" placeholder="eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9..." autocomplete="off" style="flex: 1;" />
+              <button type="button" class="secondary sm" onclick="const el=document.getElementById('accSbTransKeyInput'); if(el) el.type = el.type === 'password' ? 'text' : 'password';" title="Tampilkan/Sembunyikan Key">👁️</button>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Bagian C: Supabase HRD / HRIS -->
+      <div style="border: 1px solid #e2e8f0; border-radius: 10px; padding: 12px; background: #f8fafc; margin-bottom: 12px;">
+        <div style="margin-bottom: 8px;">
+          <strong style="font-size: 0.92rem; color: #0f172a;">👥 C. Supabase HRD / HRIS Karyawan</strong>
+          <div style="font-size: 0.78rem; color: #64748b;">Digunakan untuk absensi, jadwal shift, slip gaji, dan evaluasi tugas harian cabang ini.</div>
+        </div>
+        <div class="form-grid">
+          <div class="form-group">
+            <label for="accSbHrdUrlInput">Supabase URL HRD</label>
+            <input type="url" id="accSbHrdUrlInput" placeholder="https://xxxx-hrd.supabase.co" />
+          </div>
+          <div class="form-group">
+            <label for="accSbHrdKeyInput">Supabase Anon / Service Key HRD</label>
+            <div style="display: flex; gap: 6px; align-items: center;">
+              <input type="password" id="accSbHrdKeyInput" placeholder="eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9..." autocomplete="off" style="flex: 1;" />
+              <button type="button" class="secondary sm" onclick="const el=document.getElementById('accSbHrdKeyInput'); if(el) el.type = el.type === 'password' ? 'text' : 'password';" title="Tampilkan/Sembunyikan Key">👁️</button>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div style="display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap;">
+        <span style="font-size: 0.78rem; color: #64748b;">💡 Perubahan tersimpan khusus pada akun toko yang sedang dipilih.</span>
+        <button type="button" id="btnSaveAccountIntegrations" class="success" onclick="saveAccountIntegrationSettings()">💾 Simpan Pengaturan Telegram &amp; Supabase</button>
       </div>
     </div>
             </div>
@@ -2177,27 +2273,27 @@
   </div>
 
   <!-- MODUL JAVASCRIPT TERPISAH (URUTAN SESUAI KETERGANTUNGAN STATE) -->
-  <script src="dashboard-config.js?v=20261214_150113"></script>
-  <script src="js/state.js?v=20261214_150113"></script>
-  <script src="js/api.js?v=20261214_150113"></script>
-  <script src="js/storeVars.js?v=20261214_150113"></script>
-  <script src="js/navigation.js?v=20261214_150113"></script>
-  <script src="js/tabChat.js?v=20261214_150113"></script>
-  <script src="js/tabRules.js?v=20261214_150113"></script>
-  <script src="js/tabGroups.js?v=20261214_150113"></script>
-  <script src="js/tabAi.js?v=20261214_150113"></script>
-  <script src="js/tabPricing.js?v=20261214_150113"></script>
-  <script src="js/tabStore.js?v=20261214_150113"></script>
-  <script src="js/tabBroadcast.js?v=20261214_150113"></script>
-  <script src="js/accountActions.js?v=20261214_150113"></script>
-  <script src="js/contactPicker.js?v=20261214_150113"></script>
-  <script src="js/authProfile.js?v=20261214_150113"></script>
-  <script src="js/app.js?v=20261214_150113"></script>
-  <script src="chat-sync-modal.js?v=20261214_150113"></script>
-  <script src="copy-rules-modal.js?v=20261214_150113"></script>
-  <script src="js/activeBotProfilePatch.js?v=20261214_150113"></script>
-  <script src="js/autoSaveContactSettings.js?v=20261214_150113"></script>
-  <script src="/js/supplier-contacts-ui.js?v=20261214_150113" defer></script>
+  <script src="dashboard-config.js?v=20261215_082734"></script>
+  <script src="js/state.js?v=20261215_082734"></script>
+  <script src="js/api.js?v=20261215_082734"></script>
+  <script src="js/storeVars.js?v=20261215_082734"></script>
+  <script src="js/navigation.js?v=20261215_082734"></script>
+  <script src="js/tabChat.js?v=20261215_082734"></script>
+  <script src="js/tabRules.js?v=20261215_082734"></script>
+  <script src="js/tabGroups.js?v=20261215_082734"></script>
+  <script src="js/tabAi.js?v=20261215_082734"></script>
+  <script src="js/tabPricing.js?v=20261215_082734"></script>
+  <script src="js/tabStore.js?v=20261215_082734"></script>
+  <script src="js/tabBroadcast.js?v=20261215_082734"></script>
+  <script src="js/accountActions.js?v=20261215_082734"></script>
+  <script src="js/contactPicker.js?v=20261215_082734"></script>
+  <script src="js/authProfile.js?v=20261215_082734"></script>
+  <script src="js/app.js?v=20261215_082734"></script>
+  <script src="chat-sync-modal.js?v=20261215_082734"></script>
+  <script src="copy-rules-modal.js?v=20261215_082734"></script>
+  <script src="js/activeBotProfilePatch.js?v=20261215_082734"></script>
+  <script src="js/autoSaveContactSettings.js?v=20261215_082734"></script>
+  <script src="/js/supplier-contacts-ui.js?v=20261215_082734" defer></script>
 <!-- === FITUR BALAS KUTIP, TERUSKAN & TARIK PESAN === -->
 <div id="waMsgContextMenu" class="wa-msg-context-menu" style="display:none;" role="menu">
   <button type="button" class="wa-msg-ctx-item" data-wa-action="reply">
@@ -2255,5 +2351,59 @@
   </div>
 </div>
 
+  <!-- MODAL TAMBAH AKUN TOKO BARU (TAHAP 4) -->
+  <div
+    id="addAccountModal"
+    class="wa-modal-backdrop hidden"
+    onclick="if (event.target === this) closeAddAccountModal();"
+  >
+    <div class="wa-modal-dialog" style="max-width: 500px;" role="dialog" aria-modal="true" aria-labelledby="addAccountModalTitle">
+      <div class="wa-modal-header">
+        <div>
+          <h3 id="addAccountModalTitle" style="margin: 0; font-size: 1.05rem;">➕ Tambah Akun Toko / Cabang Baru</h3>
+          <div style="font-size: 0.79rem; color: #64748b; margin-top: 2px;">
+            Konfigurasikan identitas akun dan mode koneksi (WhatsApp atau Khusus Telegram).
+          </div>
+        </div>
+        <button type="button" class="secondary sm" onclick="closeAddAccountModal()">✕</button>
+      </div>
+
+      <form id="addAccountModalForm" onsubmit="submitAddAccountModal(event)" style="padding-top: 10px;">
+        <div class="form-group">
+          <label for="newAccNameInput">Nama Toko / Cabang</label>
+          <input type="text" id="newAccNameInput" placeholder="Contoh: Vi Printing / AIM KREASI" oninput="syncNewAccountIdSuggestion(this.value)" required />
+        </div>
+
+        <div class="form-group">
+          <label for="newAccIdInput">ID Unik Akun (huruf kecil, angka, underscore)</label>
+          <input type="text" id="newAccIdInput" placeholder="contoh: bot_vi_printing" required />
+        </div>
+
+        <div class="form-group" style="background: #f8fafc; border: 1px solid #cbd5e1; border-radius: 10px; padding: 12px; margin-bottom: 12px;">
+          <label style="font-weight: 700; color: #0f172a; margin-bottom: 8px; display: block;">Mode Koneksi Saluran Bot</label>
+          <label class="switch-wrap" style="margin-bottom: 8px;">
+            <input type="checkbox" id="newAccWaEnabledCheckbox" checked onchange="onNewAccountWaModeToggle()" />
+            <span><strong>Gunakan WhatsApp (WWebJS)</strong></span>
+          </label>
+          <div id="newAccModeHint" class="info-banner" style="margin: 6px 0 0; font-size: 0.79rem;">
+            ✅ <strong>Mode WhatsApp + Telegram:</strong> Setelah akun dibuat, Anda akan diarahkan untuk memindai QR WhatsApp [3001|WWebJS].
+          </div>
+        </div>
+
+        <div id="newAccEngineSelectWrap" class="form-group">
+          <label for="newAccEngineSelect">Engine WhatsApp</label>
+          <select id="newAccEngineSelect">
+            <option value="wwebjs" selected>[3001|WWebJS] WhatsApp Web JS (Direkomendasikan)</option>
+            <option value="baileys">[3000|Baileys] Baileys Multi-Device</option>
+          </select>
+        </div>
+
+        <div class="wa-modal-footer" style="margin-top: 14px; justify-content: flex-end; gap: 8px;">
+          <button type="button" class="secondary sm" onclick="closeAddAccountModal()">Batal</button>
+          <button type="submit" id="btnSubmitNewAccount" class="success sm">🚀 Buat Akun Toko</button>
+        </div>
+      </form>
+    </div>
+  </div>
 </body>
 </html>

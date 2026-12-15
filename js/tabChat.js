@@ -4194,3 +4194,26 @@ window.openWaForwardModal = openWaForwardModal;
 window.revokeWaChatMessage = revokeWaChatMessage;
 window.openWaMessageInfoModal = openWaMessageInfoModal;
 window.closeWaActionModal = closeWaActionModal;
+
+
+/* === TAHAP4_TABCHAT_TELEGRAM_BADGE_HOOK === */
+(function () {
+  if (window.__TAHAP4_TABCHAT_HOOK_INSTALLED__) return;
+  window.__TAHAP4_TABCHAT_HOOK_INSTALLED__ = true;
+
+  const origRenderWaView = window.renderGroupedWhatsAppView;
+  if (typeof origRenderWaView === 'function') {
+    window.renderGroupedWhatsAppView = function wrappedRenderGroupedWhatsAppView() {
+      const res = origRenderWaView.apply(this, arguments);
+      const cfg = window.AppState?.latestBotConfig || {};
+      if (typeof window.isAccountWaEnabled === 'function' && !window.isAccountWaEnabled(cfg)) {
+        const brandAccEl = document.getElementById('waBrandAccountLabel');
+        if (brandAccEl && !brandAccEl.textContent.includes('[Telegram Only]')) {
+          const accName = cfg.account_name || cfg.store_name || window.AppState?.ACTIVE_BOT_ID || 'Akun';
+          brandAccEl.textContent = `✈️ ${accName} [Telegram Only]`;
+        }
+      }
+      return res;
+    };
+  }
+})();

@@ -904,3 +904,38 @@ window.importStoreTabJson = importStoreTabJson;
   }
 })();
 /* === SUPABASE_SHORTCUT_BTN_END === */
+
+
+/* === TAHAP4_TABSTORE_INTEGRATION_HOOK === */
+(function () {
+  if (window.__TAHAP4_TABSTORE_HOOK_INSTALLED__) return;
+  window.__TAHAP4_TABSTORE_HOOK_INSTALLED__ = true;
+
+  const origPopulateStore = window.populateStoreForm;
+  if (typeof origPopulateStore === 'function') {
+    window.populateStoreForm = function wrappedPopulateStoreForm(cfg, force) {
+      const res = origPopulateStore.apply(this, arguments);
+      const badge = document.getElementById('storeAccountBadge');
+      const activeId = String(window.AppState?.ACTIVE_BOT_ID || 'bot_utama').trim();
+      if (badge) {
+        const isTgOnly = typeof window.isAccountWaEnabled === 'function' && !window.isAccountWaEnabled(cfg);
+        badge.textContent = isTgOnly ? `Akun: ${activeId} [Telegram Only]` : `Akun: ${activeId}`;
+      }
+      const sbShortcutBtn = document.getElementById('btnOpenSupabaseFromStore');
+      if (sbShortcutBtn) {
+        sbShortcutBtn.onclick = function () {
+          if (typeof window.focusFeatureCard === 'function') {
+            window.focusFeatureCard('accountHeaderCard', 'tab-account');
+          } else if (typeof window.switchTab === 'function') {
+            window.switchTab('tab-account');
+          }
+          setTimeout(() => {
+            const card = document.getElementById('accountIntegrationSettingsCard');
+            if (card) card.scrollIntoView({ behavior: 'smooth', block: 'start' });
+          }, 120);
+        };
+      }
+      return res;
+    };
+  }
+})();

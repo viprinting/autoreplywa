@@ -368,3 +368,474 @@ window.switchAccountEngine = switchAccountEngine;
 window.logoutAccount = logoutAccount;
 window.logoutActiveAccount = logoutActiveAccount;
 window.updateEngineControlBar = updateEngineControlBar;
+
+
+// ============================================================================
+// TAHAP 4: MODAL TAMBAH AKUN (WA / TELEGRAM-ONLY) & KONFIGURASI PER AKUN
+// ============================================================================
+let __newAccountIdManuallyEdited = false;
+
+function isAccountWaEnabled(cfgOrAcc) {
+  if (!cfgOrAcc || typeof cfgOrAcc !== 'object') return true;
+  if (cfgOrAcc.wa_enabled !== undefined && cfgOrAcc.wa_enabled !== null && cfgOrAcc.wa_enabled !== '') {
+    return Number(cfgOrAcc.wa_enabled) === 1 || cfgOrAcc.wa_enabled === true;
+  }
+  const eng = String(cfgOrAcc.engine || cfgOrAcc.wa_engine || '').trim().toLowerCase();
+  if (eng === 'telegram_only' || eng === 'none' || eng === 'off') return false;
+  return true;
+}
+
+function syncNewAccountIdSuggestion(rawName) {
+  if (__newAccountIdManuallyEdited) return;
+  const idInput = document.getElementById('newAccIdInput');
+  if (!idInput) return;
+  const clean = String(rawName || '')
+    .trim()
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, '_')
+    .replace(/^_+|_+$/g, '')
+    .slice(0, 24);
+  idInput.value = clean ? `bot_${clean}` : '';
+}
+
+function onNewAccountWaModeToggle() {
+  const cb = document.getElementById('newAccWaEnabledCheckbox');
+  const hint = document.getElementById('newAccModeHint');
+  const engWrap = document.getElementById('newAccEngineSelectWrap');
+  const waEnabled = cb ? cb.checked : true;
+
+  if (engWrap) {
+    engWrap.classList.toggle('hidden', !waEnabled);
+  }
+  if (hint) {
+    if (waEnabled) {
+      hint.innerHTML = '✅ <strong>Mode WhatsApp + Telegram:</strong> Setelah akun dibuat, Anda akan diarahkan untuk memindai QR WhatsApp [3001|WWebJS].';
+    } else {
+      hint.innerHTML = '✈️ <strong>Mode Khusus Bot Telegram (Tanpa WhatsApp):</strong> Akun tidak menjalankan sesi WhatsApp/QR. Anda akan langsung diarahkan ke pengaturan <strong>Bot Token Telegram &amp; Supabase</strong> akun ini.';
+    }
+  }
+}
+
+function openAddAccountModal() {
+  const modal = document.getElementById('addAccountModal');
+  if (!modal) return;
+  __newAccountIdManuallyEdited = false;
+
+  const nameInput = document.getElementById('newAccNameInput');
+  const idInput = document.getElementById('newAccIdInput');
+  const waCb = document.getElementById('newAccWaEnabledCheckbox');
+  const engSel = document.getElementById('newAccEngineSelect');
+
+  if (nameInput) nameInput.value = '';
+  if (idInput) {
+    idInput.value = '';
+    idInput.oninput = () => {
+      __newAccountIdManuallyEdited = true;
+    };
+  }
+  if (waCb) waCb.checked = true;
+  if (engSel) engSel.value = 'wwebjs';
+  onNewAccountWaModeToggle();
+
+  modal.classList.remove('hidden');
+  setTimeout(() => {
+    if (nameInput) nameInput.focus();
+  }, 50);
+}
+
+function closeAddAccountModal() {
+  const modal = document.getElementById('addAccountModal');
+  if (modal) modal.classList.add('hidden');
+}
+
+async function submitAddAccountModal(event) {
+  if (event) event.preventDefault();
+
+  const nameInput = document.getElementById('newAccNameInput');
+  const idInput = document.getElementById('newAccIdInput');
+  const waCb = document.getElementById('newAccWaEnabledCheckbox');
+  const engSel = document.getElementById('newAccEngineSelect');
+  const submitBtn = document.getElementById('btnSubmitNewAccount');
+
+  const name = String(nameInput?.value || '').trim();
+  const id = String(idInput?.value || '')
+    .trim()
+    .toLowerCase()
+    .replace(/[^a-z0-9_]/g, '_');
+  const waEnabled = waCb ? (waCb.checked ? 1 : 0) : 1;
+  const chosenEngine = waEnabled === 1
+    ? (engSel?.value === 'baileys' ? 'baileys' : 'wwebjs')
+    : 'telegram_only';
+
+  if (!name || !id) {
+    alert('Nama toko dan ID unik akun wajib diisi.');
+    return;
+  }
+
+  if (submitBtn) {
+    submitBtn.disabled = true;
+    submitBtn.textContent = '⏳ Membuat Akun...';
+  }
+
+  try {
+    if (typeof window.setAccountWaEngine === 'function' && waEnabled === 1) {
+      window.setAccountWaEngine(id, chosenEngine);
+    }
+
+    await apiFetch('/api/accounts', {
+      method: 'POST',
+      waEngine: waEnabled === 1 ? chosenEngine : 'wwebjs',
+      botId: id,
+      body: JSON.stringify({
+        id,
+        name,
+        bot_role_name: 'Customer Service',
+        store_name: name,
+        wa_enabled: waEnabled,
+        telegram_enabled: waEnabled === 0 ? 1 : 0,
+        engine: chosenEngine,
+        auto_start: waEnabled === 1
+      })
+    });
+
+    closeAddAccountModal();
+
+    if (typeof window.switchAccount === 'function') {
+      await window.switchAccount(id);
+    }
+
+    if (waEnabled === 1) {
+      if (chosenEngine === 'wwebjs' && typeof window.connectAccountWithWwebjs === 'function') {
+        await window.connectAccountWithWwebjs(id);
+      }
+    } else {
+      // Mode Khusus Bot Telegram: langsung arahkan ke pengaturan Telegram & Supabase akun tersebut
+      if (typeof window.focusFeatureCard === 'function') {
+        window.focusFeatureCard('accountHeaderCard', 'tab-account');
+      } else if (typeof window.switchTab === 'function') {
+        window.switchTab('tab-account');
+      }
+      if (typeof window.pollState === 'function') {
+        await window.pollState(true);
+      }
+      setTimeout(() => {
+        const card = document.getElementById('accountIntegrationSettingsCard');
+        const tokenEl = document.getElementById('accTgBotTokenInput');
+        if (card) card.scrollIntoView({ behavior: 'smooth', block: 'start' });
+        if (tokenEl) tokenEl.focus();
+      }, 150);
+    }
+  } catch (err) {
+    alert(`Gagal menambahkan akun baru: ${err.message}`);
+  } finally {
+    if (submitBtn) {
+      submitBtn.disabled = false;
+      submitBtn.textContent = '🚀 Buat Akun Toko';
+    }
+  }
+}
+
+// Override addNewAccount agar membuka modal baru
+addNewAccount = async function addNewAccountModalWrapper() {
+  openAddAccountModal();
+};
+
+function syncAccountTelegramOnlyUi(cfg, accountsList) {
+  const state = window.AppState || {};
+  const activeId = String(state.ACTIVE_BOT_ID || 'bot_utama').trim();
+  const list = Array.isArray(accountsList) ? accountsList : (state.accountsCache || []);
+  const activeAcc = list.find((a) => String(a?.id || '') === activeId) || {};
+  const merged = Object.assign({}, activeAcc, cfg || {});
+  const waEnabled = isAccountWaEnabled(merged);
+
+  // 1. Lencana [Telegram Only] pada Header Akun & Sidebar
+  const headerTgBadge = document.getElementById('accountTelegramOnlyBadge');
+  if (headerTgBadge) {
+    headerTgBadge.classList.toggle('hidden', waEnabled);
+  }
+  const sidebarTgBadge = document.getElementById('fnSidebarTelegramOnlyBadge');
+  if (sidebarTgBadge) {
+    sidebarTgBadge.classList.toggle('hidden', waEnabled);
+  }
+  const modeBadge = document.getElementById('accIntegrationModeBadge');
+  if (modeBadge) {
+    if (waEnabled) {
+      modeBadge.className = 'sync-pill ok';
+      modeBadge.textContent = 'WhatsApp + Telegram';
+    } else {
+      modeBadge.className = 'sync-pill ai';
+      modeBadge.textContent = '[Telegram Only]';
+    }
+  }
+
+  // 2. Pastikan opsi dropdown #accountSelect menampilkan [Telegram Only] untuk akun wa_enabled = 0
+  const selectEl = document.getElementById('accountSelect');
+  if (selectEl && list.length > 0) {
+    Array.from(selectEl.options).forEach((opt) => {
+      const acc = list.find((a) => String(a?.id || '') === String(opt.value || ''));
+      if (acc && !isAccountWaEnabled(acc)) {
+        if (!opt.textContent.includes('[Telegram Only]')) {
+          opt.textContent = `${opt.textContent} [Telegram Only]`;
+        }
+      }
+    });
+  }
+
+  // 3. Sembunyikan panel Scan QR WhatsApp, Logout WA, & Quick Engine Bar jika wa_enabled = 0
+  const qrSection = document.getElementById('qrSection');
+  const btnLogoutWa = document.getElementById('btnLogoutAccount');
+  const engineBar = document.getElementById('waEngineQuickControlBar');
+
+  if (!waEnabled) {
+    if (qrSection) qrSection.classList.add('hidden');
+    if (btnLogoutWa) btnLogoutWa.classList.add('hidden');
+    if (engineBar) engineBar.style.display = 'none';
+  } else {
+    if (btnLogoutWa) btnLogoutWa.classList.remove('hidden');
+    if (engineBar) engineBar.style.display = 'flex';
+  }
+}
+
+function populateAccountIntegrationSettingsForm(cfg, force = false) {
+  const safeCfg = (cfg && typeof cfg === 'object') ? cfg : {};
+  const state = window.AppState || {};
+  const activeId = String(state.ACTIVE_BOT_ID || safeCfg.id || 'bot_utama').trim();
+
+  const labelEl = document.getElementById('accIntegrationBotLabel');
+  if (labelEl) labelEl.textContent = activeId;
+
+  const card = document.getElementById('accountIntegrationSettingsCard');
+  const activeEl = document.activeElement;
+  if (!force && card && activeEl && card.contains(activeEl)) {
+    return;
+  }
+
+  const tgEnabledEl = document.getElementById('accTgEnabledCheckbox');
+  const tgTokenEl = document.getElementById('accTgBotTokenInput');
+  const tgAdminEl = document.getElementById('accTgAdminChatIdInput');
+  const tgEscEl = document.getElementById('accTgEscalationChatIdInput');
+
+  const sbTransUrlEl = document.getElementById('accSbTransUrlInput');
+  const sbTransKeyEl = document.getElementById('accSbTransKeyInput');
+  const sbHrdUrlEl = document.getElementById('accSbHrdUrlInput');
+  const sbHrdKeyEl = document.getElementById('accSbHrdKeyInput');
+
+  if (tgEnabledEl) {
+    tgEnabledEl.checked =
+      Number(safeCfg.telegram_enabled ?? safeCfg.tg_enabled ?? 0) === 1 ||
+      safeCfg.telegram_enabled === true;
+  }
+  if (tgTokenEl) {
+    tgTokenEl.value = String(safeCfg.telegram_bot_token ?? safeCfg.tg_bot_token ?? '');
+  }
+  if (tgAdminEl) {
+    tgAdminEl.value = String(safeCfg.telegram_chat_id ?? safeCfg.telegram_admin_chat_id ?? safeCfg.tg_chat_id ?? '');
+  }
+  if (tgEscEl) {
+    tgEscEl.value = String(safeCfg.telegram_escalation_chat_id ?? safeCfg.tg_escalation_chat_id ?? safeCfg.telegram_admin_ids ?? '');
+  }
+
+  if (sbTransUrlEl) {
+    sbTransUrlEl.value = String(safeCfg.supabase_url ?? safeCfg.sb_transaksi_url ?? '');
+  }
+  if (sbTransKeyEl) {
+    sbTransKeyEl.value = String(
+      safeCfg.supabase_service_role_key ||
+      safeCfg.supabase_anon_key ||
+      safeCfg.supabase_key ||
+      safeCfg.sb_transaksi_key ||
+      ''
+    );
+  }
+
+  if (sbHrdUrlEl) {
+    sbHrdUrlEl.value = String(safeCfg.hrd_supabase_url ?? safeCfg.supabase_hrd_url ?? safeCfg.sb_hrd_url ?? '');
+  }
+  if (sbHrdKeyEl) {
+    sbHrdKeyEl.value = String(
+      safeCfg.hrd_supabase_service_role_key ||
+      safeCfg.hrd_supabase_anon_key ||
+      safeCfg.supabase_hrd_key ||
+      safeCfg.sb_hrd_key ||
+      ''
+    );
+  }
+}
+
+async function saveAccountIntegrationSettings() {
+  const activeId = String(window.AppState?.ACTIVE_BOT_ID || 'bot_utama').trim();
+  const btn = document.getElementById('btnSaveAccountIntegrations');
+
+  const tgEnabled = document.getElementById('accTgEnabledCheckbox')?.checked ? 1 : 0;
+  const tgToken = String(document.getElementById('accTgBotTokenInput')?.value || '').trim();
+  const tgAdminChatId = String(document.getElementById('accTgAdminChatIdInput')?.value || '').trim();
+  const tgEscalationChatId = String(document.getElementById('accTgEscalationChatIdInput')?.value || '').trim();
+
+  const sbTransUrl = String(document.getElementById('accSbTransUrlInput')?.value || '').trim();
+  const sbTransKey = String(document.getElementById('accSbTransKeyInput')?.value || '').trim();
+  const sbHrdUrl = String(document.getElementById('accSbHrdUrlInput')?.value || '').trim();
+  const sbHrdKey = String(document.getElementById('accSbHrdKeyInput')?.value || '').trim();
+
+  const payload = {
+    bot_id: activeId,
+    telegram_enabled: tgEnabled,
+    telegram_bot_token: tgToken,
+    telegram_chat_id: tgAdminChatId,
+    telegram_admin_chat_id: tgAdminChatId,
+    telegram_escalation_chat_id: tgEscalationChatId,
+    supabase_url: sbTransUrl,
+    supabase_anon_key: sbTransKey,
+    supabase_service_role_key: sbTransKey,
+    hrd_supabase_url: sbHrdUrl,
+    supabase_hrd_url: sbHrdUrl,
+    hrd_supabase_anon_key: sbHrdKey,
+    hrd_supabase_service_role_key: sbHrdKey,
+    supabase_hrd_key: sbHrdKey
+  };
+
+  if (btn) {
+    btn.disabled = true;
+    btn.textContent = '⏳ Menyimpan...';
+  }
+
+  try {
+    await apiFetch('/api/config', {
+      method: 'POST',
+      body: JSON.stringify(payload)
+    });
+
+    // Sinkronkan juga ke endpoint /api/bot-config jika tersedia di backend
+    try {
+      await apiFetch('/api/bot-config', {
+        method: 'POST',
+        body: JSON.stringify(payload)
+      });
+    } catch (_) {}
+
+    if (window.AppState) {
+      window.AppState.activeBotSupabaseConfig = {
+        bot_id: activeId,
+        supabase_url: sbTransUrl,
+        supabase_anon_key: sbTransKey,
+        supabase_service_role_key: sbTransKey,
+        fetchedAt: Date.now()
+      };
+    }
+
+    if (typeof window.pollState === 'function') {
+      await window.pollState(true);
+    }
+    alert(`Konfigurasi Telegram & Supabase untuk akun "${activeId}" berhasil disimpan!`);
+  } catch (err) {
+    alert(`Gagal menyimpan konfigurasi akun: ${err.message}`);
+  } finally {
+    if (btn) {
+      btn.disabled = false;
+      btn.textContent = '💾 Simpan Pengaturan Telegram & Supabase';
+    }
+  }
+}
+
+async function testAccountTelegramConnection() {
+  const activeId = String(window.AppState?.ACTIVE_BOT_ID || 'bot_utama').trim();
+  const token = String(document.getElementById('accTgBotTokenInput')?.value || '').trim();
+  const chatId = String(document.getElementById('accTgAdminChatIdInput')?.value || '').trim();
+  const escalationChatId = String(document.getElementById('accTgEscalationChatIdInput')?.value || '').trim();
+  const feedbackBox = document.getElementById('accTgTestFeedback');
+  const btn = document.getElementById('btnAccTestTelegram');
+
+  if (!token) {
+    alert('Masukkan Bot Token Telegram terlebih dahulu sebelum mengetes koneksi.');
+    return;
+  }
+
+  if (btn) {
+    btn.disabled = true;
+    btn.textContent = '⏳ Menguji Koneksi...';
+  }
+  if (feedbackBox) {
+    feedbackBox.classList.remove('hidden');
+    feedbackBox.style.background = '#eff6ff';
+    feedbackBox.style.color = '#1e40af';
+    feedbackBox.textContent = '⏳ Menghubungi server & API Telegram...';
+  }
+
+  try {
+    let resultMsg = '';
+    try {
+      const res = await apiFetch('/api/telegram/test', {
+        method: 'POST',
+        body: JSON.stringify({
+          bot_id: activeId,
+          telegram_bot_token: token,
+          telegram_chat_id: chatId,
+          telegram_escalation_chat_id: escalationChatId
+        })
+      });
+      resultMsg = res?.message || 'Koneksi Bot Telegram berhasil & pesan uji terkirim!';
+    } catch (backendErr) {
+      // Fallback langsung ke Telegram Bot API getMe / sendMessage jika endpoint lokal belum tersedia
+      const meRes = await fetch(`https://api.telegram.org/bot${encodeURIComponent(token)}/getMe`);
+      const meJson = await meRes.json();
+      if (!meJson.ok) {
+        throw new Error(meJson.description || backendErr.message || 'Token Telegram tidak valid.');
+      }
+      const botUser = meJson.result?.username ? `@${meJson.result.username}` : meJson.result?.first_name || 'Bot';
+      if (chatId) {
+        const sendRes = await fetch(`https://api.telegram.org/bot${encodeURIComponent(token)}/sendMessage`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            chat_id: chatId,
+            text: `✅ Tes Koneksi Berhasil!\nAkun Toko: ${activeId}\nBot: ${botUser}`
+          })
+        });
+        const sendJson = await sendRes.json();
+        if (!sendJson.ok) {
+          throw new Error(`Bot ${botUser} aktif, namun gagal kirim ke Chat ID ${chatId}: ${sendJson.description}`);
+        }
+        resultMsg = `Terhubung ke ${botUser} dan pesan tes berhasil dikirim ke Chat ID ${chatId}!`;
+      } else {
+        resultMsg = `Token valid! Terhubung dengan bot ${botUser} (isi Chat ID Admin untuk mengirim pesan tes).`;
+      }
+    }
+
+    if (feedbackBox) {
+      feedbackBox.style.background = '#dcfce7';
+      feedbackBox.style.color = '#166534';
+      feedbackBox.textContent = `✅ ${resultMsg}`;
+    }
+  } catch (err) {
+    if (feedbackBox) {
+      feedbackBox.style.background = '#fef2f2';
+      feedbackBox.style.color = '#b91c1c';
+      feedbackBox.textContent = `❌ Gagal: ${err.message}`;
+    }
+  } finally {
+    if (btn) {
+      btn.disabled = false;
+      btn.textContent = '📨 Tes Koneksi Telegram';
+    }
+  }
+}
+
+const __origUpdateEngineControlBar = window.updateEngineControlBar;
+window.updateEngineControlBar = function wrappedUpdateEngineControlBar() {
+  if (typeof __origUpdateEngineControlBar === 'function') {
+    __origUpdateEngineControlBar.apply(this, arguments);
+  }
+  const cfg = window.AppState?.latestBotConfig || {};
+  const list = window.AppState?.accountsCache || [];
+  syncAccountTelegramOnlyUi(cfg, list);
+};
+
+window.isAccountWaEnabled = isAccountWaEnabled;
+window.syncNewAccountIdSuggestion = syncNewAccountIdSuggestion;
+window.onNewAccountWaModeToggle = onNewAccountWaModeToggle;
+window.openAddAccountModal = openAddAccountModal;
+window.closeAddAccountModal = closeAddAccountModal;
+window.submitAddAccountModal = submitAddAccountModal;
+window.syncAccountTelegramOnlyUi = syncAccountTelegramOnlyUi;
+window.populateAccountIntegrationSettingsForm = populateAccountIntegrationSettingsForm;
+window.saveAccountIntegrationSettings = saveAccountIntegrationSettings;
+window.testAccountTelegramConnection = testAccountTelegramConnection;
