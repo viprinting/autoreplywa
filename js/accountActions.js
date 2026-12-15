@@ -649,10 +649,11 @@ function populateAccountIntegrationSettingsForm(cfg, force = false) {
   }
 
   if (sbHrdUrlEl) {
-    sbHrdUrlEl.value = String(safeCfg.hrd_supabase_url ?? safeCfg.supabase_hrd_url ?? safeCfg.sb_hrd_url ?? '');
+    sbHrdUrlEl.value = String(safeCfg.hris_supabase_url ?? safeCfg.hrd_supabase_url ?? safeCfg.supabase_hrd_url ?? safeCfg.sb_hrd_url ?? '');
   }
   if (sbHrdKeyEl) {
     sbHrdKeyEl.value = String(
+      safeCfg.hris_supabase_anon_key ||
       safeCfg.hrd_supabase_service_role_key ||
       safeCfg.hrd_supabase_anon_key ||
       safeCfg.supabase_hrd_key ||
@@ -686,6 +687,8 @@ async function saveAccountIntegrationSettings() {
     supabase_url: sbTransUrl,
     supabase_anon_key: sbTransKey,
     supabase_service_role_key: sbTransKey,
+    hris_supabase_url: sbHrdUrl,
+    hris_supabase_anon_key: sbHrdKey,
     hrd_supabase_url: sbHrdUrl,
     supabase_hrd_url: sbHrdUrl,
     hrd_supabase_anon_key: sbHrdKey,
@@ -842,46 +845,110 @@ window.testAccountTelegramConnection = testAccountTelegramConnection;
 
 /* === HRIS_ACCOUNT_ACTIONS_SAVE_PATCH === */
 (function () {
+  function readCurrentHrisValuesFromDom() {
+    var sameCb = document.getElementById("botHrisSameAsMainSbCheckbox");
+    var mainUrlEl = document.getElementById("botSpecificSbUrlInput");
+    var mainKeyEl = document.getElementById("botSpecificSbAnonInput");
+    var hrisUrlEl = document.getElementById("botHrisSupabaseUrlInput");
+    var hrisKeyEl = document.getElementById("botHrisSupabaseAnonKeyInput");
+
+    if (sameCb && sameCb.checked) {
+      return {
+        hris_supabase_url: String((mainUrlEl && mainUrlEl.value) || "").trim().replace(/\/+$/, ""),
+        hris_supabase_anon_key: String((mainKeyEl && mainKeyEl.value) || "").trim()
+      };
+    }
+    return {
+      hris_supabase_url: String((hrisUrlEl && hrisUrlEl.value) || "").trim().replace(/\/+$/, ""),
+      hris_supabase_anon_key: String((hrisKeyEl && hrisKeyEl.value) || "").trim()
+    };
+  }
+
+  function applySavedHrisState(updatedCfg, fallbackValues) {
+    var section = document.getElementById("botHrisSupabaseSection");
+    if (section) section.dataset.dirty = "0";
+    var merged = Object.assign(
+      {},
+      (window.AppState && window.AppState.latestBotConfig) || {},
+      window.currentBotConfig || {},
+      fallbackValues || {},
+      updatedCfg || {}
+    );
+    if (window.AppState) {
+      window.AppState.latestBotConfig = merged;
+    }
+    window.currentBotConfig = merged;
+    if (typeof window.syncHrisSupabaseUi === "function") {
+      window.syncHrisSupabaseUi(merged, { force: true });
+    }
+  }
+
   if (typeof window.fetch === "function" && !window.__hrisFetchWrapped) {
     window.__hrisFetchWrapped = true;
-    const origFetch = window.fetch.bind(window);
+    var origFetch = window.fetch.bind(window);
     window.fetch = function (input, init) {
       try {
-        const urlStr = typeof input === "string" ? input : (input && input.url ? String(input.url) : "");
-        const method = String((init && init.method) || (input && input.method) || "GET").toUpperCase();
-        const isConfigSaveEndpoint =
+        var isReqObj = (typeof Request !== "undefined") && (input instanceof Request);
+        var urlStr = typeof input === "string" ? input : (input && input.url ? String(input.url) : "");
+        var method = String((init && init.method) || (input && input.method) || "GET").toUpperCase();
+        var isConfigSaveEndpoint =
           (method === "POST" || method === "PUT") &&
           (/\/api\/(?:config|bot-config)(?:\?|$)/i.test(urlStr) || /\/api\/accounts\/[^/]+\/config(?:\?|$)/i.test(urlStr));
 
-        if (isConfigSaveEndpoint && init && typeof init.body === "string") {
-          const parsedBody = JSON.parse(init.body);
-          if (parsedBody && typeof parsedBody === "object" && ("supabase_url" in parsedBody || "supabase_anon_key" in parsedBody)) {
-            const hrisUrlEl = document.getElementById("botHrisSupabaseUrlInput");
-            const hrisKeyEl = document.getElementById("botHrisSupabaseAnonKeyInput");
-            if (hrisUrlEl && parsedBody.hris_supabase_url === undefined) {
-              parsedBody.hris_supabase_url = String(hrisUrlEl.value || "").trim().replace(/\/+$/, "");
+        if (isConfigSaveEndpoint) {
+          var rawBody = (init && typeof init.body === "string") ? init.body : null;
+          if (rawBody !== null) {
+            var parsedBody = JSON.parse(rawBody);
+            if (parsedBody && typeof parsedBody === "object" && ("supabase_url" in parsedBody || "supabase_anon_key" in parsedBody || "supabase_service_role_key" in parsedBody)) {
+              var domHris = readCurrentHrisValuesFromDom();
+              if (parsedBody.hris_supabase_url === undefined) {
+                parsedBody.hris_supabase_url = domHris.hris_supabase_url;
+              }
+              if (parsedBody.hris_supabase_anon_key === undefined) {
+                parsedBody.hris_supabase_anon_key = domHris.hris_supabase_anon_key;
+              }
+              var nextInit = Object.assign({}, init, { body: JSON.stringify(parsedBody) });
+              return origFetch(isReqObj ? urlStr : input, nextInit).then(function (resp) {
+                try {
+                  resp.clone().json().then(function (data) {
+                    var updatedCfg = (data && (data.botConfig || data.config)) || null;
+                    applySavedHrisState(updatedCfg, {
+                      supabase_url: parsedBody.supabase_url,
+                      supabase_anon_key: parsedBody.supabase_anon_key,
+                      hris_supabase_url: parsedBody.hris_supabase_url,
+                      hris_supabase_anon_key: parsedBody.hris_supabase_anon_key
+                    });
+                  }).catch(function () {});
+                } catch (_) {}
+                return resp;
+              });
             }
-            if (hrisKeyEl && parsedBody.hris_supabase_anon_key === undefined) {
-              parsedBody.hris_supabase_anon_key = String(hrisKeyEl.value || "").trim();
-            }
-            const nextInit = Object.assign({}, init, { body: JSON.stringify(parsedBody) });
-            return origFetch(input, nextInit).then(function (resp) {
-              try {
-                resp.clone().json().then(function (data) {
-                  const updatedCfg = (data && (data.botConfig || data.config)) || null;
-                  if (updatedCfg && typeof window.syncHrisSupabaseUi === "function") {
-                    window.currentBotConfig = Object.assign({}, window.currentBotConfig || {}, updatedCfg);
-                    window.syncHrisSupabaseUi(window.currentBotConfig, { force: true });
-                  }
-                }).catch(function () {});
-              } catch (_) {}
-              return resp;
-            });
           }
         }
       } catch (_) {}
       return origFetch(input, init);
     };
   }
+
+  function wrapSaveBotSpecificSupabase() {
+    if (typeof window.saveBotSpecificSupabaseConfig === "function" && !window.saveBotSpecificSupabaseConfig.__hrisWrapped) {
+      var origSave = window.saveBotSpecificSupabaseConfig;
+      var wrappedSave = async function () {
+        var domHris = readCurrentHrisValuesFromDom();
+        var res = await origSave.apply(this, arguments);
+        applySavedHrisState(null, domHris);
+        return res;
+      };
+      wrappedSave.__hrisWrapped = true;
+      window.saveBotSpecificSupabaseConfig = wrappedSave;
+    }
+  }
+
+  if (document.readyState === "loading") {
+    document.addEventListener("DOMContentLoaded", wrapSaveBotSpecificSupabase);
+  } else {
+    wrapSaveBotSpecificSupabase();
+  }
+  window.addEventListener("load", wrapSaveBotSpecificSupabase);
 })();
 /* === END_HRIS_ACCOUNT_ACTIONS_SAVE_PATCH === */

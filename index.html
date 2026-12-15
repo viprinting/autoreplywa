@@ -2137,6 +2137,12 @@
           <p style="font-size: 0.8rem; color: #475569; margin: 0 0 10px 0;">
             Opsional: isi URL &amp; Anon Key database <strong>HRIS VIP</strong> khusus akun/toko ini. Jika dikosongkan, otomatis mewarisi konfigurasi HRD milik Bot Utama toko ini atau fallback <code>.env</code>.
           </p>
+          <div class="form-group" style="margin-bottom: 10px;">
+            <label class="switch-wrap" for="botHrisSameAsMainSbCheckbox" style="cursor: pointer; user-select: none;">
+              <input type="checkbox" id="botHrisSameAsMainSbCheckbox" onchange="if (typeof window.handleHrisSameAsMainCheckboxChange === 'function') window.handleHrisSameAsMainCheckboxChange(this.checked);" />
+              <span>Samakan dengan pengaturan Supabase di atasnya</span>
+            </label>
+          </div>
           <div class="form-grid">
             <div class="form-group">
               <label for="botHrisSupabaseUrlInput">Supabase HRD Project URL</label>
@@ -2303,9 +2309,9 @@
   <script src="js/tabGroups.js?v=20261215_202642"></script>
   <script src="js/tabAi.js?v=20261215_202642"></script>
   <script src="js/tabPricing.js?v=20261215_202642"></script>
-  <script src="js/tabStore.js?v=20261215_202642"></script>
+  <script src="js/tabStore.js?v=20261215_214544"></script>
   <script src="js/tabBroadcast.js?v=20261215_202642"></script>
-  <script src="js/accountActions.js?v=20261215_202642"></script>
+  <script src="js/accountActions.js?v=20261215_214544"></script>
   <script src="js/contactPicker.js?v=20261215_202642"></script>
   <script src="js/authProfile.js?v=20261215_202642"></script>
   <script src="js/app.js?v=20261215_202642"></script>

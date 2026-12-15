@@ -942,41 +942,81 @@ window.importStoreTabJson = importStoreTabJson;
 
 /* === HRIS_TABSTORE_UI_PATCH === */
 (function () {
-  function syncHrisSupabaseUi(cfg, options) {
-    const opts = options || {};
-    const c = cfg || window.currentBotConfig || (window.lastState && (window.lastState.botConfig || window.lastState.config)) || {};
-    const botId = String(c.id || c.bot_id || window.activeBotId || "bot_utama").trim();
+  function normSbUrl(val) {
+    return String(val || "").trim().replace(/\/+$/, "");
+  }
 
-    const urlInput = document.getElementById("botHrisSupabaseUrlInput");
-    const keyInput = document.getElementById("botHrisSupabaseAnonKeyInput");
-    const statusPill = document.getElementById("botHrisSupabaseStatusPill");
-    const navBadge = document.getElementById("fnBadgeSupabase");
+  function getActiveHrisBotId(cfg) {
+    var c = cfg || {};
+    return String(
+      (window.AppState && window.AppState.ACTIVE_BOT_ID) ||
+      c.id ||
+      c.bot_id ||
+      window.activeBotId ||
+      "bot_utama"
+    ).trim() || "bot_utama";
+  }
 
-    const ownUrl = String(c.hris_supabase_url || "").trim();
-    const ownKey = String(c.hris_supabase_anon_key || "").trim();
-    const effUrl = String(c.effective_hris_supabase_url || ownUrl || "").trim();
-    const effKey = String(c.effective_hris_supabase_anon_key || ownKey || "").trim();
-    const isInherited = Number(c.hris_supabase_inherited || 0) === 1;
-    const inheritedFrom = String(c.hris_inherited_from || "").trim();
+  function getMainSupabaseDomOrCfg(cfg) {
+    var c = cfg || {};
+    var mainUrlEl = document.getElementById("botSpecificSbUrlInput");
+    var mainKeyEl = document.getElementById("botSpecificSbAnonInput");
+    var mainUrl = mainUrlEl ? normSbUrl(mainUrlEl.value) : normSbUrl(c.supabase_url);
+    var mainKey = mainKeyEl ? String(mainKeyEl.value || "").trim() : String(c.supabase_anon_key || "").trim();
+    if (!mainUrl && c.supabase_url) mainUrl = normSbUrl(c.supabase_url);
+    if (!mainKey && c.supabase_anon_key) mainKey = String(c.supabase_anon_key || "").trim();
+    return { mainUrl: mainUrl, mainKey: mainKey };
+  }
 
-    if (urlInput) {
-      const accountChanged = urlInput.dataset.loadedBotId !== botId;
-      if (opts.force || accountChanged || document.activeElement !== urlInput) {
-        urlInput.value = ownUrl;
-        urlInput.dataset.loadedBotId = botId;
+  function setHrisInputsLocked(locked) {
+    var urlInput = document.getElementById("botHrisSupabaseUrlInput");
+    var keyInput = document.getElementById("botHrisSupabaseAnonKeyInput");
+    var list = [urlInput, keyInput];
+    for (var i = 0; i < list.length; i++) {
+      var el = list[i];
+      if (!el) continue;
+      el.disabled = Boolean(locked);
+      el.readOnly = Boolean(locked);
+      if (locked) {
+        el.style.backgroundColor = "#f1f5f9";
+        el.style.cursor = "not-allowed";
+        el.style.opacity = "0.85";
+        el.title = "Otomatis mengikuti pengaturan Supabase di atasnya";
+      } else {
+        el.style.backgroundColor = "";
+        el.style.cursor = "";
+        el.style.opacity = "";
+        el.title = "";
       }
     }
-    if (keyInput) {
-      const accountChanged = keyInput.dataset.loadedBotId !== botId;
-      if (opts.force || accountChanged || document.activeElement !== keyInput) {
-        keyInput.value = ownKey;
-        keyInput.dataset.loadedBotId = botId;
-      }
-    }
+  }
+
+  function updateHrisStatusPillAndBadge(cfg) {
+    var c = cfg || (window.AppState && window.AppState.latestBotConfig) || window.currentBotConfig || (window.lastState && (window.lastState.botConfig || window.lastState.config)) || {};
+    var urlInput = document.getElementById("botHrisSupabaseUrlInput");
+    var keyInput = document.getElementById("botHrisSupabaseAnonKeyInput");
+    var sameCb = document.getElementById("botHrisSameAsMainSbCheckbox");
+    var statusPill = document.getElementById("botHrisSupabaseStatusPill");
+    var navBadge = document.getElementById("fnBadgeSupabase");
+
+    var domUrl = urlInput ? normSbUrl(urlInput.value) : normSbUrl(c.hris_supabase_url);
+    var domKey = keyInput ? String(keyInput.value || "").trim() : String(c.hris_supabase_anon_key || "").trim();
+    var effUrl = normSbUrl(c.effective_hris_supabase_url || domUrl);
+    var effKey = String(c.effective_hris_supabase_anon_key || domKey || "").trim();
+    var isInherited = Number(c.hris_supabase_inherited || 0) === 1;
+    var inheritedFrom = String(c.hris_inherited_from || "").trim();
 
     if (statusPill) {
-      if (ownUrl && ownKey) {
-        statusPill.className = "sync-pill success";
+      if (sameCb && sameCb.checked) {
+        if (domUrl && domKey) {
+          statusPill.className = "sync-pill ok";
+          statusPill.textContent = "Sama dengan Utama";
+        } else {
+          statusPill.className = "sync-pill ai";
+          statusPill.textContent = "Ikuti Utama (Kosong)";
+        }
+      } else if (domUrl && domKey) {
+        statusPill.className = "sync-pill ok";
         statusPill.textContent = "Aktif (Mandiri)";
       } else if (isInherited && effUrl && effKey) {
         statusPill.className = "sync-pill ai";
@@ -991,9 +1031,9 @@ window.importStoreTabJson = importStoreTabJson;
     }
 
     if (navBadge) {
-      const hasPos = Boolean(String(c.supabase_url || "").trim() && String(c.supabase_anon_key || "").trim());
-      const hasOwnHris = Boolean(ownUrl && ownKey);
-      const hasEffHris = Boolean(effUrl && effKey);
+      var hasPos = Boolean(normSbUrl(c.supabase_url) && String(c.supabase_anon_key || "").trim());
+      var hasOwnHris = Boolean(domUrl && domKey);
+      var hasEffHris = Boolean(effUrl && effKey);
 
       if (hasPos && hasOwnHris) {
         navBadge.className = "fonnte-nav-badge";
@@ -1014,6 +1054,209 @@ window.importStoreTabJson = importStoreTabJson;
     }
   }
 
+  function applyHrisSameAsMainState(isChecked, cfg) {
+    var sameCb = document.getElementById("botHrisSameAsMainSbCheckbox");
+    var urlInput = document.getElementById("botHrisSupabaseUrlInput");
+    var keyInput = document.getElementById("botHrisSupabaseAnonKeyInput");
+    var checked = Boolean(isChecked);
+
+    if (sameCb) sameCb.checked = checked;
+
+    if (checked) {
+      var main = getMainSupabaseDomOrCfg(cfg);
+      if (urlInput) urlInput.value = main.mainUrl;
+      if (keyInput) keyInput.value = main.mainKey;
+      setHrisInputsLocked(true);
+    } else {
+      setHrisInputsLocked(false);
+    }
+    updateHrisStatusPillAndBadge(cfg);
+  }
+
+  function handleHrisSameAsMainCheckboxChange(isChecked) {
+    var section = document.getElementById("botHrisSupabaseSection");
+    if (section) section.dataset.dirty = "1";
+    applyHrisSameAsMainState(Boolean(isChecked));
+  }
+
+  function bindMainSupabaseSyncListeners() {
+    var mainUrlEl = document.getElementById("botSpecificSbUrlInput");
+    var mainKeyEl = document.getElementById("botSpecificSbAnonInput");
+    var hrisUrlEl = document.getElementById("botHrisSupabaseUrlInput");
+    var hrisKeyEl = document.getElementById("botHrisSupabaseAnonKeyInput");
+    var sameCb = document.getElementById("botHrisSameAsMainSbCheckbox");
+
+    var onMainChanged = function () {
+      var cb = document.getElementById("botHrisSameAsMainSbCheckbox");
+      if (cb && cb.checked) {
+        var uEl = document.getElementById("botHrisSupabaseUrlInput");
+        var kEl = document.getElementById("botHrisSupabaseAnonKeyInput");
+        var mU = document.getElementById("botSpecificSbUrlInput");
+        var mK = document.getElementById("botSpecificSbAnonInput");
+        if (uEl && mU) uEl.value = normSbUrl(mU.value);
+        if (kEl && mK) kEl.value = String(mK.value || "").trim();
+        updateHrisStatusPillAndBadge();
+      }
+    };
+
+    if (mainUrlEl && mainUrlEl.dataset.hrisSyncBound !== "1") {
+      mainUrlEl.dataset.hrisSyncBound = "1";
+      mainUrlEl.addEventListener("input", onMainChanged);
+      mainUrlEl.addEventListener("change", onMainChanged);
+    }
+    if (mainKeyEl && mainKeyEl.dataset.hrisSyncBound !== "1") {
+      mainKeyEl.dataset.hrisSyncBound = "1";
+      mainKeyEl.addEventListener("input", onMainChanged);
+      mainKeyEl.addEventListener("change", onMainChanged);
+    }
+
+    var onHrisManualEdit = function () {
+      var section = document.getElementById("botHrisSupabaseSection");
+      if (section) section.dataset.dirty = "1";
+      updateHrisStatusPillAndBadge();
+    };
+
+    if (hrisUrlEl && hrisUrlEl.dataset.hrisEditBound !== "1") {
+      hrisUrlEl.dataset.hrisEditBound = "1";
+      hrisUrlEl.addEventListener("input", onHrisManualEdit);
+      hrisUrlEl.addEventListener("change", onHrisManualEdit);
+    }
+    if (hrisKeyEl && hrisKeyEl.dataset.hrisEditBound !== "1") {
+      hrisKeyEl.dataset.hrisEditBound = "1";
+      hrisKeyEl.addEventListener("input", onHrisManualEdit);
+      hrisKeyEl.addEventListener("change", onHrisManualEdit);
+    }
+    if (sameCb && sameCb.dataset.hrisCbBound !== "1") {
+      sameCb.dataset.hrisCbBound = "1";
+      sameCb.addEventListener("change", function () {
+        handleHrisSameAsMainCheckboxChange(this.checked);
+      });
+    }
+  }
+
+  function syncHrisSupabaseUi(cfg, options) {
+    bindMainSupabaseSyncListeners();
+    var opts = options || {};
+    var c = cfg || (window.AppState && window.AppState.latestBotConfig) || window.currentBotConfig || (window.lastState && (window.lastState.botConfig || window.lastState.config)) || {};
+    var botId = getActiveHrisBotId(c);
+
+    var section = document.getElementById("botHrisSupabaseSection");
+    var card = document.getElementById("profileBotSupabaseCard");
+    var urlInput = document.getElementById("botHrisSupabaseUrlInput");
+    var keyInput = document.getElementById("botHrisSupabaseAnonKeyInput");
+
+    var prevLoadedId = section ? String(section.dataset.loadedBotId || "") : "";
+    var accountChanged = prevLoadedId !== botId;
+    var isDirty = section ? section.dataset.dirty === "1" : false;
+    var isFocusedInside = Boolean(card && document.activeElement && card.contains(document.activeElement));
+
+    if (opts.force || accountChanged || (!isDirty && !isFocusedInside)) {
+      if (section) {
+        section.dataset.loadedBotId = botId;
+        if (opts.force || accountChanged) {
+          section.dataset.dirty = "0";
+        }
+      }
+
+      var ownUrl = normSbUrl(c.hris_supabase_url);
+      var ownKey = String(c.hris_supabase_anon_key || "").trim();
+      var main = getMainSupabaseDomOrCfg(c);
+      var isExactMatch = Boolean(
+        main.mainUrl &&
+        main.mainKey &&
+        ownUrl === main.mainUrl &&
+        ownKey === main.mainKey
+      );
+
+      if (urlInput) {
+        urlInput.value = isExactMatch ? main.mainUrl : ownUrl;
+        urlInput.dataset.loadedBotId = botId;
+      }
+      if (keyInput) {
+        keyInput.value = isExactMatch ? main.mainKey : ownKey;
+        keyInput.dataset.loadedBotId = botId;
+      }
+
+      applyHrisSameAsMainState(isExactMatch, c);
+    } else {
+      updateHrisStatusPillAndBadge(c);
+    }
+  }
+
+  function installHrisLifecycleHooks() {
+    bindMainSupabaseSyncListeners();
+
+    if (typeof window.populateStoreForm === "function" && !window.populateStoreForm.__hrisHooked) {
+      var origPopStore = window.populateStoreForm;
+      var wrappedPopStore = function (cfg, force) {
+        var r = origPopStore.apply(this, arguments);
+        syncHrisSupabaseUi(cfg, { force: Boolean(force) });
+        return r;
+      };
+      wrappedPopStore.__hrisHooked = true;
+      window.populateStoreForm = wrappedPopStore;
+    }
+
+    if (typeof window.pollState === "function" && !window.pollState.__hrisHooked) {
+      var origPoll = window.pollState;
+      var wrappedPoll = async function () {
+        var r = await origPoll.apply(this, arguments);
+        var latest = (window.AppState && window.AppState.latestBotConfig) || window.currentBotConfig || null;
+        syncHrisSupabaseUi(latest, { force: false });
+        return r;
+      };
+      wrappedPoll.__hrisHooked = true;
+      window.pollState = wrappedPoll;
+    }
+
+    if (typeof window.switchAccount === "function" && !window.switchAccount.__hrisHooked) {
+      var origSwitch = window.switchAccount;
+      var wrappedSwitch = async function (nextBotId) {
+        var section = document.getElementById("botHrisSupabaseSection");
+        if (section) {
+          section.dataset.dirty = "0";
+          section.dataset.loadedBotId = "";
+        }
+        var r = await origSwitch.apply(this, arguments);
+        var latest = (window.AppState && window.AppState.latestBotConfig) || window.currentBotConfig || null;
+        syncHrisSupabaseUi(latest, { force: true });
+        return r;
+      };
+      wrappedSwitch.__hrisHooked = true;
+      window.switchAccount = wrappedSwitch;
+    }
+
+    var badgeEl = document.getElementById("profileActiveBotSbBadge");
+    if (badgeEl && badgeEl.dataset.hrisObsBound !== "1" && typeof MutationObserver !== "undefined") {
+      badgeEl.dataset.hrisObsBound = "1";
+      var obs = new MutationObserver(function () {
+        var section = document.getElementById("botHrisSupabaseSection");
+        if (section) section.dataset.dirty = "0";
+        setTimeout(function () {
+          var latest = (window.AppState && window.AppState.latestBotConfig) || window.currentBotConfig || null;
+          syncHrisSupabaseUi(latest, { force: true });
+        }, 60);
+      });
+      obs.observe(badgeEl, { childList: true, characterData: true, subtree: true });
+    }
+  }
+
   window.syncHrisSupabaseUi = syncHrisSupabaseUi;
+  window.applyHrisSameAsMainState = applyHrisSameAsMainState;
+  window.handleHrisSameAsMainCheckboxChange = handleHrisSameAsMainCheckboxChange;
+
+  if (document.readyState === "loading") {
+    document.addEventListener("DOMContentLoaded", function () {
+      installHrisLifecycleHooks();
+      syncHrisSupabaseUi(null, { force: true });
+    });
+  } else {
+    installHrisLifecycleHooks();
+    syncHrisSupabaseUi(null, { force: true });
+  }
+  window.addEventListener("load", function () {
+    installHrisLifecycleHooks();
+    syncHrisSupabaseUi(null, { force: false });
+  });
 })();
 /* === END_HRIS_TABSTORE_UI_PATCH === */
