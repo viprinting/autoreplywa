@@ -957,14 +957,77 @@ window.importStoreTabJson = importStoreTabJson;
     ).trim() || "bot_utama";
   }
 
+  function readLocalHrisFallback(botId) {
+    try {
+      var raw = localStorage.getItem("wa_bot_hris_sb_" + botId);
+      if (!raw) return null;
+      return JSON.parse(raw);
+    } catch (_) {
+      return null;
+    }
+  }
+
+  function mergeResolvedHrisConfig(cfg) {
+    var base = Object.assign(
+      {},
+      (window.AppState && window.AppState.latestBotConfig) || {},
+      window.currentBotConfig || {},
+      cfg || {}
+    );
+    var activeId = getActiveHrisBotId(base);
+    base.id = activeId;
+    base.bot_id = activeId;
+
+    var lists = [];
+    if (window.AppState && Array.isArray(window.AppState.accountsCache)) lists.push(window.AppState.accountsCache);
+    if (window.AppState && Array.isArray(window.AppState.accounts)) lists.push(window.AppState.accounts);
+
+    for (var l = 0; l < lists.length; l++) {
+      var arr = lists[l];
+      for (var i = 0; i < arr.length; i++) {
+        var acc = arr[i];
+        if (acc && (acc.id === activeId || acc.bot_id === activeId)) {
+          if (!base.supabase_url && acc.supabase_url) base.supabase_url = acc.supabase_url;
+          if (!base.supabase_anon_key && acc.supabase_anon_key) base.supabase_anon_key = acc.supabase_anon_key;
+          if (!base.hris_supabase_url && acc.hris_supabase_url) base.hris_supabase_url = acc.hris_supabase_url;
+          if (!base.hris_supabase_anon_key && acc.hris_supabase_anon_key) base.hris_supabase_anon_key = acc.hris_supabase_anon_key;
+          if (base.hris_same_as_main === undefined && acc.hris_same_as_main !== undefined) {
+            base.hris_same_as_main = acc.hris_same_as_main;
+          }
+          break;
+        }
+      }
+    }
+
+    var localFallback = readLocalHrisFallback(activeId);
+    if (localFallback && localFallback.bot_id === activeId) {
+      var section = document.getElementById("botHrisSupabaseSection");
+      var savedAt = Number((section && section.dataset.savedAt) || localFallback.saved_at || 0);
+      var isFreshLocal = savedAt > 0 && (Date.now() - savedAt) < 30000;
+      if (!base.hris_supabase_url && localFallback.hris_supabase_url) {
+        base.hris_supabase_url = localFallback.hris_supabase_url;
+      }
+      if (!base.hris_supabase_anon_key && localFallback.hris_supabase_anon_key) {
+        base.hris_supabase_anon_key = localFallback.hris_supabase_anon_key;
+      }
+      if (isFreshLocal && localFallback.hris_same_as_main !== undefined) {
+        base.hris_same_as_main = localFallback.hris_same_as_main;
+      } else if (base.hris_same_as_main === undefined && localFallback.hris_same_as_main !== undefined) {
+        base.hris_same_as_main = localFallback.hris_same_as_main;
+      }
+    }
+
+    return base;
+  }
+
   function getMainSupabaseDomOrCfg(cfg) {
     var c = cfg || {};
     var mainUrlEl = document.getElementById("botSpecificSbUrlInput");
     var mainKeyEl = document.getElementById("botSpecificSbAnonInput");
-    var mainUrl = mainUrlEl ? normSbUrl(mainUrlEl.value) : normSbUrl(c.supabase_url);
-    var mainKey = mainKeyEl ? String(mainKeyEl.value || "").trim() : String(c.supabase_anon_key || "").trim();
-    if (!mainUrl && c.supabase_url) mainUrl = normSbUrl(c.supabase_url);
-    if (!mainKey && c.supabase_anon_key) mainKey = String(c.supabase_anon_key || "").trim();
+    var domUrl = mainUrlEl ? normSbUrl(mainUrlEl.value) : "";
+    var domKey = mainKeyEl ? String(mainKeyEl.value || "").trim() : "";
+    var mainUrl = domUrl || normSbUrl(c.supabase_url);
+    var mainKey = domKey || String(c.supabase_anon_key || "").trim();
     return { mainUrl: mainUrl, mainKey: mainKey };
   }
 
@@ -992,7 +1055,7 @@ window.importStoreTabJson = importStoreTabJson;
   }
 
   function updateHrisStatusPillAndBadge(cfg) {
-    var c = cfg || (window.AppState && window.AppState.latestBotConfig) || window.currentBotConfig || (window.lastState && (window.lastState.botConfig || window.lastState.config)) || {};
+    var c = mergeResolvedHrisConfig(cfg);
     var urlInput = document.getElementById("botHrisSupabaseUrlInput");
     var keyInput = document.getElementById("botHrisSupabaseAnonKeyInput");
     var sameCb = document.getElementById("botHrisSameAsMainSbCheckbox");
@@ -1017,7 +1080,7 @@ window.importStoreTabJson = importStoreTabJson;
         }
       } else if (domUrl && domKey) {
         statusPill.className = "sync-pill ok";
-        statusPill.textContent = "Aktif (Mandiri)";
+        statusPill.textContent = "Kustom Akun Ini";
       } else if (isInherited && effUrl && effKey) {
         statusPill.className = "sync-pill ai";
         statusPill.textContent = inheritedFrom ? "Warisan (" + inheritedFrom + ")" : "Warisan Bot Utama";
@@ -1064,8 +1127,8 @@ window.importStoreTabJson = importStoreTabJson;
 
     if (checked) {
       var main = getMainSupabaseDomOrCfg(cfg);
-      if (urlInput) urlInput.value = main.mainUrl;
-      if (keyInput) keyInput.value = main.mainKey;
+      if (urlInput && main.mainUrl) urlInput.value = main.mainUrl;
+      if (keyInput && main.mainKey) keyInput.value = main.mainKey;
       setHrisInputsLocked(true);
     } else {
       setHrisInputsLocked(false);
@@ -1137,7 +1200,7 @@ window.importStoreTabJson = importStoreTabJson;
   function syncHrisSupabaseUi(cfg, options) {
     bindMainSupabaseSyncListeners();
     var opts = options || {};
-    var c = cfg || (window.AppState && window.AppState.latestBotConfig) || window.currentBotConfig || (window.lastState && (window.lastState.botConfig || window.lastState.config)) || {};
+    var c = mergeResolvedHrisConfig(cfg);
     var botId = getActiveHrisBotId(c);
 
     var section = document.getElementById("botHrisSupabaseSection");
@@ -1161,19 +1224,21 @@ window.importStoreTabJson = importStoreTabJson;
       var ownUrl = normSbUrl(c.hris_supabase_url);
       var ownKey = String(c.hris_supabase_anon_key || "").trim();
       var main = getMainSupabaseDomOrCfg(c);
+      var flagSame = Number(c.hris_same_as_main || 0) === 1 || c.hris_same_as_main === true;
       var isExactMatch = Boolean(
-        main.mainUrl &&
-        main.mainKey &&
-        ownUrl === main.mainUrl &&
-        ownKey === main.mainKey
+        flagSame ||
+        (main.mainUrl && main.mainKey && ownUrl === main.mainUrl && ownKey === main.mainKey)
       );
 
+      var finalUrl = isExactMatch ? (main.mainUrl || ownUrl) : ownUrl;
+      var finalKey = isExactMatch ? (main.mainKey || ownKey) : ownKey;
+
       if (urlInput) {
-        urlInput.value = isExactMatch ? main.mainUrl : ownUrl;
+        urlInput.value = finalUrl;
         urlInput.dataset.loadedBotId = botId;
       }
       if (keyInput) {
-        keyInput.value = isExactMatch ? main.mainKey : ownKey;
+        keyInput.value = finalKey;
         keyInput.dataset.loadedBotId = botId;
       }
 
@@ -1211,7 +1276,7 @@ window.importStoreTabJson = importStoreTabJson;
 
     if (typeof window.switchAccount === "function" && !window.switchAccount.__hrisHooked) {
       var origSwitch = window.switchAccount;
-      var wrappedSwitch = async function (nextBotId) {
+      var wrappedSwitch = async function () {
         var section = document.getElementById("botHrisSupabaseSection");
         if (section) {
           section.dataset.dirty = "0";
@@ -1261,47 +1326,4 @@ window.importStoreTabJson = importStoreTabJson;
 })();
 /* === END_HRIS_TABSTORE_UI_PATCH === */
 
-/* === HRIS_ACCOUNT_LIST_FALLBACK_PATCH === */
-(function () {
-  if (typeof window.syncHrisSupabaseUi === "function" && !window.syncHrisSupabaseUi.__listFallbackWrapped) {
-    var origSyncHris = window.syncHrisSupabaseUi;
-    var wrappedSyncHris = function (cfg, options) {
-      var base = Object.assign(
-        {},
-        (window.AppState && window.AppState.latestBotConfig) || {},
-        window.currentBotConfig || {},
-        cfg || {}
-      );
-      var activeId = String(
-        (window.AppState && window.AppState.ACTIVE_BOT_ID) ||
-        base.id ||
-        base.bot_id ||
-        "bot_utama"
-      ).trim();
 
-      var list = (window.AppState && Array.isArray(window.AppState.accounts)) ? window.AppState.accounts : [];
-      for (var i = 0; i < list.length; i++) {
-        var acc = list[i];
-        if (acc && (acc.id === activeId || acc.bot_id === activeId)) {
-          if (!base.hris_supabase_url && acc.hris_supabase_url) {
-            base.hris_supabase_url = acc.hris_supabase_url;
-          }
-          if (!base.hris_supabase_anon_key && acc.hris_supabase_anon_key) {
-            base.hris_supabase_anon_key = acc.hris_supabase_anon_key;
-          }
-          if (!base.supabase_url && acc.supabase_url) {
-            base.supabase_url = acc.supabase_url;
-          }
-          if (!base.supabase_anon_key && acc.supabase_anon_key) {
-            base.supabase_anon_key = acc.supabase_anon_key;
-          }
-          break;
-        }
-      }
-      return origSyncHris.call(this, base, options);
-    };
-    wrappedSyncHris.__listFallbackWrapped = true;
-    window.syncHrisSupabaseUi = wrappedSyncHris;
-  }
-})();
-/* === END_HRIS_ACCOUNT_LIST_FALLBACK_PATCH === */

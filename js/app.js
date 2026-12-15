@@ -364,17 +364,41 @@ document.addEventListener('DOMContentLoaded', async () => {
   let lastSyncedBotId = "";
   let lastConfigHash = "";
 
+  const origApply = window.applyStateToUi;
+  if (typeof origApply === "function" && !origApply.__hrisStateCached) {
+    const wrappedApply = function (data, forceFormSync) {
+      if (data && typeof data === "object") {
+        window.lastState = data;
+      }
+      return origApply.apply(this, arguments);
+    };
+    wrappedApply.__hrisStateCached = true;
+    window.applyStateToUi = wrappedApply;
+  }
+
   function triggerHrisUiRefresh(forceReset) {
     const state = window.lastState || {};
-    const cfg = window.currentBotConfig || state.botConfig || state.config || null;
+    const cfg =
+      (window.AppState && window.AppState.latestBotConfig) ||
+      window.currentBotConfig ||
+      state.botConfig ||
+      state.config ||
+      null;
     if (!cfg || typeof window.syncHrisSupabaseUi !== "function") return;
-    const curId = String(cfg.id || cfg.bot_id || window.activeBotId || "").trim();
+    const curId = String(
+      (window.AppState && window.AppState.ACTIVE_BOT_ID) ||
+      cfg.id ||
+      cfg.bot_id ||
+      window.activeBotId ||
+      ""
+    ).trim();
     const curHash = JSON.stringify([
       curId,
       cfg.supabase_url || "",
       cfg.supabase_anon_key || "",
       cfg.hris_supabase_url || "",
       cfg.hris_supabase_anon_key || "",
+      cfg.hris_same_as_main || 0,
       cfg.effective_hris_supabase_url || "",
       cfg.hris_supabase_inherited || 0
     ]);
@@ -401,6 +425,6 @@ document.addEventListener('DOMContentLoaded', async () => {
     setTimeout(function () { triggerHrisUiRefresh(true); }, 200);
   }
 
-  setInterval(function () { triggerHrisUiRefresh(false); }, 600);
+  setInterval(function () { triggerHrisUiRefresh(false); }, 800);
 })();
 /* === END_HRIS_APP_STATE_SYNC_PATCH === */
