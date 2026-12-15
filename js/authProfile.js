@@ -725,7 +725,14 @@
       Boolean(cfg.inherited),
       Boolean(cfg.supabase_url) && !cfg.inherited
     );
-  }
+  
+    /* __HRIS_LOAD_HOOK_INJECTED__ */
+    try {
+      if (typeof window.syncHrisSupabaseUi === 'function') {
+        window.syncHrisSupabaseUi(null, { force: true });
+      }
+    } catch (_) {}
+}
 
   async function saveBotSpecificSupabaseConfig() {
     const sess = getAuthSession();
@@ -1443,6 +1450,7 @@
     linkExistingBotToCurrentUser,
     unlinkBotFromCurrentUser,
     callSupabaseRpc,
+    callSupabaseRpc,
     populateUserProfileTab,
     renderUserProfileTab: populateUserProfileTab,
     applyAuthGateUi
@@ -1873,24 +1881,10 @@
           p_bot_id: botId,
           p_supabase_url: vals.supabase_url,
           p_supabase_anon_key: vals.supabase_anon_key,
-          p_supabase_service_key: vals.supabase_service_role_key,
-          p_hris_supabase_url: vals.hris_supabase_url,
-          p_hris_supabase_anon_key: vals.hris_supabase_anon_key,
-          p_hris_same_as_main: vals.hris_same_as_main === 1
+          p_supabase_service_key: vals.supabase_service_role_key
         });
         ok = true;
-      } catch (_) {
-        try {
-          await rpcFn("wa_user_save_bot_supabase", {
-            p_username: username,
-            p_bot_id: botId,
-            p_supabase_url: vals.supabase_url,
-            p_supabase_anon_key: vals.supabase_anon_key,
-            p_supabase_service_key: vals.supabase_service_role_key
-          });
-          ok = true;
-        } catch (_) {}
-      }
+      } catch (_) {}
     }
 
     try {
@@ -1898,28 +1892,38 @@
         ? window.__getMasterMainSupabaseCreds()
         : null;
       if (creds && creds.url && creds.key) {
-        var upd = {
+        var baseUpd = {
           supabase_url: vals.supabase_url,
-          supabase_anon_key: vals.supabase_anon_key,
-          hris_supabase_url: vals.hris_supabase_url,
-          hris_supabase_anon_key: vals.hris_supabase_anon_key
+          supabase_anon_key: vals.supabase_anon_key
         };
         if (vals.supabase_service_role_key) {
-          upd.supabase_service_role_key = vals.supabase_service_role_key;
+          baseUpd.supabase_service_role_key = vals.supabase_service_role_key;
         }
-        var resp = await fetch(
-          creds.url + "/rest/v1/wa_user_accounts?bot_id=eq." + encodeURIComponent(botId),
-          {
+        var fullUpd = Object.assign({}, baseUpd, {
+          hris_supabase_url: vals.hris_supabase_url,
+          hris_supabase_anon_key: vals.hris_supabase_anon_key
+        });
+
+        var endpoint = creds.url + "/rest/v1/wa_user_accounts?bot_id=eq." + encodeURIComponent(botId);
+        var headers = {
+          "Content-Type": "application/json",
+          apikey: creds.key,
+          Authorization: "Bearer " + creds.key,
+          Prefer: "return=minimal"
+        };
+
+        var resp = await fetch(endpoint, {
+          method: "PATCH",
+          headers: headers,
+          body: JSON.stringify(fullUpd)
+        });
+        if (!resp || !resp.ok) {
+          resp = await fetch(endpoint, {
             method: "PATCH",
-            headers: {
-              "Content-Type": "application/json",
-              apikey: creds.key,
-              Authorization: "Bearer " + creds.key,
-              Prefer: "return=minimal"
-            },
-            body: JSON.stringify(upd)
-          }
-        );
+            headers: headers,
+            body: JSON.stringify(baseUpd)
+          });
+        }
         if (resp && resp.ok) ok = true;
       }
     } catch (_) {}
@@ -1932,12 +1936,11 @@
     var mainBotId = typeof window.getStoreMainBotId === "function"
       ? window.getStoreMainBotId(sess)
       : botId;
-    var isMainBot = botId === mainBotId;
 
     var payload = {
       bot_id: botId,
       main_bot_id: mainBotId,
-      is_store_main_bot: isMainBot,
+      is_store_main_bot: botId === mainBotId,
       supabase_url: vals.supabase_url,
       supabase_anon_key: vals.supabase_anon_key,
       hris_supabase_url: vals.hris_supabase_url,
@@ -1950,24 +1953,32 @@
       payload.supabase_service_role_key = vals.supabase_service_role_key;
     }
 
-    var fetcher = typeof window.apiFetch === "function" ? window.apiFetch : null;
-    if (fetcher) {
-      var endpoints = [
-        "/api/config?bot_id=" + encodeURIComponent(botId),
-        "/api/bot-config?bot_id=" + encodeURIComponent(botId)
-      ];
-      for (var i = 0; i < endpoints.length; i++) {
-        try {
-          var r = await fetcher(endpoints[i], {
+    var endpoints = [
+      "/api/config?bot_id=" + encodeURIComponent(botId),
+      "/api/bot-config?bot_id=" + encodeURIComponent(botId)
+    ];
+
+    for (var i = 0; i < endpoints.length; i++) {
+      try {
+        var r = null;
+        if (typeof window.apiFetch === "function") {
+          r = await window.apiFetch(endpoints[i], {
             method: "POST",
             headers: { "Content-Type": "application/json" },
             body: JSON.stringify(payload)
           });
-          if (r && r.ok) {
-            return r.botConfig || r.config || r;
-          }
-        } catch (_) {}
-      }
+        } else {
+          var rawRes = await fetch(endpoints[i], {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify(payload)
+          });
+          if (rawRes && rawRes.ok) r = await rawRes.json();
+        }
+        if (r && (r.ok || r.botConfig || r.config)) {
+          return r.botConfig || r.config || r;
+        }
+      } catch (_) {}
     }
     return null;
   }
@@ -2009,10 +2020,6 @@
       section.dataset.dirty = "0";
       section.dataset.loadedBotId = botId;
       section.dataset.savedAt = String(nowMs);
-      section.dataset.savedBotId = botId;
-      section.dataset.savedHrisUrl = vals.hris_supabase_url;
-      section.dataset.savedHrisKey = vals.hris_supabase_anon_key;
-      section.dataset.savedSameAsMain = String(vals.hris_same_as_main);
     }
 
     var patchObj = Object.assign(
@@ -2031,22 +2038,18 @@
         hris_supabase_inherited: 0
       }
     );
-    if (vals.supabase_service_role_key) {
-      patchObj.supabase_service_role_key = vals.supabase_service_role_key;
-    }
 
     if (window.AppState) {
       window.AppState.SUPABASE_URL = vals.supabase_url;
       window.AppState.SUPABASE_ANON_KEY = vals.supabase_anon_key;
       window.AppState.latestBotConfig = Object.assign({}, window.AppState.latestBotConfig || {}, patchObj);
-      var listRefs = [window.AppState.accountsCache, window.AppState.accounts];
-      for (var l = 0; l < listRefs.length; l++) {
-        var arr = listRefs[l];
+      var lists = [window.AppState.accountsCache, window.AppState.accounts];
+      for (var l = 0; l < lists.length; l++) {
+        var arr = lists[l];
         if (!Array.isArray(arr)) continue;
         for (var i = 0; i < arr.length; i++) {
-          var a = arr[i];
-          if (a && (a.id === botId || a.bot_id === botId)) {
-            Object.assign(a, patchObj);
+          if (arr[i] && (arr[i].id === botId || arr[i].bot_id === botId)) {
+            Object.assign(arr[i], patchObj);
           }
         }
       }
@@ -2058,9 +2061,14 @@
     }
   }
 
-  async function unifiedSaveBotSpecificSupabaseConfig() {
-    var btn = document.getElementById("btnSaveBotSpecificSupabase") ||
-      document.querySelector('button[onclick*="saveBotSpecificSupabaseConfig"]');
+  var isSavingNow = false;
+  async function unifiedSaveBotSpecificSupabaseConfig(targetBtn) {
+    if (isSavingNow) return;
+    isSavingNow = true;
+
+    var btn = targetBtn ||
+      document.getElementById("btnSaveBotSpecificSupabase") ||
+      document.querySelector('#profileBotSupabaseCard button');
     var origBtnHtml = btn ? btn.innerHTML : "";
     if (btn) {
       btn.disabled = true;
@@ -2079,23 +2087,18 @@
 
       if (cloudOk || backendRes) {
         var modeLabel = vals.hris_same_as_main === 1
-          ? " (HRD disamakan dengan Supabase Utama)"
-          : (vals.hris_supabase_url ? " (HRD Kustom Akun Ini)" : "");
-        var msg = "✅ Konfigurasi Supabase untuk akun WA '" + botId + "' berhasil disimpan" + modeLabel + ".";
-        if (typeof window.showToast === "function") {
-          window.showToast(msg, "success");
-        } else {
-          alert(msg);
-        }
+          ? " (HRD: Sama dengan Utama)"
+          : (vals.hris_supabase_url ? " (HRD: Kustom Akun Ini)" : "");
+        var msg = "✅ Konfigurasi Supabase '" + botId + "' tersimpan" + modeLabel + ".";
+        if (typeof window.showToast === "function") window.showToast(msg, "success");
+        else alert(msg);
       } else {
-        var warnMsg = "Gagal menyimpan ke server. Periksa koneksi server laptop atau RPC Supabase.";
-        if (typeof window.showToast === "function") {
-          window.showToast(warnMsg, "error");
-        } else {
-          alert(warnMsg);
-        }
+        var errMsg = "Gagal menyimpan ke server. Cek koneksi server port 3001.";
+        if (typeof window.showToast === "function") window.showToast(errMsg, "error");
+        else alert(errMsg);
       }
     } finally {
+      isSavingNow = false;
       if (btn) {
         btn.disabled = false;
         if (origBtnHtml) btn.innerHTML = origBtnHtml;
@@ -2103,19 +2106,29 @@
     }
   }
 
-  function installUnifiedSaveOverride() {
-    unifiedSaveBotSpecificSupabaseConfig.__unified404Fixed = true;
-    window.saveBotSpecificSupabaseConfig = unifiedSaveBotSpecificSupabaseConfig;
+  // Capture-phase interceptor: mencegat klik tombol simpan apa pun cara binding-nya
+  if (!window.__hrisCaptureClickBound) {
+    window.__hrisCaptureClickBound = true;
+    document.addEventListener("click", function (ev) {
+      var target = ev.target && ev.target.closest ? ev.target.closest("button") : null;
+      if (!target) return;
+      var onclickAttr = String(target.getAttribute("onclick") || "");
+      var inSbCard = Boolean(target.closest("#profileBotSupabaseCard"));
+      var btnTxt = String(target.textContent || "").toLowerCase();
+      var isSaveSbBtn =
+        target.id === "btnSaveBotSpecificSupabase" ||
+        onclickAttr.indexOf("saveBotSpecificSupabaseConfig") !== -1 ||
+        (inSbCard && (btnTxt.indexOf("simpan") !== -1 || btnTxt.indexOf("save") !== -1));
+
+      if (isSaveSbBtn) {
+        ev.preventDefault();
+        ev.stopPropagation();
+        ev.stopImmediatePropagation();
+        unifiedSaveBotSpecificSupabaseConfig(target);
+      }
+    }, true);
   }
 
-  installUnifiedSaveOverride();
-  if (document.readyState === "loading") {
-    document.addEventListener("DOMContentLoaded", installUnifiedSaveOverride);
-  }
-  window.addEventListener("load", function () {
-    installUnifiedSaveOverride();
-    setTimeout(installUnifiedSaveOverride, 150);
-    setTimeout(installUnifiedSaveOverride, 600);
-  });
+  window.saveBotSpecificSupabaseConfig = unifiedSaveBotSpecificSupabaseConfig;
 })();
 /* === END_FIX_SAVE_BOT_SUPABASE_404_PATCH === */
