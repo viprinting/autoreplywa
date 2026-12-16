@@ -62,6 +62,9 @@ function getGroupSelectEls() {
 }
 
 function populateWaGroupsSelect() {
+  if (typeof renderWaWhitelistGroupsChecklist === 'function') {
+    renderWaWhitelistGroupsChecklist();
+  }
   const { sel } = getGroupSelectEls();
   if (!sel) return;
   if (document.activeElement === sel) return;
@@ -665,3 +668,368 @@ Object.assign(window, {
   syncTelegramCardVisibility
 });
 // === TELEGRAM_GROUP_INTEGRATION_END ===
+
+// === WA_EXCLUDED_GROUPS_WHITELIST_START ===
+function normalizeAllowedGroupsArray(raw) {
+  if (!raw) return [];
+  const list = Array.isArray(raw)
+    ? raw
+    : (() => {
+        const str = String(raw).trim();
+        if (!str) return [];
+        if (str.startsWith('[') && str.endsWith(']')) {
+          try {
+            const parsed = JSON.parse(str);
+            if (Array.isArray(parsed)) return parsed;
+          } catch (_) {}
+        }
+        return str.split(/[\s,;\r\n]+/);
+      })();
+  const out = new Set();
+  for (const item of list) {
+    const rawStr = typeof item === 'object' && item !== null
+      ? String(item.group_jid || item.jid || item.id || '')
+      : String(item || '');
+    const clean = rawStr.trim().toLowerCase();
+    if (!clean) continue;
+    if (clean.endsWith('@g.us')) {
+      const local = clean.slice(0, -5).trim();
+      if (local) out.add(local + '@g.us');
+    } else if (/^\d{8,}(?:-\d+)?$/.test(clean)) {
+      out.add(clean + '@g.us');
+    }
+  }
+  return Array.from(out);
+}
+
+function updateWaWhitelistGroupsBadges() {
+  const state = (window.AppState = window.AppState || {});
+  const count = normalizeAllowedGroupsArray(state.allowedGroupsSelected || []).length;
+  document.querySelectorAll('#waWhitelistGroupsCountBadge, .badge-wa-whitelist').forEach((badgeEl) => {
+    badgeEl.textContent = count + ' Grup Aktif';
+    badgeEl.className = count > 0 ? 'sync-pill ok badge-wa-whitelist' : 'sync-pill neutral badge-wa-whitelist';
+  });
+  document.querySelectorAll('#fnBadgeWaWhitelist, .fn-badge-wa-whitelist').forEach((navBadgeEl) => {
+    navBadgeEl.textContent = String(count);
+    navBadgeEl.className = count > 0 ? 'fonnte-nav-badge ok fn-badge-wa-whitelist' : 'fonnte-nav-badge neutral fn-badge-wa-whitelist';
+  });
+}
+
+function populateWaWhitelistGroupsForm(cfg, force = false) {
+  if (!cfg || typeof cfg !== 'object') return;
+  const state = (window.AppState = window.AppState || {});
+  if (!force && state.allowedGroupsDirty) {
+    updateWaWhitelistGroupsBadges();
+    return;
+  }
+  const rawAllowed =
+    cfg.allowed_groups !== undefined
+      ? cfg.allowed_groups
+      : cfg.wa_allowed_groups !== undefined
+        ? cfg.wa_allowed_groups
+        : [];
+  state.allowedGroupsSelected = normalizeAllowedGroupsArray(rawAllowed);
+  if (force) {
+    state.allowedGroupsDirty = false;
+  }
+  updateWaWhitelistGroupsBadges();
+  renderWaWhitelistGroupsChecklist();
+}
+
+function getFilteredWaWhitelistEntries() {
+  const state = (window.AppState = window.AppState || {});
+  const cachedGroups = Array.isArray(state.waGroupsCache) ? state.waGroupsCache : [];
+  const selectedSet = new Set(normalizeAllowedGroupsArray(state.allowedGroupsSelected || []));
+  const byJid = new Map();
+
+  for (const g of cachedGroups) {
+    const rawJid = String(g?.id || g?.jid || g?.group_jid || '').trim().toLowerCase();
+    if (!rawJid || !rawJid.endsWith('@g.us')) continue;
+    const subj = String(g?.subject || g?.name || g?.group_name || rawJid).trim();
+    byJid.set(rawJid, { jid: rawJid, subject: subj || rawJid });
+  }
+
+  for (const jid of selectedSet) {
+    if (!byJid.has(jid)) {
+      byJid.set(jid, { jid, subject: jid });
+    }
+  }
+
+  const searchInput = document.getElementById('waWhitelistGroupSearchInput');
+  const query = searchInput ? String(searchInput.value || '').trim().toLowerCase() : '';
+
+  const allEntries = Array.from(byJid.values()).sort((a, b) =>
+    a.subject.localeCompare(b.subject, 'id', { sensitivity: 'base' })
+  );
+
+  const filtered = query
+    ? allEntries.filter(
+        (item) =>
+          item.subject.toLowerCase().includes(query) ||
+          item.jid.toLowerCase().includes(query)
+      )
+    : allEntries;
+
+  return { allEntries, filtered, selectedSet };
+}
+
+function renderWaWhitelistGroupsChecklist() {
+  const container = document.getElementById('waWhitelistGroupsChecklist');
+  const infoEl = document.getElementById('waWhitelistGroupsInfoText');
+  if (!container) return;
+
+  const { allEntries, filtered, selectedSet } = getFilteredWaWhitelistEntries();
+  updateWaWhitelistGroupsBadges();
+
+  if (infoEl) {
+    infoEl.textContent =
+      'Menampilkan ' +
+      filtered.length +
+      ' dari ' +
+      allEntries.length +
+      ' grup WhatsApp (' +
+      selectedSet.size +
+      ' dikecualikan/aktif).';
+  }
+
+  let nextHtml = '';
+  if (!allEntries.length) {
+    nextHtml =
+      '<div style="font-size:0.84rem;color:#64748b;padding:8px;">Belum ada grup WhatsApp ditemukan dari sesi WWebJS aktif. Klik <strong>Muat Ulang Daftar Grup WA</strong> atau tambahkan JID grup (<code>@g.us</code>) secara manual di atas.</div>';
+  } else if (!filtered.length) {
+    nextHtml =
+      '<div style="font-size:0.84rem;color:#64748b;padding:8px;">Tidak ada grup WhatsApp yang cocok dengan kata kunci pencarian.</div>';
+  } else {
+    nextHtml = filtered
+      .map((item) => {
+        const isChecked = selectedSet.has(item.jid);
+        const safeJid = escapeHtml(item.jid);
+        const safeSubject = escapeHtml(item.subject);
+        const rowBg = isChecked ? '#ecfdf5' : '#ffffff';
+        const rowBorder = isChecked ? '#6ee7b7' : '#cbd5e1';
+        return (
+          '<label style="display:flex;align-items:center;justify-content:space-between;gap:10px;padding:9px 12px;border-radius:8px;border:1px solid ' +
+          rowBorder +
+          ';background:' +
+          rowBg +
+          ';cursor:pointer;margin:0;">' +
+          '<span style="display:flex;align-items:center;gap:10px;min-width:0;flex:1;">' +
+          '<input type="checkbox" ' +
+          (isChecked ? 'checked ' : '') +
+          'data-jid="' +
+          safeJid +
+          '" onchange="toggleWaWhitelistGroup(this.dataset.jid, this.checked)" style="width:17px;height:17px;cursor:pointer;flex:0 0 auto;" />' +
+          '<span style="min-width:0;flex:1;">' +
+          '<strong style="display:block;font-size:0.88rem;color:#0f172a;word-break:break-word;">' +
+          safeSubject +
+          '</strong>' +
+          '<code style="font-size:0.75rem;color:#475569;word-break:break-all;">' +
+          safeJid +
+          '</code>' +
+          '</span>' +
+          '</span>' +
+          (isChecked
+            ? '<span class="sync-pill ok" style="flex:0 0 auto;">Aktif Panduan &amp; Laporan</span>'
+            : '<span class="sync-pill neutral" style="flex:0 0 auto;">Diabaikan</span>') +
+          '</label>'
+        );
+      })
+      .join('');
+  }
+
+  if (container.__lastWhitelistHtml !== nextHtml) {
+    container.__lastWhitelistHtml = nextHtml;
+    container.innerHTML = nextHtml;
+  }
+}
+
+function toggleWaWhitelistGroup(jid, checked) {
+  const cleanJid = String(jid || '').trim().toLowerCase();
+  if (!cleanJid) return;
+  const state = (window.AppState = window.AppState || {});
+  const nextSet = new Set(normalizeAllowedGroupsArray(state.allowedGroupsSelected || []));
+  if (checked) {
+    nextSet.add(cleanJid);
+  } else {
+    nextSet.delete(cleanJid);
+  }
+  state.allowedGroupsSelected = Array.from(nextSet);
+  state.allowedGroupsDirty = true;
+  renderWaWhitelistGroupsChecklist();
+  if (typeof window.renderFeatureSidebar === 'function') {
+    window.renderFeatureSidebar();
+  }
+}
+
+function toggleAllFilteredWaWhitelistGroups(checked) {
+  const state = (window.AppState = window.AppState || {});
+  const { filtered, selectedSet } = getFilteredWaWhitelistEntries();
+  if (!filtered.length) return;
+  for (const item of filtered) {
+    if (checked) {
+      selectedSet.add(item.jid);
+    } else {
+      selectedSet.delete(item.jid);
+    }
+  }
+  state.allowedGroupsSelected = Array.from(selectedSet);
+  state.allowedGroupsDirty = true;
+  renderWaWhitelistGroupsChecklist();
+  if (typeof window.renderFeatureSidebar === 'function') {
+    window.renderFeatureSidebar();
+  }
+}
+
+function addManualWaWhitelistGroup() {
+  const input = document.getElementById('waWhitelistManualJidInput');
+  const raw = input ? String(input.value || '').trim().toLowerCase() : '';
+  if (!raw) {
+    alert('Masukkan JID grup WhatsApp (contoh: 120363421730994663@g.us) terlebih dahulu.');
+    return;
+  }
+  const normalized = raw.endsWith('@g.us') ? raw : raw + '@g.us';
+  if (!/^[^@\s]+@g\.us$/.test(normalized)) {
+    alert('Format JID grup tidak valid. Gunakan format angka@g.us.');
+    return;
+  }
+  const state = (window.AppState = window.AppState || {});
+  const nextSet = new Set(normalizeAllowedGroupsArray(state.allowedGroupsSelected || []));
+  nextSet.add(normalized);
+  state.allowedGroupsSelected = Array.from(nextSet);
+  state.allowedGroupsDirty = true;
+  if (input) input.value = '';
+  renderWaWhitelistGroupsChecklist();
+  if (typeof window.renderFeatureSidebar === 'function') {
+    window.renderFeatureSidebar();
+  }
+}
+
+async function refreshWaWhitelistGroups() {
+  const btn = document.getElementById('btnRefreshWaWhitelistGroups');
+  const origText = btn ? btn.textContent : '🔄 Muat Ulang Daftar Grup WA';
+  if (btn) {
+    btn.disabled = true;
+    btn.textContent = '⏳ Memuat Grup WA...';
+  }
+  try {
+    await refreshWaGroups(false);
+    renderWaWhitelistGroupsChecklist();
+  } finally {
+    if (btn) {
+      btn.disabled = false;
+      btn.textContent = origText;
+    }
+  }
+}
+
+async function saveWaWhitelistGroups() {
+  const state = (window.AppState = window.AppState || {});
+  const botId = state.ACTIVE_BOT_ID || 'bot_utama';
+  const btn = document.getElementById('btnSaveWaWhitelistGroups');
+  const selectedGroups = normalizeAllowedGroupsArray(state.allowedGroupsSelected || []);
+
+  if (btn) btn.disabled = true;
+  try {
+    await apiFetch('/api/config', {
+      method: 'POST',
+      body: JSON.stringify({
+        bot_id: botId,
+        allowed_groups: selectedGroups
+      })
+    });
+    state.allowedGroupsSelected = selectedGroups;
+    state.allowedGroupsDirty = false;
+    if (state.latestBotConfig && typeof state.latestBotConfig === 'object') {
+      state.latestBotConfig.allowed_groups = selectedGroups;
+      state.latestBotConfig.wa_allowed_groups = selectedGroups;
+    }
+    updateWaWhitelistGroupsBadges();
+    renderWaWhitelistGroupsChecklist();
+    if (typeof window.renderFeatureSidebar === 'function') {
+      window.renderFeatureSidebar();
+    }
+    alert('Daftar Grup WhatsApp yang dikecualikan berhasil disimpan (' + selectedGroups.length + ' grup).');
+    if (typeof window.pollState === 'function') {
+      await window.pollState(true);
+    }
+  } catch (err) {
+    alert('Gagal menyimpan Grup WhatsApp yang dikecualikan: ' + err.message);
+  } finally {
+    if (btn) btn.disabled = false;
+  }
+}
+
+function syncWaExcludedGroupsCardVisibility() {
+  const active = typeof isGroupTabSelected === 'function' ? isGroupTabSelected() : false;
+  const tabGroups = document.getElementById('tab-groups');
+  const telegramCard = document.getElementById('telegramGroupCard');
+  const card = document.getElementById('waExcludedGroupsCard');
+
+  if (card) {
+    if (tabGroups) {
+      if (telegramCard && telegramCard.parentElement === tabGroups) {
+        if (telegramCard.nextSibling !== card) {
+          tabGroups.insertBefore(card, telegramCard.nextSibling);
+        }
+      } else if (card.parentElement !== tabGroups) {
+        tabGroups.appendChild(card);
+      }
+    }
+    card.classList.remove('hidden', 'gf-hidden-by-tab');
+    card.removeAttribute('hidden');
+    if (active) {
+      card.style.removeProperty('display');
+      card.style.removeProperty('pointer-events');
+      card.style.removeProperty('opacity');
+    } else {
+      card.style.setProperty('display', 'none', 'important');
+    }
+  }
+  updateWaWhitelistGroupsBadges();
+}
+
+(function wrapGroupHelpersForWaWhitelist() {
+  const origSyncTg = window.syncTelegramCardVisibility;
+  if (typeof origSyncTg === 'function' && !origSyncTg.__waWhitelistWrapped) {
+    const wrappedSync = function syncedTelegramAndWaWhitelistVisibility() {
+      const res = origSyncTg.apply(this, arguments);
+      syncWaExcludedGroupsCardVisibility();
+      return res;
+    };
+    wrappedSync.__waWhitelistWrapped = true;
+    window.syncTelegramCardVisibility = wrappedSync;
+  }
+
+  const origEnsureGroups = window.ensureWaGroupsLoaded;
+  if (typeof origEnsureGroups === 'function' && !origEnsureGroups.__waWhitelistWrapped) {
+    const wrappedEnsure = function ensureWaGroupsAndWhitelistChecklist() {
+      const res = origEnsureGroups.apply(this, arguments);
+      renderWaWhitelistGroupsChecklist();
+      return res;
+    };
+    wrappedEnsure.__waWhitelistWrapped = true;
+    window.ensureWaGroupsLoaded = wrappedEnsure;
+  }
+})();
+
+document.addEventListener('DOMContentLoaded', () => {
+  if (window.AppState?.latestBotConfig) {
+    populateWaWhitelistGroupsForm(window.AppState.latestBotConfig, true);
+  }
+  syncWaExcludedGroupsCardVisibility();
+  setTimeout(syncWaExcludedGroupsCardVisibility, 140);
+});
+
+Object.assign(window, {
+  normalizeAllowedGroupsArray,
+  updateWaWhitelistGroupsBadges,
+  populateWaWhitelistGroupsForm,
+  renderWaWhitelistGroupsChecklist,
+  toggleWaWhitelistGroup,
+  toggleAllFilteredWaWhitelistGroups,
+  addManualWaWhitelistGroup,
+  refreshWaWhitelistGroups,
+  saveWaWhitelistGroups,
+  syncWaExcludedGroupsCardVisibility
+});
+// === WA_EXCLUDED_GROUPS_WHITELIST_END ===

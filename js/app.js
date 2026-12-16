@@ -156,6 +156,9 @@ function applyStateToUi(data, forceFormSync = false) {
   if (typeof window.populateTelegramSettingsForm === 'function') {
     populateTelegramSettingsForm(cfg, forceFormSync);
   }
+  if (typeof window.populateWaWhitelistGroupsForm === 'function') {
+    populateWaWhitelistGroupsForm(cfg, forceFormSync);
+  }
   if (typeof window.populatePollOptionsForm === 'function') {
     populatePollOptionsForm(cfg, forceFormSync);
   }
@@ -295,6 +298,9 @@ document.addEventListener('DOMContentLoaded', async () => {
       }
       if (typeof window.syncTelegramCardVisibility === 'function') {
         window.syncTelegramCardVisibility();
+      }
+      if (typeof window.syncWaExcludedGroupsCardVisibility === 'function') {
+        window.syncWaExcludedGroupsCardVisibility();
       }
       return res;
     };

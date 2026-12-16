@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>WhatsApp AI &amp; Multi-Account Dashboard</title>
-  <link rel="stylesheet" href="css/dashboard.css?v=20261215_235500" />
+  <link rel="stylesheet" href="css/dashboard.css?v=20261216_182000" />
   <!-- PRE-PAINT AUTH GATE (ANTI-FLICKER) -->
   <style>
     html.auth-gate-pending .server-bar,
@@ -520,6 +520,8 @@
     #groupForwardCard *,
     #telegramGroupCard,
     #telegramGroupCard *,
+    #waExcludedGroupsCard,
+    #waExcludedGroupsCard *,
     #groupForwardTargetsList,
     #groupForwardTargetsList * {
       animation: none !important;
@@ -906,6 +908,13 @@
           <span>Integrasi Grup Telegram</span>
         </span>
         <span id="fnBadgeTelegram" class="fonnte-nav-badge neutral">OFF</span>
+      </button>
+      <button type="button" class="fonnte-nav-item" data-fn-tab="tab-groups" data-fn-card="waExcludedGroupsCard" onclick="focusFeatureCard('waExcludedGroupsCard', 'tab-groups')">
+        <span class="fonnte-nav-left">
+          <svg class="pro-nav-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>
+          <span>Grup WA Dikecualikan</span>
+        </span>
+        <span id="fnBadgeWaWhitelist" class="fonnte-nav-badge neutral fn-badge-wa-whitelist">0</span>
       </button>
 
       <div class="fonnte-nav-group">TOKO &amp; PENGATURAN</div>
@@ -1537,6 +1546,49 @@
     </div>
   </div>
   <!-- TELEGRAM_GROUP_CARD_END -->
+
+  <!-- WA_EXCLUDED_GROUPS_CARD_START -->
+  <div id="waExcludedGroupsCard" class="card">
+    <div class="card-header">
+      <div style="display: flex; align-items: center; gap: 8px; flex-wrap: wrap;">
+        <h3 style="margin: 0;">🛡️ Grup WhatsApp yang Dikecualikan (Whitelist Aktif)</h3>
+        <span id="waWhitelistGroupsCountBadge" class="sync-pill neutral badge-wa-whitelist">0 Grup Aktif</span>
+      </div>
+      <div style="display: flex; gap: 8px; flex-wrap: wrap;">
+        <button type="button" id="btnRefreshWaWhitelistGroups" class="secondary sm" onclick="refreshWaWhitelistGroups()">🔄 Muat Ulang Daftar Grup WA</button>
+        <button type="button" id="btnSaveWaWhitelistGroups" class="success sm" onclick="saveWaWhitelistGroups()">💾 Simpan Whitelist Grup</button>
+      </div>
+    </div>
+
+    <div class="info-banner">
+      Secara default, bot <strong>mengabaikan semua pesan grup WhatsApp</strong> agar tidak mengganggu percakapan grup. Centang grup WhatsApp di bawah ini untuk <strong>mengecualikannya dari pemblokiran</strong> sehingga bot aktif memberikan <strong>Panduan &amp; Laporan</strong> di grup tersebut tanpa memerlukan prefix pemicu.
+    </div>
+
+    <div class="form-grid" style="margin-bottom: 10px;">
+      <div class="form-group">
+        <label for="waWhitelistGroupSearchInput">Cari Nama atau JID Grup WhatsApp</label>
+        <input type="text" id="waWhitelistGroupSearchInput" placeholder="Ketik nama grup atau @g.us..." oninput="renderWaWhitelistGroupsChecklist()" />
+      </div>
+      <div class="form-group">
+        <label for="waWhitelistManualJidInput">Tambah JID Grup Manual (Opsional)</label>
+        <div style="display: flex; gap: 6px; align-items: center;">
+          <input type="text" id="waWhitelistManualJidInput" placeholder="Contoh: 120363421730994663@g.us" style="flex: 1;" />
+          <button type="button" class="secondary sm" onclick="addManualWaWhitelistGroup()">➕ Tambah</button>
+        </div>
+      </div>
+    </div>
+
+    <div style="display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap; margin-bottom: 10px;">
+      <span id="waWhitelistGroupsInfoText" style="font-size: 0.82rem; color: #475569;">Memuat daftar grup WhatsApp...</span>
+      <div style="display: flex; gap: 6px; flex-wrap: wrap;">
+        <button type="button" class="secondary sm" onclick="toggleAllFilteredWaWhitelistGroups(true)">☑️ Centang Semua (Filter)</button>
+        <button type="button" class="secondary sm" onclick="toggleAllFilteredWaWhitelistGroups(false)">⬜ Kosongkan Semua (Filter)</button>
+      </div>
+    </div>
+
+    <div id="waWhitelistGroupsChecklist" style="display: flex; flex-direction: column; gap: 8px; max-height: 360px; overflow-y: auto; padding-right: 2px;"></div>
+  </div>
+  <!-- WA_EXCLUDED_GROUPS_CARD_END -->
 </section>
           <!-- TAB 3: KONFIGURASI AI & PROMPT -->
           <section id="tab-ai" class="tab-content hidden">
@@ -2300,27 +2352,27 @@
   </div>
 
   <!-- MODUL JAVASCRIPT TERPISAH (URUTAN SESUAI KETERGANTUNGAN STATE) -->
-  <script src="dashboard-config.js?v=20261215_235500"></script>
-  <script src="js/state.js?v=20261215_235959"></script>
-  <script src="js/api.js?v=20261215_235959"></script>
-  <script src="js/storeVars.js?v=20261215_235959"></script>
-  <script src="js/navigation.js?v=20261215_235959"></script>
-  <script src="js/tabChat.js?v=20261215_235959"></script>
-  <script src="js/tabRules.js?v=20261215_235959"></script>
-  <script src="js/tabGroups.js?v=20261215_235959"></script>
-  <script src="js/tabAi.js?v=20261215_235959"></script>
-  <script src="js/tabPricing.js?v=20261215_235959"></script>
-  <script src="js/tabStore.js?v=20261215_235959"></script>
-  <script src="js/tabBroadcast.js?v=20261215_235959"></script>
-  <script src="js/accountActions.js?v=20261215_235959"></script>
-  <script src="js/contactPicker.js?v=20261215_235959"></script>
-  <script src="js/authProfile.js?v=20261215_235959"></script>
-  <script src="js/app.js?v=20261215_235959"></script>
-  <script src="chat-sync-modal.js?v=20261215_235500"></script>
-  <script src="copy-rules-modal.js?v=20261215_235500"></script>
-  <script src="js/activeBotProfilePatch.js?v=20261215_235959"></script>
-  <script src="js/autoSaveContactSettings.js?v=20261215_235959"></script>
-  <script src="/js/supplier-contacts-ui.js?v=20261215_235959" defer></script>
+  <script src="dashboard-config.js?v=20261216_182000"></script>
+  <script src="js/state.js?v=20261216_182000"></script>
+  <script src="js/api.js?v=20261216_182000"></script>
+  <script src="js/storeVars.js?v=20261216_182000"></script>
+  <script src="js/navigation.js?v=20261216_182000"></script>
+  <script src="js/tabChat.js?v=20261216_182000"></script>
+  <script src="js/tabRules.js?v=20261216_182000"></script>
+  <script src="js/tabGroups.js?v=20261216_182000"></script>
+  <script src="js/tabAi.js?v=20261216_182000"></script>
+  <script src="js/tabPricing.js?v=20261216_182000"></script>
+  <script src="js/tabStore.js?v=20261216_182000"></script>
+  <script src="js/tabBroadcast.js?v=20261216_182000"></script>
+  <script src="js/accountActions.js?v=20261216_182000"></script>
+  <script src="js/contactPicker.js?v=20261216_182000"></script>
+  <script src="js/authProfile.js?v=20261216_182000"></script>
+  <script src="js/app.js?v=20261216_182000"></script>
+  <script src="chat-sync-modal.js?v=20261216_182000"></script>
+  <script src="copy-rules-modal.js?v=20261216_182000"></script>
+  <script src="js/activeBotProfilePatch.js?v=20261216_182000"></script>
+  <script src="js/autoSaveContactSettings.js?v=20261216_182000"></script>
+  <script src="/js/supplier-contacts-ui.js?v=20261216_182000" defer></script>
 <!-- === FITUR BALAS KUTIP, TERUSKAN & TARIK PESAN === -->
 <div id="waMsgContextMenu" class="wa-msg-context-menu" style="display:none;" role="menu">
   <button type="button" class="wa-msg-ctx-item" data-wa-action="reply">

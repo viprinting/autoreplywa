@@ -72,7 +72,9 @@ function renderFeatureSidebar(activeTabId) {
     ],
     'tab-groups': [
       { label: '\u{1F916} Balasan Bot di Grup', target: 'groupReplySettingsCard', badge: cfg.allow_group_reply ? 'AKTIF' : 'OFF', badgeClass: cfg.allow_group_reply ? 'ok' : 'danger' },
-      { label: '\u{1F4E3} Teruskan Ke Grup', target: 'groupForwardCard', badge: `${groupCount}`, badgeClass: 'ok' }
+      { label: '\u{1F4E3} Teruskan Ke Grup', target: 'groupForwardCard', badge: `${groupCount}`, badgeClass: 'ok' },
+      { label: '\u2708\uFE0F Integrasi Grup Telegram', target: 'telegramGroupCard', badge: cfg.telegram_enabled ? 'ON' : 'OFF', badgeClass: cfg.telegram_enabled ? 'ok' : 'danger' },
+      { label: '\u{1F6E1}\uFE0F Grup WA Dikecualikan', target: 'waExcludedGroupsCard', badge: `${Array.isArray(state.allowedGroupsSelected) ? state.allowedGroupsSelected.length : (Array.isArray(cfg.allowed_groups) ? cfg.allowed_groups.length : 0)}`, badgeClass: ((Array.isArray(state.allowedGroupsSelected) ? state.allowedGroupsSelected.length : (Array.isArray(cfg.allowed_groups) ? cfg.allowed_groups.length : 0)) > 0) ? 'ok' : 'danger' }
     ],
     'tab-ai': [
       { label: '\u{1F916} Status & Model AI', target: 'aiConfigCard', badge: cfg.ai_enabled ? 'AKTIF' : 'OFF', badgeClass: cfg.ai_enabled ? 'ok' : 'danger' },
@@ -136,6 +138,8 @@ async function switchAccount(newBotId) {
   state.currentRules = [];
   state.waGroupsCache = [];
   state.groupForwardTargets = [];
+  state.allowedGroupsSelected = [];
+  state.allowedGroupsDirty = false;
   state.bcCampaignsCache = [];
   state.pricingProductsCache = [];
   state.pricingConfigCache = null;
@@ -644,6 +648,8 @@ Object.assign(window,{renderAccountSelector,focusFeatureCard,switchTab,renderFea
     'tab-ai:aiPromptCard': 'System Prompt & Knowledge Base',
     'tab-groups:groupReplySettingsCard': 'Pengaturan Bot & Forward Grup',
     'tab-groups:groupForwardCard': 'Teruskan Ke Grup',
+    'tab-groups:telegramGroupCard': 'Integrasi Grup Telegram',
+    'tab-groups:waExcludedGroupsCard': 'Grup WhatsApp yang Dikecualikan',
     'tab-store:storeProfileCard': 'Profil Toko & Pembayaran QRIS',
     'tab-store:storePricingCard': 'Penyesuaian Harga & Promo Katalog',
     'tab-store:offHoursCard': 'Jam Operasional & Luar Jam Kerja',
@@ -804,6 +810,13 @@ Object.assign(window,{renderAccountSelector,focusFeatureCard,switchTab,renderFea
     setTxt('fnBadgeBroadcast', bcCount);
 
     const badgeAi = document.getElementById('fnBadgeAi');
+    const wlCount = Array.isArray(state.allowedGroupsSelected)
+      ? state.allowedGroupsSelected.length
+      : (Array.isArray(cfg.allowed_groups) ? cfg.allowed_groups.length : 0);
+    document.querySelectorAll('#fnBadgeWaWhitelist, .fn-badge-wa-whitelist').forEach((badgeWl) => {
+      badgeWl.textContent = String(wlCount);
+      badgeWl.className = wlCount > 0 ? 'fonnte-nav-badge ok fn-badge-wa-whitelist' : 'fonnte-nav-badge neutral fn-badge-wa-whitelist';
+    });
     if (badgeAi) {
       badgeAi.textContent = aiOn ? 'ON' : 'OFF';
       badgeAi.className = aiOn ? 'fonnte-nav-badge ok' : 'fonnte-nav-badge neutral';
@@ -1139,6 +1152,12 @@ Object.assign(window,{renderAccountSelector,focusFeatureCard,switchTab,renderFea
         applyStrictTabSectionVisibility(rTab);
         const res = prevFocus.call(this, targetId, rTab, ...rest);
         strictSyncTabFeatureCards(targetId, rTab);
+        if (rTab === 'tab-groups' && targetId) {
+          const targetCard = document.getElementById(targetId);
+          if (targetCard) {
+            targetCard.scrollIntoView({ behavior: 'smooth', block: 'start' });
+          }
+        }
         if (typeof window.updateFonnteProUi === 'function') {
           window.updateFonnteProUi();
         }
