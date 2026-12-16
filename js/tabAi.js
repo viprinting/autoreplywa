@@ -134,6 +134,15 @@ function inferBusinessFieldFromConfig(cfg = {}) {
   return 'Percetakan & Digital Printing';
 }
 
+const SPECIAL_BOT_ROLE_OPTIONS = [
+  { value: 'panduan_laporan', label: 'Panduan & Laporan' }
+];
+
+function getSpecialBotRoleLabel(roleVal) {
+  const found = SPECIAL_BOT_ROLE_OPTIONS.find((item) => item.value === roleVal);
+  return found ? found.label : '';
+}
+
 function syncRoleOptionsForField(fieldVal, preserveRoleVal = '') {
   const roleEl = document.getElementById('botRoleNameInput');
   if (!roleEl || roleEl.tagName !== 'SELECT') return;
@@ -141,7 +150,8 @@ function syncRoleOptionsForField(fieldVal, preserveRoleVal = '') {
   const currentVal = String(preserveRoleVal || roleEl.value || '').trim();
   const presets = FIELD_ROLE_PRESETS[fieldVal] || FIELD_ROLE_PRESETS['Umum / Multi-Bidang'];
   const list = [...presets];
-  if (currentVal && currentVal !== '__custom__' && !list.includes(currentVal)) {
+  const isSpecialCurrent = SPECIAL_BOT_ROLE_OPTIONS.some((item) => item.value === currentVal);
+  if (currentVal && currentVal !== '__custom__' && !isSpecialCurrent && !list.includes(currentVal)) {
     list.unshift(currentVal);
   }
 
@@ -151,6 +161,12 @@ function syncRoleOptionsForField(fieldVal, preserveRoleVal = '') {
     opt.value = r;
     opt.textContent = r;
     roleEl.appendChild(opt);
+  }
+  for (const sp of SPECIAL_BOT_ROLE_OPTIONS) {
+    const spOpt = document.createElement('option');
+    spOpt.value = sp.value;
+    spOpt.textContent = sp.label;
+    roleEl.appendChild(spOpt);
   }
   const customOpt = document.createElement('option');
   customOpt.value = '__custom__';
@@ -224,7 +240,7 @@ function ensureBotRoleOption(roleVal) {
     if (!exists) {
       const opt = document.createElement('option');
       opt.value = clean;
-      opt.textContent = clean;
+      opt.textContent = getSpecialBotRoleLabel(clean) || clean;
       const customOpt = Array.from(el.options).find((o) => o.value === '__custom__');
       if (customOpt) el.insertBefore(opt, customOpt);
       else el.appendChild(opt);
@@ -870,6 +886,7 @@ window.insertAdminTaskMenuTemplate = insertAdminTaskMenuTemplate;
       '- Jam Operasional: Senin - Sabtu pukul 08.00 - 18.00 WITA'
     ].join('\n');
 
+    const isPanduanLaporan = cleanRole.toLowerCase() === 'panduan_laporan' || /\b(?:panduan|sop|laporan)\b/i.test(cleanRole);
     const isKasir = /kasir|pembayaran|keuangan|rekap/i.test(cleanRole);
     const isTeknis = /desain|produksi|mekanik|teknis|progres|pick-up|servis/i.test(cleanRole);
     const isSales = /sales|konsultan|marketing|katalog|grosir/i.test(cleanRole);
@@ -877,7 +894,17 @@ window.insertAdminTaskMenuTemplate = insertAdminTaskMenuTemplate;
     const isKomplain = /komplain|support|garansi|pelacakan/i.test(cleanRole);
 
     let angle;
-    if (isKasir) {
+    if (isPanduanLaporan) {
+      angle = {
+        persona: 'Kamu adalah Asisten Panduan & Laporan resmi untuk *{nama_toko}* (bidang ' + fp.domainLabel + ') yang akurat, terstruktur, jujur pada data, dan ringkas.',
+        focus: [
+          '- Bantu menjawab pertanyaan panduan pelayanan pelanggan & tata cara balas chat, syarat & ketentuan (S&K) produk, serta cara penggunaan aplikasi karyawan (Kasir, HRIS, Absensi, dan Orderflow) sesuai panduan resmi.',
+          '- Sajikan laporan ringkas dalam poin terstruktur yang jelas dan akurat berdasarkan data sistem tanpa basa-basi.',
+          '- Jika detail S&K atau langkah aplikasi yang ditanyakan belum tercantum dalam panduan resmi, nyatakan dengan jujur bahwa informasi tersebut belum ada di panduan dan arahkan ke *{nama_admin}* tanpa mengarang.'
+        ].join('\n'),
+        runtimeRole: '- FOKUS PANDUAN & LAPORAN: Patuhi panduan resmi operasional & S&K, terapkan aturan anti-halusinasi (jangan mengarang langkah/ketentuan yang tidak ada di panduan), dan format setiap laporan secara ringkas dan akurat.'
+      };
+    } else if (isKasir) {
       angle = {
         persona: 'Kamu adalah {peran_bot} dari *{nama_toko}* (bidang ' + fp.domainLabel + ') yang cekatan, teliti dalam berhitung, ramah, dan terstruktur.',
         focus: [
@@ -979,6 +1006,7 @@ window.insertAdminTaskMenuTemplate = insertAdminTaskMenuTemplate;
   }
 
   function isKnownDefaultValue(value) {
+  if (String(value || '').includes('- FOKUS PANDUAN & LAPORAN:')) return true;
     const trimmed = String(value || '').trim();
     if (!trimmed) return true;
     if (trimmed === SHARED_ADMIN_PROMPT.trim()) return true;
