@@ -314,6 +314,11 @@ function populateAiForm(cfg, force = false) {
     enabledEl.checked = Number(cfg.ai_enabled) === 1 || cfg.ai_enabled === true;
   }
 
+  const ignorePrivateEl = document.getElementById('ignorePrivateChatCheckbox');
+  if (ignorePrivateEl && (force || document.activeElement !== ignorePrivateEl)) {
+    ignorePrivateEl.checked = Number(cfg.ignore_private_chat) === 1 || cfg.ignore_private_chat === true;
+  }
+
   setSelectSafe('aiModeSelect', cfg.ai_mode, 'auto', {
     always: 'auto',
     smart: 'auto',
@@ -399,6 +404,7 @@ async function saveAiSettings() {
   const payload = {
     bot_id: botId,
     ai_enabled: document.getElementById('aiEnabledCheckbox')?.checked ? 1 : 0,
+    ignore_private_chat: document.getElementById('ignorePrivateChatCheckbox')?.checked ? 1 : 0,
     ai_mode: getVal('aiModeSelect') || 'auto',
     ai_model: getVal('aiModelInput').trim() || 'gemini-2.5-flash',
     gemini_api_key: getVal('geminiApiKeyInput').trim(),
@@ -508,6 +514,7 @@ function exportAiConfigJson() {
   const getVal = (id) => String(document.getElementById(id)?.value ?? '');
   const exportData = {
     ai_enabled: document.getElementById('aiEnabledCheckbox')?.checked ? 1 : 0,
+    ignore_private_chat: document.getElementById('ignorePrivateChatCheckbox')?.checked ? 1 : 0,
     ai_mode: getVal('aiModeSelect'),
     ai_model: getVal('aiModelInput').trim(),
     admin_assist_policy: getVal('adminAssistPolicySelect'),
