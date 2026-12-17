@@ -205,7 +205,7 @@ async function restartAccountSession(preferredEngine = '') {
   }
   if (statusEl) {
     statusEl.style.color = '#334155';
-    statusEl.textContent = 'Meminta QR baru... Sedang menyiapkan Chromium [3001|WWebJS], mohon tunggu...';
+    statusEl.textContent = 'Meminta QR baru... Sedang menyiapkan Chromium WhatsApp Web, mohon tunggu...';
   }
 
   startFastQrPolling(activeId, 35000);
@@ -315,37 +315,15 @@ async function logoutActiveAccount() {
 }
 
 function updateEngineControlBar() {
-  const activeId = window.AppState?.ACTIVE_BOT_ID || 'bot_utama';
-  const engine = typeof window.getAccountWaEngine === 'function' ? window.getAccountWaEngine(activeId) : 'wwebjs';
-  const isWwebjs = engine === 'wwebjs';
-
-  let bar = document.getElementById('waEngineQuickControlBar');
-  if (!bar) {
-    const anchor = document.getElementById('qrSection') || document.getElementById('statusText')?.parentElement;
-    if (!anchor || !anchor.parentNode) return;
-
-    bar = document.createElement('div');
-    bar.id = 'waEngineQuickControlBar';
-    bar.style.cssText =
-      'display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px;margin:10px 0;padding:8px 12px;border-radius:8px;border:1px solid #cbd5e1;background:#f8fafc;font-size:0.83rem;';
-    anchor.parentNode.insertBefore(bar, anchor);
-  }
-
-  const badgeHtml = `<span style="background:#dcfce7;color:#166534;border:1px solid #86efac;padding:2px 8px;border-radius:999px;font-weight:700;">[3001|WWebJS]</span>`;
-
-  bar.innerHTML =
-    `<div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">` +
-      `<span>Engine Akun <code>${activeId}</code>:</span>${badgeHtml}` +
-    `</div>` +
-    `<div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">` +
-      `<button type="button" class="primary sm" onclick="connectAccountWithWwebjs()">🔗 Tautkan WA [3001|WWebJS]</button>` +
-    `</div>`;
+  // Bar Engine [3001|WWebJS] & tombol Tautkan WA duplikat dihapus;
+  // Scan QR & Minta QR Baru ditangani langsung oleh #qrSection.
+  const bar = document.getElementById('waEngineQuickControlBar');
+  if (bar && bar.parentNode) bar.parentNode.removeChild(bar);
 }
 
 window.addEventListener('wa-engine-changed', updateEngineControlBar);
 document.addEventListener('DOMContentLoaded', () => {
   updateEngineControlBar();
-  setInterval(updateEngineControlBar, 2000);
 });
 
 window.handleMediaUpload = handleMediaUpload;

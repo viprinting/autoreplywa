@@ -875,7 +875,7 @@
           ? `<span style="background:#dbeafe;color:#1e40af;padding:2px 8px;border-radius:999px;font-size:0.72rem;font-weight:600;margin-left:6px;">⭐ Bot Utama Toko</span>`
           : `<span style="background:#f1f5f9;color:#475569;padding:2px 8px;border-radius:999px;font-size:0.72rem;margin-left:6px;">Akun WA Cabang</span>`;
         const actionBtn = isMain
-          ? `<button type="button" class="secondary sm" onclick="connectAccountWithWwebjs('${_esc(bid)}')">🔗 Tautkan [3001|WWebJS]</button>`
+          ? `<button type="button" class="secondary sm" onclick="connectAccountWithWwebjs('${_esc(bid)}')">🔗 Tautkan WA</button>`
           : `<button type="button" class="danger sm" onclick="unlinkBotFromCurrentUser('${_esc(bid)}')">🗑️ Lepas</button>`;
 
         return `
@@ -1643,7 +1643,7 @@
                 ${isCurrent ? '<span class="sync-pill ok" style="margin-left:6px;">Aktif Dipilih</span>' : ""}
               </div>
               <div style="display:flex;gap:6px;">
-                ${isCurrent ? `<button type="button" class="primary sm" onclick="connectAccountWithWwebjs('${bid}')">🔗 Tautkan [3001|WWebJS]</button>` : `<button type="button" class="secondary sm" onclick="switchAccount('${bid}')">Pilih Akun</button>`}
+                ${isCurrent ? `<button type="button" class="primary sm" onclick="connectAccountWithWwebjs('${bid}')">🔗 Tautkan WA</button>` : `<button type="button" class="secondary sm" onclick="switchAccount('${bid}')">Pilih Akun</button>`}
               </div>
             </div>
           `;

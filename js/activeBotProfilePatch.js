@@ -244,7 +244,7 @@
           `<div style="font-size:0.78rem;color:#64748b;">Status WA: ${status}</div></div>` +
           `<div style="display:flex;gap:6px;">` +
           (isCurrent
-            ? `<button type="button" class="primary sm" onclick="connectAccountWithWwebjs('${id}')">🔗 Tautkan [3001|WWebJS]</button>`
+            ? `<button type="button" class="primary sm" onclick="connectAccountWithWwebjs('${id}')">🔗 Tautkan WA</button>`
             : `<button type="button" class="secondary sm" onclick="switchAccount('${id}')">Pilih Akun</button>`) +
           `</div></div>`
         );
