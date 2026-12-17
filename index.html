@@ -1407,6 +1407,27 @@
       </div>
     </div>
 
+    <!-- TELEGRAM_DETECTED_GROUPS_START -->
+    <div id="telegramDetectedGroupsPanel" style="margin-top: 14px; padding: 12px; border: 1px solid #cbd5e1; border-radius: 10px; background: #f8fafc;">
+      <div style="display: flex; justify-content: space-between; align-items: flex-start; gap: 8px; flex-wrap: wrap; margin-bottom: 8px;">
+        <div>
+          <strong style="font-size: 0.9rem; color: #0f172a;">📋 Grup Telegram Terdeteksi</strong>
+          <span id="tgDetectedGroupsCountBadge" class="sync-pill neutral" style="margin-left: 6px;">0 Grup</span>
+          <div style="font-size: 0.77rem; color: #64748b; margin-top: 2px;">
+            Otomatis tercatat saat bot diundang ke grup atau menerima pesan di grup. Klik tombol di kanan grup untuk mengisi kolom Chat ID.
+          </div>
+        </div>
+        <button type="button" id="btnRefreshTgDetectedGroups" class="secondary sm" onclick="refreshDetectedTelegramGroups(true)">🔄 Segarkan Daftar</button>
+      </div>
+      <div id="tgDetectedGroupsList" style="display: flex; flex-direction: column; gap: 6px;">
+        <div style="font-size: 0.82rem; color: #64748b;">Belum ada daftar grup dimuat. Klik <strong>Segarkan Daftar</strong>.</div>
+      </div>
+      <div style="font-size: 0.75rem; color: #64748b; margin-top: 8px;">
+        💡 <em>Grup lama belum muncul?</em> Kirim 1 pesan singkat (mis. <code>/id</code>) di grup tersebut, atau keluarkan lalu undang ulang bot, lalu klik <strong>Segarkan Daftar</strong>.
+      </div>
+    </div>
+    <!-- TELEGRAM_DETECTED_GROUPS_END -->
+
     <div id="telegramTestFeedbackBox" class="info-banner hidden" style="margin-top: 8px; margin-bottom: 10px;"></div>
 
     <div style="display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap; margin-top: 12px;">
@@ -2240,7 +2261,7 @@
   <script src="js/navigation.js?v=20261217_195452"></script>
   <script src="js/tabChat.js?v=20261216_182000"></script>
   <script src="js/tabRules.js?v=20261216_182000"></script>
-  <script src="js/tabGroups.js?v=20261217_194934"></script>
+  <script src="js/tabGroups.js?v=20261218_013521"></script>
   <script src="js/tabAi.js?v=20261217_082110"></script>
   <script src="js/tabPricing.js?v=20261216_182000"></script>
   <script src="js/tabStore.js?v=20261217_194934"></script>

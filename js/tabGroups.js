@@ -437,6 +437,247 @@ Object.assign(window, {
   applyGroupTabSingleCardIsolation,
   syncTelegramCardVisibility
 });
+
+// === TELEGRAM_DETECTED_GROUPS_UI_START ===
+(function () {
+  let _tgDetectedGroupsCache = [];
+  let _tgDetectedGroupsBotId = '';
+  let _tgDetectedLastAutoFetchAt = 0;
+  let _tgDetectedLoading = false;
+
+  function escTgHtml(str) {
+    return String(str || '').replace(/[&<>"']/g, (ch) => ({
+      '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
+    }[ch]));
+  }
+
+  function getTgActiveBotId() {
+    return String(window.AppState?.ACTIVE_BOT_ID || 'bot_utama').trim() || 'bot_utama';
+  }
+
+  function bindDetectedListActions(listEl) {
+    if (!listEl || listEl.dataset.tgActionsBound === '1') return;
+    listEl.dataset.tgActionsBound = '1';
+    listEl.addEventListener('click', async (ev) => {
+      const btn = ev.target.closest('button[data-tg-action]');
+      if (!btn) return;
+      const action = btn.getAttribute('data-tg-action') || '';
+      const cid = btn.getAttribute('data-tg-chat-id') || '';
+      if (!/^-\d+$/.test(cid)) return;
+
+      if (action === 'use-main') {
+        const el = document.getElementById('telegramChatIdInput');
+        if (el) {
+          el.value = cid;
+          el.focus();
+        }
+        renderDetectedTelegramGroups(_tgDetectedGroupsCache);
+        if (typeof showTelegramFeedback === 'function') {
+          showTelegramFeedback('Chat ID Grup Utama diisi ke ' + cid + '. Klik "Simpan Pengaturan Telegram" untuk menyimpan.', false);
+        }
+      } else if (action === 'use-esc') {
+        const el = document.getElementById('telegramEscalationChatIdInput');
+        if (el) {
+          el.value = cid;
+          el.focus();
+        }
+        renderDetectedTelegramGroups(_tgDetectedGroupsCache);
+        if (typeof showTelegramFeedback === 'function') {
+          showTelegramFeedback('Chat ID Eskalasi diisi ke ' + cid + '. Klik "Simpan Pengaturan Telegram" untuk menyimpan.', false);
+        }
+      } else if (action === 'remove') {
+        const row = _tgDetectedGroupsCache.find((g) => String(g.chat_id) === cid);
+        const label = row && row.title ? row.title + ' (' + cid + ')' : cid;
+        if (!confirm('Hapus grup "' + label + '" dari daftar deteksi? (Tidak mengeluarkan bot dari grup Telegram.)')) return;
+        const botId = getTgActiveBotId();
+        try {
+          await apiFetch('/api/accounts/' + encodeURIComponent(botId) + '/telegram/groups/' + encodeURIComponent(cid), {
+            method: 'DELETE'
+          });
+          _tgDetectedGroupsCache = _tgDetectedGroupsCache.filter((g) => String(g.chat_id) !== cid);
+          renderDetectedTelegramGroups(_tgDetectedGroupsCache);
+        } catch (err) {
+          alert('Gagal menghapus grup dari daftar: ' + err.message);
+        }
+      }
+    });
+  }
+
+  function renderDetectedTelegramGroups(groups) {
+    _tgDetectedGroupsCache = Array.isArray(groups) ? groups : [];
+    const listEl = document.getElementById('tgDetectedGroupsList');
+    const badgeEl = document.getElementById('tgDetectedGroupsCountBadge');
+    if (badgeEl) {
+      badgeEl.textContent = _tgDetectedGroupsCache.length + ' Grup';
+      badgeEl.className = 'sync-pill ' + (_tgDetectedGroupsCache.length > 0 ? 'ok' : 'neutral');
+    }
+    if (!listEl) return;
+    bindDetectedListActions(listEl);
+
+    if (_tgDetectedGroupsCache.length === 0) {
+      listEl.innerHTML = '<div style="font-size:0.82rem;color:#64748b;">Belum ada grup terdeteksi untuk akun ini. Undang bot ke grup atau kirim 1 pesan (mis. <code>/id</code>) di grup lama, lalu klik <strong>Segarkan Daftar</strong>.</div>';
+      return;
+    }
+
+    const mainVal = String(document.getElementById('telegramChatIdInput')?.value || '').trim();
+    const escVal = String(document.getElementById('telegramEscalationChatIdInput')?.value || '').trim();
+
+    listEl.innerHTML = _tgDetectedGroupsCache.map((g) => {
+      const cid = String(g.chat_id || '').trim();
+      const title = escTgHtml(g.title || '(Tanpa Nama Grup)');
+      const ctype = String(g.chat_type || 'group').toLowerCase();
+      const typeLabel = ctype === 'supergroup' ? 'Supergroup' : (ctype === 'channel' ? 'Channel' : 'Grup');
+      const isMain = mainVal && cid === mainVal;
+      const isEsc = escVal && cid === escVal;
+      const isLeft = Number(g.is_active) === 0 || g.bot_status === 'left' || g.bot_status === 'kicked';
+
+      const badges = [
+        '<span style="font-size:0.7rem;background:#e2e8f0;color:#334155;padding:1px 6px;border-radius:999px;">' + typeLabel + '</span>'
+      ];
+      if (isMain) badges.push('<span style="font-size:0.7rem;background:#dcfce7;color:#166534;border:1px solid #86efac;padding:1px 6px;border-radius:999px;font-weight:700;">Grup Utama</span>');
+      if (isEsc) badges.push('<span style="font-size:0.7rem;background:#fef3c7;color:#92400e;border:1px solid #fcd34d;padding:1px 6px;border-radius:999px;font-weight:700;">Eskalasi</span>');
+      if (isLeft) badges.push('<span style="font-size:0.7rem;background:#fee2e2;color:#991b1b;border:1px solid #fca5a5;padding:1px 6px;border-radius:999px;">Bot Keluar</span>');
+
+      return (
+        '<div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;padding:8px 10px;border:1px solid #e2e8f0;border-radius:8px;background:#ffffff;">' +
+          '<div style="min-width:180px;">' +
+            '<div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">' +
+              '<strong style="font-size:0.86rem;color:#0f172a;">' + title + '</strong>' +
+              badges.join('') +
+            '</div>' +
+            '<div style="font-size:0.76rem;color:#64748b;margin-top:2px;">ID: <code>' + escTgHtml(cid) + '</code>' + (g.username ? ' · @' + escTgHtml(g.username) : '') + '</div>' +
+          '</div>' +
+          '<div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">' +
+            '<button type="button" class="' + (isMain ? 'success' : 'secondary') + ' sm" data-tg-action="use-main" data-tg-chat-id="' + escTgHtml(cid) + '">' + (isMain ? '✓ Utama' : 'Pakai: Utama') + '</button>' +
+            '<button type="button" class="' + (isEsc ? 'primary' : 'secondary') + ' sm" data-tg-action="use-esc" data-tg-chat-id="' + escTgHtml(cid) + '">' + (isEsc ? '✓ Eskalasi' : 'Pakai: Eskalasi') + '</button>' +
+            '<button type="button" class="secondary sm" data-tg-action="remove" data-tg-chat-id="' + escTgHtml(cid) + '" title="Hapus dari daftar deteksi">✕</button>' +
+          '</div>' +
+        '</div>'
+      );
+    }).join('');
+  }
+
+  async function refreshDetectedTelegramGroups(forceSync = false) {
+    if (_tgDetectedLoading && !forceSync) return;
+    const botId = getTgActiveBotId();
+    const btn = document.getElementById('btnRefreshTgDetectedGroups');
+    const listEl = document.getElementById('tgDetectedGroupsList');
+    _tgDetectedGroupsBotId = botId;
+    _tgDetectedLastAutoFetchAt = Date.now();
+    _tgDetectedLoading = true;
+    const origBtnText = btn ? btn.textContent : '';
+    if (btn && forceSync) {
+      btn.disabled = true;
+      btn.textContent = '⏳ Menyegarkan...';
+    }
+    try {
+      let res;
+      if (forceSync) {
+        const token = String(document.getElementById('telegramBotTokenInput')?.value || '').trim();
+        const mainId = String(document.getElementById('telegramChatIdInput')?.value || '').trim();
+        const escId = String(document.getElementById('telegramEscalationChatIdInput')?.value || '').trim();
+        res = await apiFetch('/api/accounts/' + encodeURIComponent(botId) + '/telegram/groups/sync', {
+          method: 'POST',
+          timeoutMs: 25000,
+          body: JSON.stringify({
+            telegram_bot_token: token,
+            telegram_chat_id: mainId,
+            telegram_escalation_chat_id: escId
+          })
+        });
+      } else {
+        res = await apiFetch('/api/accounts/' + encodeURIComponent(botId) + '/telegram/groups', {
+          method: 'GET',
+          timeoutMs: 15000
+        });
+      }
+      renderDetectedTelegramGroups(res?.groups || []);
+      if (forceSync && typeof showTelegramFeedback === 'function') {
+        const n = Array.isArray(res?.groups) ? res.groups.length : 0;
+        const errCount = Array.isArray(res?.errors) ? res.errors.length : 0;
+        const msg = errCount > 0
+          ? 'Daftar diperbarui (' + n + ' grup). ' + errCount + ' grup gagal diambil info terbarunya (cek apakah bot masih berada di grup tersebut).'
+          : '✅ Daftar grup Telegram diperbarui (' + n + ' grup terdeteksi).';
+        showTelegramFeedback(msg, errCount > 0);
+      }
+    } catch (err) {
+      if (forceSync) {
+        if (typeof showTelegramFeedback === 'function') {
+          showTelegramFeedback('❌ Gagal menyegarkan daftar grup: ' + err.message, true);
+        }
+      } else if (listEl && _tgDetectedGroupsCache.length === 0) {
+        listEl.innerHTML = '<div style="font-size:0.82rem;color:#b91c1c;">Gagal memuat daftar grup: ' + escTgHtml(err.message) + '</div>';
+      }
+    } finally {
+      _tgDetectedLoading = false;
+      if (btn && forceSync) {
+        btn.disabled = false;
+        btn.textContent = origBtnText || '🔄 Segarkan Daftar';
+      }
+    }
+  }
+
+  function maybeAutoLoadDetectedTelegramGroups() {
+    const botId = getTgActiveBotId();
+    const card = document.getElementById('telegramGroupCard');
+    if (!card || card.classList.contains('hidden') || card.style.display === 'none') return;
+    const now = Date.now();
+    if (botId !== _tgDetectedGroupsBotId || now - _tgDetectedLastAutoFetchAt > 30000) {
+      refreshDetectedTelegramGroups(false);
+    }
+  }
+
+  const origPopulate = window.populateTelegramSettingsForm;
+  if (typeof origPopulate === 'function' && !origPopulate.__tgGroupsWrapped) {
+    const w = function wrappedPopulateTelegramForGroups(cfg, force) {
+      const r = origPopulate.apply(this, arguments);
+      const curBot = getTgActiveBotId();
+      if (curBot !== _tgDetectedGroupsBotId) {
+        maybeAutoLoadDetectedTelegramGroups();
+      } else {
+        renderDetectedTelegramGroups(_tgDetectedGroupsCache);
+      }
+      return r;
+    };
+    w.__tgGroupsWrapped = true;
+    window.populateTelegramSettingsForm = w;
+  }
+
+  const origSyncVis = window.syncTelegramCardVisibility;
+  if (typeof origSyncVis === 'function' && !origSyncVis.__tgGroupsWrapped) {
+    const w = function wrappedSyncTelegramVisForGroups() {
+      const r = origSyncVis.apply(this, arguments);
+      maybeAutoLoadDetectedTelegramGroups();
+      return r;
+    };
+    w.__tgGroupsWrapped = true;
+    window.syncTelegramCardVisibility = w;
+  }
+
+  const origSave = window.saveTelegramSettings;
+  if (typeof origSave === 'function' && !origSave.__tgGroupsWrapped) {
+    const w = async function wrappedSaveTelegramForGroups() {
+      const r = await origSave.apply(this, arguments);
+      renderDetectedTelegramGroups(_tgDetectedGroupsCache);
+      return r;
+    };
+    w.__tgGroupsWrapped = true;
+    window.saveTelegramSettings = w;
+  }
+
+  document.addEventListener('DOMContentLoaded', () => {
+    const mainEl = document.getElementById('telegramChatIdInput');
+    const escEl = document.getElementById('telegramEscalationChatIdInput');
+    if (mainEl) mainEl.addEventListener('input', () => renderDetectedTelegramGroups(_tgDetectedGroupsCache));
+    if (escEl) escEl.addEventListener('input', () => renderDetectedTelegramGroups(_tgDetectedGroupsCache));
+    setTimeout(maybeAutoLoadDetectedTelegramGroups, 300);
+  });
+
+  window.refreshDetectedTelegramGroups = refreshDetectedTelegramGroups;
+  window.renderDetectedTelegramGroups = renderDetectedTelegramGroups;
+})();
+// === TELEGRAM_DETECTED_GROUPS_UI_END ===
+
 // === TELEGRAM_GROUP_INTEGRATION_END ===
 
 // === WA_EXCLUDED_GROUPS_WHITELIST_START ===
