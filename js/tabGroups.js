@@ -192,7 +192,7 @@ function populateTelegramSettingsForm(cfg, force = false) {
     enabledEl.checked = Number(cfg.telegram_enabled) === 1 || cfg.telegram_enabled === true;
   }
   if (replaceEl) {
-    replaceEl.checked = Number(cfg.telegram_replace_wa_group) === 1 || cfg.telegram_replace_wa_group === true;
+    if (replaceEl) replaceEl.checked = true;
   }
   if (tokenEl && cfg.telegram_bot_token !== undefined) {
     tokenEl.value = String(cfg.telegram_bot_token || '');
@@ -322,7 +322,7 @@ async function testTelegramSend() {
       body: JSON.stringify({
         bot_id: botId,
         telegram_enabled: enabledEl && enabledEl.checked ? 1 : 0,
-        telegram_replace_wa_group: replaceEl && replaceEl.checked ? 1 : 0,
+        telegram_replace_wa_group: 1,
         telegram_bot_token: telegramBotToken,
         telegram_chat_id: telegramChatId,
         telegram_admin_ids: telegramAdminIds,
