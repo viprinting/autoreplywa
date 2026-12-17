@@ -1128,7 +1128,7 @@
     <div id="accountIntegrationSettingsCard" class="card" style="margin-top: 14px;">
       <div class="card-header">
         <div>
-          <h3 style="margin: 0;">⚙️ Konfigurasi Bot Telegram &amp; Database Supabase (Per Akun Toko)</h3>
+          <h3 style="margin: 0;">⚙️ Konfigurasi Bot Telegram (Per Akun Toko)</h3>
           <div style="font-size: 0.79rem; color: #64748b; margin-top: 2px;">
             Pengaturan terisolasi khusus untuk akun <strong id="accIntegrationBotLabel">bot_utama</strong>. Berlaku untuk mode WhatsApp maupun Khusus Telegram.
           </div>
@@ -1171,51 +1171,9 @@
         </div>
       </div>
 
-      <!-- Bagian B: Supabase Transaksi & Katalog -->
-      <div style="border: 1px solid #e2e8f0; border-radius: 10px; padding: 12px; background: #f8fafc; margin-bottom: 12px;">
-        <div style="margin-bottom: 8px;">
-          <strong style="font-size: 0.92rem; color: #0f172a;">🗄️ B. Supabase Transaksi &amp; Katalog Produk</strong>
-          <div style="font-size: 0.78rem; color: #64748b;">Digunakan untuk cek mutasi transfer, katalog harga produk, dan rekap penjualan cabang ini.</div>
-        </div>
-        <div class="form-grid">
-          <div class="form-group">
-            <label for="accSbTransUrlInput">Supabase URL Transaksi</label>
-            <input type="url" id="accSbTransUrlInput" placeholder="https://xxxx-transaksi.supabase.co" />
-          </div>
-          <div class="form-group">
-            <label for="accSbTransKeyInput">Supabase Anon / Service Key Transaksi</label>
-            <div style="display: flex; gap: 6px; align-items: center;">
-              <input type="password" id="accSbTransKeyInput" placeholder="eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9..." autocomplete="off" style="flex: 1;" />
-              <button type="button" class="secondary sm" onclick="const el=document.getElementById('accSbTransKeyInput'); if(el) el.type = el.type === 'password' ? 'text' : 'password';" title="Tampilkan/Sembunyikan Key">👁️</button>
-            </div>
-          </div>
-        </div>
-      </div>
-
-      <!-- Bagian C: Supabase HRD / HRIS -->
-      <div style="border: 1px solid #e2e8f0; border-radius: 10px; padding: 12px; background: #f8fafc; margin-bottom: 12px;">
-        <div style="margin-bottom: 8px;">
-          <strong style="font-size: 0.92rem; color: #0f172a;">👥 C. Supabase HRD / HRIS Karyawan</strong>
-          <div style="font-size: 0.78rem; color: #64748b;">Digunakan untuk absensi, jadwal shift, slip gaji, dan evaluasi tugas harian cabang ini.</div>
-        </div>
-        <div class="form-grid">
-          <div class="form-group">
-            <label for="accSbHrdUrlInput">Supabase URL HRD</label>
-            <input type="url" id="accSbHrdUrlInput" placeholder="https://xxxx-hrd.supabase.co" />
-          </div>
-          <div class="form-group">
-            <label for="accSbHrdKeyInput">Supabase Anon / Service Key HRD</label>
-            <div style="display: flex; gap: 6px; align-items: center;">
-              <input type="password" id="accSbHrdKeyInput" placeholder="eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9..." autocomplete="off" style="flex: 1;" />
-              <button type="button" class="secondary sm" onclick="const el=document.getElementById('accSbHrdKeyInput'); if(el) el.type = el.type === 'password' ? 'text' : 'password';" title="Tampilkan/Sembunyikan Key">👁️</button>
-            </div>
-          </div>
-        </div>
-      </div>
-
       <div style="display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap;">
         <span style="font-size: 0.78rem; color: #64748b;">💡 Perubahan tersimpan khusus pada akun toko yang sedang dipilih.</span>
-        <button type="button" id="btnSaveAccountIntegrations" class="success" onclick="saveAccountIntegrationSettings()">💾 Simpan Pengaturan Telegram &amp; Supabase</button>
+        <button type="button" id="btnSaveAccountIntegrations" class="success" onclick="saveAccountIntegrationSettings()">💾 Simpan Pengaturan Telegram</button>
       </div>
     </div>
             </div>
@@ -2326,7 +2284,7 @@
   <script src="js/tabPricing.js?v=20261216_182000"></script>
   <script src="js/tabStore.js?v=20261216_182000"></script>
   <script src="js/tabBroadcast.js?v=20261216_182000"></script>
-  <script src="js/accountActions.js?v=20261216_182000"></script>
+  <script src="js/accountActions.js?v=20261217_192719"></script>
   <script src="js/contactPicker.js?v=20261216_182000"></script>
   <script src="js/authProfile.js?v=20261216_182000"></script>
   <script src="js/app.js?v=20261217_182950"></script>

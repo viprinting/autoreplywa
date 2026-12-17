@@ -615,10 +615,6 @@ function populateAccountIntegrationSettingsForm(cfg, force = false) {
   const tgAdminEl = document.getElementById('accTgAdminChatIdInput');
   const tgEscEl = document.getElementById('accTgEscalationChatIdInput');
 
-  const sbTransUrlEl = document.getElementById('accSbTransUrlInput');
-  const sbTransKeyEl = document.getElementById('accSbTransKeyInput');
-  const sbHrdUrlEl = document.getElementById('accSbHrdUrlInput');
-  const sbHrdKeyEl = document.getElementById('accSbHrdKeyInput');
 
   if (tgEnabledEl) {
     tgEnabledEl.checked =
@@ -635,32 +631,7 @@ function populateAccountIntegrationSettingsForm(cfg, force = false) {
     tgEscEl.value = String(safeCfg.telegram_escalation_chat_id ?? safeCfg.tg_escalation_chat_id ?? safeCfg.telegram_admin_ids ?? '');
   }
 
-  if (sbTransUrlEl) {
-    sbTransUrlEl.value = String(safeCfg.supabase_url ?? safeCfg.sb_transaksi_url ?? '');
-  }
-  if (sbTransKeyEl) {
-    sbTransKeyEl.value = String(
-      safeCfg.supabase_service_role_key ||
-      safeCfg.supabase_anon_key ||
-      safeCfg.supabase_key ||
-      safeCfg.sb_transaksi_key ||
-      ''
-    );
-  }
 
-  if (sbHrdUrlEl) {
-    sbHrdUrlEl.value = String(safeCfg.hris_supabase_url ?? safeCfg.hrd_supabase_url ?? safeCfg.supabase_hrd_url ?? safeCfg.sb_hrd_url ?? '');
-  }
-  if (sbHrdKeyEl) {
-    sbHrdKeyEl.value = String(
-      safeCfg.hris_supabase_anon_key ||
-      safeCfg.hrd_supabase_service_role_key ||
-      safeCfg.hrd_supabase_anon_key ||
-      safeCfg.supabase_hrd_key ||
-      safeCfg.sb_hrd_key ||
-      ''
-    );
-  }
 }
 
 async function saveAccountIntegrationSettings() {
@@ -672,10 +643,6 @@ async function saveAccountIntegrationSettings() {
   const tgAdminChatId = String(document.getElementById('accTgAdminChatIdInput')?.value || '').trim();
   const tgEscalationChatId = String(document.getElementById('accTgEscalationChatIdInput')?.value || '').trim();
 
-  const sbTransUrl = String(document.getElementById('accSbTransUrlInput')?.value || '').trim();
-  const sbTransKey = String(document.getElementById('accSbTransKeyInput')?.value || '').trim();
-  const sbHrdUrl = String(document.getElementById('accSbHrdUrlInput')?.value || '').trim();
-  const sbHrdKey = String(document.getElementById('accSbHrdKeyInput')?.value || '').trim();
 
   const payload = {
     bot_id: activeId,
@@ -683,17 +650,7 @@ async function saveAccountIntegrationSettings() {
     telegram_bot_token: tgToken,
     telegram_chat_id: tgAdminChatId,
     telegram_admin_chat_id: tgAdminChatId,
-    telegram_escalation_chat_id: tgEscalationChatId,
-    supabase_url: sbTransUrl,
-    supabase_anon_key: sbTransKey,
-    supabase_service_role_key: sbTransKey,
-    hris_supabase_url: sbHrdUrl,
-    hris_supabase_anon_key: sbHrdKey,
-    hrd_supabase_url: sbHrdUrl,
-    supabase_hrd_url: sbHrdUrl,
-    hrd_supabase_anon_key: sbHrdKey,
-    hrd_supabase_service_role_key: sbHrdKey,
-    supabase_hrd_key: sbHrdKey
+    telegram_escalation_chat_id: tgEscalationChatId
   };
 
   if (btn) {
@@ -718,9 +675,6 @@ async function saveAccountIntegrationSettings() {
     if (window.AppState) {
       window.AppState.activeBotSupabaseConfig = {
         bot_id: activeId,
-        supabase_url: sbTransUrl,
-        supabase_anon_key: sbTransKey,
-        supabase_service_role_key: sbTransKey,
         fetchedAt: Date.now()
       };
     }
@@ -734,7 +688,7 @@ async function saveAccountIntegrationSettings() {
   } finally {
     if (btn) {
       btn.disabled = false;
-      btn.textContent = '💾 Simpan Pengaturan Telegram & Supabase';
+      btn.textContent = '💾 Simpan Pengaturan Telegram';
     }
   }
 }
