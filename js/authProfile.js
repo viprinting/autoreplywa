@@ -1,3 +1,15 @@
+window.__isWaBotConnected = window.__isWaBotConnected || function (botId) {
+  var id = String(botId || '').trim();
+  if (!id) return false;
+  var list = Array.isArray(window.AppState && window.AppState.accountsCache)
+    ? window.AppState.accountsCache
+    : [];
+  var acc = list.find(function (a) {
+    return String((a && (a.id || a.bot_id)) || '').trim() === id;
+  });
+  var st = String((acc && acc.status) || '').toLowerCase().trim();
+  return st === 'connected' || st === 'open' || st === 'ready';
+};
 // ============================================================================
 // HOSTED AUTH (SIGN UP / LOGIN), CTRL+F MASTER VIEW & BOT UTAMA PER TOKO
 // ============================================================================
@@ -867,7 +879,7 @@
         const isMain = bid === mainBotId;
         const acc = accounts.find((a) => a.id === bid);
         const engine = (typeof window.getAccountWaEngine === 'function' ? window.getAccountWaEngine(bid) : 'wwebjs');
-        const engineTag = engine === 'telegram_only' ? '[Telegram Only]' : '[3001|WWebJS]';
+        const engineTag = engine === 'telegram_only' ? '[Telegram Only]' : '';
         const statusText = acc
           ? `${acc.name || acc.account_name || bid} • ${acc.status || 'terdaftar'} • ${engineTag}`
           : `Bot Utama Toko • ${engineTag}`;
@@ -875,7 +887,7 @@
           ? `<span style="background:#dbeafe;color:#1e40af;padding:2px 8px;border-radius:999px;font-size:0.72rem;font-weight:600;margin-left:6px;">⭐ Bot Utama Toko</span>`
           : `<span style="background:#f1f5f9;color:#475569;padding:2px 8px;border-radius:999px;font-size:0.72rem;margin-left:6px;">Akun WA Cabang</span>`;
         const actionBtn = isMain
-          ? `<button type="button" class="secondary sm" onclick="connectAccountWithWwebjs('${_esc(bid)}')">🔗 Tautkan WA</button>`
+          ? (window.__isWaBotConnected(bid) ? '' : `<button type="button" class="secondary sm" onclick="connectAccountWithWwebjs('${_esc(bid)}')">🔄 Scan QR Ulang</button>`)
           : `<button type="button" class="danger sm" onclick="unlinkBotFromCurrentUser('${_esc(bid)}')">🗑️ Lepas</button>`;
 
         return `
@@ -1634,7 +1646,7 @@
           const bName = accObj ? (accObj.name || accObj.account_name || bid) : bid;
           const isCurrent = bid === activeBotId;
           const eng = typeof window.getAccountWaEngine === "function" ? window.getAccountWaEngine(bid) : "wwebjs";
-          const engTag = eng === "telegram_only" ? "[Telegram Only]" : "[3001|WWebJS]";
+          const engTag = eng === "telegram_only" ? "[Telegram Only]" : "";
           return `
             <div style="display:flex;justify-content:space-between;align-items:center;padding:8px 10px;border:1px solid ${isCurrent ? "#2563eb" : "#e2e8f0"};border-radius:8px;margin-bottom:6px;background:${isCurrent ? "#eff6ff" : "#fff"};">
               <div>
@@ -1643,7 +1655,7 @@
                 ${isCurrent ? '<span class="sync-pill ok" style="margin-left:6px;">Aktif Dipilih</span>' : ""}
               </div>
               <div style="display:flex;gap:6px;">
-                ${isCurrent ? `<button type="button" class="primary sm" onclick="connectAccountWithWwebjs('${bid}')">🔗 Tautkan WA</button>` : `<button type="button" class="secondary sm" onclick="switchAccount('${bid}')">Pilih Akun</button>`}
+                ${isCurrent ? (window.__isWaBotConnected(bid) ? '' : `<button type="button" class="primary sm" onclick="connectAccountWithWwebjs('${bid}')">🔄 Scan QR Ulang</button>`) : `<button type="button" class="secondary sm" onclick="switchAccount('${bid}')">Pilih Akun</button>`}
               </div>
             </div>
           `;
