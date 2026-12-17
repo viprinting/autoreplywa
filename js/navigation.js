@@ -16,7 +16,7 @@ function renderAccountSelector(accounts,currentCfg){
   const btnDelete=document.getElementById('btnDeleteAccount');if(btnDelete)btnDelete.classList.toggle('hidden',state.ACTIVE_BOT_ID==='bot_utama');
 }
 function focusFeatureCard(targetId){if(!targetId)return;const el=document.getElementById(targetId);if(!el)return;el.classList.remove('hidden');el.scrollIntoView({behavior:'smooth',block:'start'});el.style.transition='box-shadow 0.25s ease';const prev=el.style.boxShadow;el.style.boxShadow='0 0 0 2px #38bdf8';setTimeout(()=>{el.style.boxShadow=prev||'';},900);}
-function switchTab(tabId){const validTab=document.getElementById(tabId)?tabId:'tab-chat';document.querySelectorAll('.tab-btn').forEach(b=>{const m=b.dataset.tab===validTab;b.classList.toggle('active',m);b.setAttribute('aria-selected',m?'true':'false');});document.querySelectorAll('.tab-content').forEach(s=>{const m=s.id===validTab;s.classList.toggle('active',m);s.classList.toggle('hidden',!m);});try{localStorage.setItem(window.ACTIVE_TAB_KEY,validTab);}catch(_){}renderFeatureSidebar(validTab);refreshAllStoreLivePreviews();if(validTab==='tab-store'&&typeof window.renderPricingTab==='function')window.renderPricingTab();if(validTab==='tab-groups'){if(typeof window.ensureWaGroupsLoaded==='function')window.ensureWaGroupsLoaded();else{if(typeof window.populateWaGroupsSelect==='function')window.populateWaGroupsSelect();if(typeof window.renderGroupForwardTargets==='function')window.renderGroupForwardTargets();}}}
+function switchTab(tabId){const validTab=document.getElementById(tabId)?tabId:'tab-chat';document.querySelectorAll('.tab-btn').forEach(b=>{const m=b.dataset.tab===validTab;b.classList.toggle('active',m);b.setAttribute('aria-selected',m?'true':'false');});document.querySelectorAll('.tab-content').forEach(s=>{const m=s.id===validTab;s.classList.toggle('active',m);s.classList.toggle('hidden',!m);});try{localStorage.setItem(window.ACTIVE_TAB_KEY,validTab);}catch(_){}renderFeatureSidebar(validTab);refreshAllStoreLivePreviews();if(validTab==='tab-store'&&typeof window.renderPricingTab==='function')window.renderPricingTab();if(validTab==='tab-groups'){if(typeof window.ensureWaGroupsLoaded==='function')window.ensureWaGroupsLoaded();else{if(typeof window.populateWaGroupsSelect==='function')window.populateWaGroupsSelect();}}}
 function countUniqueChatContacts(rawLogs) {
   const logs = Array.isArray(rawLogs) ? rawLogs : [];
   const keys = new Set();
@@ -53,7 +53,6 @@ function renderFeatureSidebar(activeTabId) {
   const transferCount = Array.isArray(state.pendingTransfersCache)
     ? state.pendingTransfersCache.length
     : document.querySelectorAll('#heldTransfersList > .queue-item').length;
-  const groupCount = Array.isArray(state.groupForwardTargets) ? state.groupForwardTargets.length : 0;
   const hasOffHours = Boolean(String(cfg.off_hours_reply || '').trim());
 
   const sidebarMap = {
@@ -72,7 +71,6 @@ function renderFeatureSidebar(activeTabId) {
     ],
     'tab-groups': [
       { label: '\u{1F916} Balasan Bot di Grup', target: 'groupReplySettingsCard', badge: cfg.allow_group_reply ? 'AKTIF' : 'OFF', badgeClass: cfg.allow_group_reply ? 'ok' : 'danger' },
-      { label: '\u{1F4E3} Teruskan Ke Grup', target: 'groupForwardCard', badge: `${groupCount}`, badgeClass: 'ok' },
       { label: '\u2708\uFE0F Integrasi Grup Telegram', target: 'telegramGroupCard', badge: cfg.telegram_enabled ? 'ON' : 'OFF', badgeClass: cfg.telegram_enabled ? 'ok' : 'danger' },
       { label: '\u{1F6E1}\uFE0F Grup WA Dikecualikan', target: 'waExcludedGroupsCard', badge: `${Array.isArray(state.allowedGroupsSelected) ? state.allowedGroupsSelected.length : (Array.isArray(cfg.allowed_groups) ? cfg.allowed_groups.length : 0)}`, badgeClass: ((Array.isArray(state.allowedGroupsSelected) ? state.allowedGroupsSelected.length : (Array.isArray(cfg.allowed_groups) ? cfg.allowed_groups.length : 0)) > 0) ? 'ok' : 'danger' }
     ],
@@ -137,7 +135,6 @@ async function switchAccount(newBotId) {
   state.pendingTransfersCache = [];
   state.currentRules = [];
   state.waGroupsCache = [];
-  state.groupForwardTargets = [];
   state.allowedGroupsSelected = [];
   state.allowedGroupsDirty = false;
   state.bcCampaignsCache = [];
@@ -214,7 +211,7 @@ Object.assign(window,{renderAccountSelector,focusFeatureCard,switchTab,renderFea
       requestAnimationFrame(window.syncWaShellViewportHeight);
     }
   }
-}const pRender=window.renderFeatureSidebar,pSwitch=window.switchTab;window.focusFeatureCard=function(t,tab){const tEl=document.getElementById(t),rTab=tab||(tEl&&tEl.closest('.tab-content')?tEl.closest('.tab-content').id:'')||window.AppState?.ACTIVE_TAB||localStorage.getItem(window.ACTIVE_TAB_KEY);if(rTab&&rTab!=='tab-supplier'&&typeof window.deactivateSupplierTab==='function')window.deactivateSupplierTab();if(rTab&&(window.AppState?.ACTIVE_TAB!==rTab||document.getElementById(rTab)?.classList.contains('hidden'))){if(typeof window.switchTab==='function')window.switchTab(rTab);else if(pSwitch)pSwitch(rTab);}syncTabFeatureCards(t,rTab);if(t==='groupForwardCard'&&typeof window.ensureWaGroupsLoaded==='function')window.ensureWaGroupsLoaded();const tabEl=document.getElementById(rTab);if(tEl&&(tEl.getAttribute('data-feature-group')||rTab==='tab-account'))tEl.scrollIntoView({behavior:'smooth',block:'start'});else if(tabEl){const y=Math.max(0,tabEl.getBoundingClientRect().top+window.scrollY-72);if(window.scrollY>y+10)window.scrollTo({top:y,behavior:'smooth'});}};window.renderFeatureSidebar=function(tab){if(pRender)pRender.apply(this,arguments);syncTabFeatureCards(null,tab||window.AppState?.ACTIVE_TAB||localStorage.getItem(window.ACTIVE_TAB_KEY));};window.switchTab=function(tab){if(pSwitch)pSwitch.apply(this,arguments);syncTabFeatureCards(null,tab);};window.syncTabFeatureCards=syncTabFeatureCards;window.syncStoreFeatureCards=t=>syncTabFeatureCards(t,'tab-store');document.addEventListener('DOMContentLoaded',()=>syncTabFeatureCards(null,localStorage.getItem(window.ACTIVE_TAB_KEY)||'tab-chat'));})();
+}const pRender=window.renderFeatureSidebar,pSwitch=window.switchTab;window.focusFeatureCard=function(t,tab){const tEl=document.getElementById(t),rTab=tab||(tEl&&tEl.closest('.tab-content')?tEl.closest('.tab-content').id:'')||window.AppState?.ACTIVE_TAB||localStorage.getItem(window.ACTIVE_TAB_KEY);if(rTab&&rTab!=='tab-supplier'&&typeof window.deactivateSupplierTab==='function')window.deactivateSupplierTab();if(rTab&&(window.AppState?.ACTIVE_TAB!==rTab||document.getElementById(rTab)?.classList.contains('hidden'))){if(typeof window.switchTab==='function')window.switchTab(rTab);else if(pSwitch)pSwitch(rTab);}syncTabFeatureCards(t,rTab);const tabEl=document.getElementById(rTab);if(tEl&&(tEl.getAttribute('data-feature-group')||rTab==='tab-account'))tEl.scrollIntoView({behavior:'smooth',block:'start'});else if(tabEl){const y=Math.max(0,tabEl.getBoundingClientRect().top+window.scrollY-72);if(window.scrollY>y+10)window.scrollTo({top:y,behavior:'smooth'});}};window.renderFeatureSidebar=function(tab){if(pRender)pRender.apply(this,arguments);syncTabFeatureCards(null,tab||window.AppState?.ACTIVE_TAB||localStorage.getItem(window.ACTIVE_TAB_KEY));};window.switchTab=function(tab){if(pSwitch)pSwitch.apply(this,arguments);syncTabFeatureCards(null,tab);};window.syncTabFeatureCards=syncTabFeatureCards;window.syncStoreFeatureCards=t=>syncTabFeatureCards(t,'tab-store');document.addEventListener('DOMContentLoaded',()=>syncTabFeatureCards(null,localStorage.getItem(window.ACTIVE_TAB_KEY)||'tab-chat'));})();
 
 /* === MASTER_NAV_PROFILE_HOOK_V1 === */
 (function () {
@@ -647,7 +644,6 @@ Object.assign(window,{renderAccountSelector,focusFeatureCard,switchTab,renderFea
     'tab-ai:aiConfigCard': 'Konfigurasi Asisten AI',
     'tab-ai:aiPromptCard': 'System Prompt & Knowledge Base',
     'tab-groups:groupReplySettingsCard': 'Pengaturan Bot & Forward Grup',
-    'tab-groups:groupForwardCard': 'Teruskan Ke Grup',
     'tab-groups:telegramGroupCard': 'Integrasi Grup Telegram',
     'tab-groups:waExcludedGroupsCard': 'Grup WhatsApp yang Dikecualikan',
     'tab-store:storeProfileCard': 'Profil Toko & Pembayaran QRIS',
@@ -797,7 +793,6 @@ Object.assign(window,{renderAccountSelector,focusFeatureCard,switchTab,renderFea
       : 0;
     const transferCount = Array.isArray(state.pendingTransfersCache) ? state.pendingTransfersCache.length : 0;
     const rulesCount = Array.isArray(state.currentRules) ? state.currentRules.length : 0;
-    const groupsCount = Array.isArray(state.groupForwardTargets) ? state.groupForwardTargets.length : 0;
     const bcCount = Array.isArray(state.bcCampaignsCache) ? state.bcCampaignsCache.length : 0;
     const aiOn = Boolean(cfg.ai_enabled);
 
@@ -806,7 +801,7 @@ Object.assign(window,{renderAccountSelector,focusFeatureCard,switchTab,renderFea
     setTxt('fnBadgeQueue', queueCount);
     setTxt('fnBadgeTransfer', transferCount);
     setTxt('fnBadgeRules', rulesCount);
-    setTxt('fnBadgeGroups', groupsCount);
+    setTxt('fnBadgeGroups', Array.isArray(state.allowedGroupsSelected) ? state.allowedGroupsSelected.length : (Array.isArray(cfg.allowed_groups) ? cfg.allowed_groups.length : 0));
     setTxt('fnBadgeBroadcast', bcCount);
 
     const badgeAi = document.getElementById('fnBadgeAi');

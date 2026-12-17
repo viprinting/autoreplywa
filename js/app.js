@@ -125,19 +125,6 @@ function applyStateToUi(data, forceFormSync = false) {
     state.waGroupsCache = safeData.groups;
   }
 
-  try {
-    const rawTargets = cfg.group_forward_targets;
-    if (Array.isArray(rawTargets)) {
-      state.groupForwardTargets = rawTargets;
-    } else if (typeof rawTargets === 'string' && rawTargets.trim()) {
-      state.groupForwardTargets = JSON.parse(rawTargets);
-    } else {
-      state.groupForwardTargets = [];
-    }
-  } catch (_) {
-    state.groupForwardTargets = [];
-  }
-
   state.accountsCache = Array.isArray(safeData.accounts) ? safeData.accounts : [];
   renderAccountSelector(safeData.accounts, cfg);
   renderPerAccountLogoutBar(state.accountsCache, state.ACTIVE_BOT_ID);
@@ -152,7 +139,6 @@ function applyStateToUi(data, forceFormSync = false) {
     populateGroupSettingsForm(cfg, forceFormSync);
   }
   populateWaGroupsSelect();
-  renderGroupForwardTargets();
   if (typeof window.populateTelegramSettingsForm === 'function') {
     populateTelegramSettingsForm(cfg, forceFormSync);
   }

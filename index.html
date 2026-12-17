@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>WhatsApp AI &amp; Multi-Account Dashboard</title>
-  <link rel="stylesheet" href="css/dashboard.css?v=20261216_182000" />
+  <link rel="stylesheet" href="css/dashboard.css?v=20261217_183552" />
   <!-- PRE-PAINT AUTH GATE (ANTI-FLICKER) -->
   <style>
     html.auth-gate-pending .server-bar,
@@ -516,14 +516,10 @@
     #tab-groups *,
     #groupReplySettingsCard,
     #groupReplySettingsCard *,
-    #groupForwardCard,
-    #groupForwardCard *,
     #telegramGroupCard,
     #telegramGroupCard *,
     #waExcludedGroupsCard,
-    #waExcludedGroupsCard *,
-    #groupForwardTargetsList,
-    #groupForwardTargetsList * {
+    #waExcludedGroupsCard * {
       animation: none !important;
       transition: none !important;
     }
@@ -1449,49 +1445,6 @@
     </div>
   </div>
 
-  <div id="groupForwardCard" class="card">
-    <div class="card-header">
-      <h3>📣 Teruskan Ke Grup</h3>
-      <div style="display:flex;gap:8px;flex-wrap:wrap;">
-        <button type="button" class="secondary sm" onclick="refreshWaGroups()">🔄 Muat Daftar Grup</button>
-        <button type="button" class="secondary sm" onclick="sendGroupForwardCountReport()">📊 Kirim Laporan Sekarang</button>
-      </div>
-    </div>
-    <div class="info-banner">
-      Pilih grup WhatsApp tujuan untuk meneruskan notifikasi bukti transfer, nota pembelian/operasional, eskalasi admin, maupun laporan jumlah pesan.
-    </div>
-    <div class="form-grid">
-      <div class="form-group">
-        <label for="groupForwardSelect">Teruskan Ke Grup</label>
-        <select id="groupForwardSelect">
-          <option value="">-- Pilih Grup WhatsApp --</option>
-        </select>
-      </div>
-      <div class="form-group">
-        <label for="groupForwardTriggerInput">Kategori / Kata Kunci Pemicu</label>
-        <select id="groupForwardTriggerInput">
-          <option value="semua">Semua Notifikasi (Bukti Transfer, Nota &amp; Eskalasi Admin)</option>
-          <option value="bukti_transfer">Bukti Transfer &amp; Pembayaran Masuk</option>
-          <option value="nota_pembelian_operasional">Nota Pembelian &amp; Pengeluaran Operasional</option>
-          <option value="nota_pembelian">Nota Pembelian Barang / Stok</option>
-          <option value="nota_operasional">Nota Pengeluaran Operasional</option>
-          <option value="eskalasi_admin">Eskalasi Chat Pelanggan ke Admin (Takeover)</option>
-          <option value="pesanan">Pesanan &amp; Order Baru</option>
-          <option value="komplain">Komplain &amp; Kendala Pelanggan</option>
-        </select>
-      </div>
-    </div>
-    <div class="form-group" style="margin-top:4px;margin-bottom:12px;">
-      <label for="groupForwardManualJidInput">Atau Masukkan ID Grup Manual (opsional jika grup belum muncul di dropdown)</label>
-      <input type="text" id="groupForwardManualJidInput" placeholder="Contoh: 120363421730994663@g.us" />
-    </div>
-    <div style="display:flex;gap:8px;margin-bottom:14px;flex-wrap:wrap;">
-      <button type="button" class="secondary" onclick="addGroupForwardTarget()">➕ Tambah Target Grup</button>
-      <button type="button" class="success" onclick="saveGroupForwardTargets()">💾 Simpan Pengaturan Grup</button>
-    </div>
-    <div id="groupForwardTargetsList"></div>
-  </div>
-
   <!-- TELEGRAM_GROUP_CARD_START -->
   <div id="telegramGroupCard" class="card">
     <div class="card-header">
@@ -2365,13 +2318,13 @@
 
   <!-- MODUL JAVASCRIPT TERPISAH (URUTAN SESUAI KETERGANTUNGAN STATE) -->
   <script src="dashboard-config.js?v=20261216_182000"></script>
-  <script src="js/state.js?v=20261216_182000"></script>
+  <script src="js/state.js?v=20261217_182950"></script>
   <script src="js/api.js?v=20261216_182000"></script>
   <script src="js/storeVars.js?v=20261216_182000"></script>
-  <script src="js/navigation.js?v=20261216_182000"></script>
+  <script src="js/navigation.js?v=20261217_182950"></script>
   <script src="js/tabChat.js?v=20261216_182000"></script>
   <script src="js/tabRules.js?v=20261216_182000"></script>
-  <script src="js/tabGroups.js?v=20261216_182000"></script>
+  <script src="js/tabGroups.js?v=20261217_182950"></script>
   <script src="js/tabAi.js?v=20261217_082110"></script>
   <script src="js/tabPricing.js?v=20261216_182000"></script>
   <script src="js/tabStore.js?v=20261216_182000"></script>
@@ -2379,7 +2332,7 @@
   <script src="js/accountActions.js?v=20261216_182000"></script>
   <script src="js/contactPicker.js?v=20261216_182000"></script>
   <script src="js/authProfile.js?v=20261216_182000"></script>
-  <script src="js/app.js?v=20261216_182000"></script>
+  <script src="js/app.js?v=20261217_182950"></script>
   <script src="chat-sync-modal.js?v=20261216_182000"></script>
   <script src="copy-rules-modal.js?v=20261216_182000"></script>
   <script src="js/activeBotProfilePatch.js?v=20261216_182000"></script>

@@ -39,7 +39,6 @@ window.AppState = {
   pendingTransfersCache: [],
   currentRules: [],
   waGroupsCache: [],
-  groupForwardTargets: [],
   bcCampaignsCache: [],
   contactsCount: 0,
   waContactsCache: {},

@@ -4977,26 +4977,22 @@ html.wa-chat-view-active .wa-main-pane {
 }
 
 /* === GROUP_CARDS_ALWAYS_VISIBLE === */
-#tab-groups:not(.hidden) #groupReplySettingsCard,
-#tab-groups:not(.hidden) 
-
+#tab-groups:not(.hidden) #groupReplySettingsCard {
+  display: block;
+}
 /* === FIX_GROUP_TAB_ANTI_FLICKER_START === */
 #tab-groups,
 #tab-groups .card,
 #groupReplySettingsCard,
-#groupReplySettingsCard *,
-#groupForwardCard,
-#groupForwardCard *,
-#groupForwardTargetsList,
-#groupForwardTargetsList * {
+#groupReplySettingsCard * {
   animation: none !important;
   transition: none !important;
 }
 
 #tab-groups.active #groupReplySettingsCard,
-#tab-groups.active #groupForwardCard,
-#tab-groups:not(.hidden) #groupReplySettingsCard,
-#tab-groups:not(.hidden) 
+#tab-groups:not(.hidden) #groupReplySettingsCard {
+  display: block;
+}
 /* === FIX_GROUP_TAB_ANTI_FLICKER_END === */
 
 /* === FIX_SUPPLIER_TAB_ISOLATION_START === */
@@ -5022,8 +5018,7 @@ body.ui-mode-basic #tab-supplier {
   display: block !important;
 }
 
-#tab-groups.active:not(.hidden) > #groupReplySettingsCard,
-#tab-groups.active:not(.hidden) > #groupForwardCard {
+#tab-groups.active:not(.hidden) > #groupReplySettingsCard {
   display: block;
 }
 

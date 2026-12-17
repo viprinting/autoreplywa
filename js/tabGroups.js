@@ -1,26 +1,3 @@
-const GROUP_TRIGGER_LABELS = {
-  semua: 'Semua Notifikasi (Bukti Transfer, Nota & Eskalasi Admin)',
-  bukti_transfer: 'Bukti Transfer & Pembayaran Masuk',
-  nota_pembelian_operasional: 'Nota Pembelian & Pengeluaran Operasional',
-  nota_pembelian: 'Nota Pembelian Barang / Stok',
-  nota_operasional: 'Nota Pengeluaran Operasional',
-  eskalasi_admin: 'Eskalasi Chat Pelanggan ke Admin (Takeover)',
-  pesanan: 'Pesanan & Order Baru',
-  komplain: 'Komplain & Kendala Pelanggan'
-};
-
-function formatGroupTriggerBadge(k) {
-  const c = String(k || 'semua').trim().toLowerCase();
-  return GROUP_TRIGGER_LABELS[c] || c;
-}
-
-function getTargetTriggers(it) {
-  if (!it || typeof it !== 'object') return ['semua'];
-  if (Array.isArray(it.triggers) && it.triggers.length) return it.triggers;
-  if (typeof it.trigger === 'string' && it.trigger.trim()) return [it.trigger.trim()];
-  return ['semua'];
-}
-
 function populateGroupSettingsForm(cfg, force = false) {
   if (!cfg || typeof cfg !== 'object') return;
   const a = document.activeElement;
@@ -51,48 +28,14 @@ async function saveGroupReplySettings() {
   }
 }
 
-function getGroupSelectEls() {
-  const card = document.getElementById('groupForwardCard') || document.getElementById('tab-groups');
-  const sels = card ? Array.from(card.querySelectorAll('select')) : [];
-  return {
-    sel: document.getElementById('groupForwardSelect') || sels[0] || null,
-    trig: document.getElementById('groupForwardTriggerInput') || sels[1] || null,
-    manual: document.getElementById('groupForwardManualJidInput') || null
-  };
-}
-
 function populateWaGroupsSelect() {
   if (typeof renderWaWhitelistGroupsChecklist === 'function') {
     renderWaWhitelistGroupsChecklist();
-  }
-  const { sel } = getGroupSelectEls();
-  if (!sel) return;
-  if (document.activeElement === sel) return;
-  const cur = sel.value;
-  const gs = Array.isArray(window.AppState?.waGroupsCache) ? window.AppState.waGroupsCache : [];
-  const nextHtml =
-    '<option value="">-- Pilih Grup WhatsApp (' + gs.length + ' grup) --</option>' +
-    gs.map((g) => {
-      const jid = String(g.id || g.jid || g.group_jid || '').trim();
-      if (!jid) return '';
-      const sub = String(g.subject || g.name || g.group_name || jid).trim();
-      return '<option value="' + escapeHtml(jid) + '">' + escapeHtml(sub) + ' (' + escapeHtml(jid) + ')</option>';
-    }).join('');
-  if (sel.__lastOptionsHtml !== nextHtml) {
-    sel.__lastOptionsHtml = nextHtml;
-    sel.innerHTML = nextHtml;
-  }
-  if (cur && Array.from(sel.options).some((o) => o.value === cur) && sel.value !== cur) {
-    sel.value = cur;
   }
 }
 
 async function refreshWaGroups(silent = false) {
   const botId = window.AppState.ACTIVE_BOT_ID;
-  const { sel } = getGroupSelectEls();
-  if (sel && !(window.AppState.waGroupsCache || []).length) {
-    sel.innerHTML = '<option value="">Memuat daftar grup WhatsApp...</option>';
-  }
   try {
     let r;
     try {
@@ -119,171 +62,17 @@ async function refreshWaGroups(silent = false) {
 
 function ensureWaGroupsLoaded() {
   populateWaGroupsSelect();
-  renderGroupForwardTargets();
   if (!Array.isArray(window.AppState.waGroupsCache) || !window.AppState.waGroupsCache.length) {
     refreshWaGroups(true);
   }
 }
 
-function renderGroupForwardTargets() {
-  const c = document.getElementById('groupForwardTargetsList');
-  if (!c) return;
-  const t = Array.isArray(window.AppState?.groupForwardTargets) ? window.AppState.groupForwardTargets : [];
-  const nextHtml = !t.length
-    ? '<div style="font-size:0.85rem;color:#64748b;">Belum ada grup tujuan penerusan notifikasi.</div>'
-    : t.map((it, i) => {
-        const tr = getTargetTriggers(it)
-          .map((k) => '<span class="sync-pill ok">' + escapeHtml(formatGroupTriggerBadge(k)) + '</span>')
-          .join(' ');
-        const chk = it.enabled !== false ? 'checked' : '';
-        return '<div class="rule-item" style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;">' +
-          '<div><strong>' + escapeHtml(it.group_name || it.group_jid) + '</strong>' +
-          '<div style="font-size:0.78rem;color:#64748b;">ID: <code>' + escapeHtml(it.group_jid) + '</code></div>' +
-          '<div style="margin-top:6px;display:flex;gap:6px;flex-wrap:wrap;align-items:center;"><span style="font-size:0.78rem;color:#475569;">Pemicu:</span> ' + tr + '</div></div>' +
-          '<div style="display:flex;gap:8px;align-items:center;">' +
-          '<label class="switch-wrap"><input type="checkbox" ' + chk + ' onchange="toggleGroupForwardTargetEnabled(' + i + ',this.checked)" /><span>Aktif</span></label>' +
-          '<button type="button" class="danger sm" onclick="removeGroupForwardTarget(' + i + ')">🗑️ Hapus</button></div></div>';
-      }).join('');
-  if (c.__lastTargetsHtml !== nextHtml) {
-    c.__lastTargetsHtml = nextHtml;
-    c.innerHTML = nextHtml;
-  }
-}
-
-async function saveGroupForwardTargets(silent = false) {
-  try {
-    const list = Array.isArray(window.AppState?.groupForwardTargets) ? window.AppState.groupForwardTargets : [];
-    await apiFetch('/api/config', {
-      method: 'POST',
-      body: JSON.stringify({
-        bot_id: window.AppState.ACTIVE_BOT_ID,
-        group_forward_targets: list
-      })
-    });
-    if (!silent) alert('Target grup penerusan notifikasi berhasil disimpan.');
-    if (typeof window.pollState === 'function') await window.pollState(true);
-  } catch (e) {
-    alert('Gagal menyimpan pengaturan grup: ' + e.message);
-  }
-}
-
-async function addGroupForwardTarget(ev) {
-  if (ev && typeof ev.preventDefault === 'function') ev.preventDefault();
-  const { sel, trig, manual } = getGroupSelectEls();
-  let jid = sel ? String(sel.value || '').trim() : '';
-  const manualVal = manual ? String(manual.value || '').trim() : '';
-  if (!jid && manualVal) {
-    jid = manualVal.includes('@') ? manualVal : manualVal + '@g.us';
-  }
-  if (!jid) {
-    alert('Pilih grup WhatsApp tujuan dari daftar atau masukkan ID Grup (@g.us) terlebih dahulu.');
-    return;
-  }
-  const gObj = (window.AppState.waGroupsCache || []).find((g) => (g.id || g.jid || g.group_jid) === jid);
-  const rawOpt = sel && sel.selectedIndex >= 0 ? (sel.options[sel.selectedIndex]?.textContent || '') : '';
-  const parsedName = rawOpt.replace(/\s*\([^)]*@g\.us[^)]*\)\s*$/i, '').trim();
-  const nm = gObj?.subject || gObj?.name || gObj?.group_name || (sel && sel.value === jid && parsedName ? parsedName : jid);
-  const tr = String(trig ? trig.value : 'semua').trim() || 'semua';
-
-  if (!Array.isArray(window.AppState.groupForwardTargets)) window.AppState.groupForwardTargets = [];
-  const idx = window.AppState.groupForwardTargets.findIndex((x) => x.group_jid === jid);
-
-  if (idx >= 0) {
-    const existing = window.AppState.groupForwardTargets[idx];
-    let mergedTriggers;
-    if (tr === 'semua') {
-      mergedTriggers = ['semua'];
-    } else {
-      const prevList = getTargetTriggers(existing).filter((k) => k && k !== 'semua');
-      mergedTriggers = prevList.includes(tr) ? prevList : [...prevList, tr];
-    }
-    window.AppState.groupForwardTargets[idx] = {
-      ...existing,
-      group_jid: jid,
-      group_name: nm,
-      trigger: mergedTriggers[0],
-      triggers: mergedTriggers,
-      enabled: true
-    };
-  } else {
-    window.AppState.groupForwardTargets.push({
-      group_jid: jid,
-      group_name: nm,
-      trigger: tr,
-      triggers: [tr],
-      enabled: true
-    });
-  }
-
-  if (manual) manual.value = '';
-  renderGroupForwardTargets();
-  if (typeof window.renderFeatureSidebar === 'function') window.renderFeatureSidebar();
-  await saveGroupForwardTargets(false);
-}
-
-async function toggleGroupForwardTargetEnabled(index, enabled) {
-  const idx = Number(index);
-  const targets =
-    (typeof groupForwardTargets !== 'undefined' && Array.isArray(groupForwardTargets))
-      ? groupForwardTargets
-      : (window.AppState && Array.isArray(window.AppState.groupForwardTargets)
-          ? window.AppState.groupForwardTargets
-          : null);
-  if (targets && targets[idx]) {
-    targets[idx].enabled = enabled !== undefined ? Boolean(enabled) : !targets[idx].enabled;
-  }
-  if (window.AppState) {
-    window.AppState.groupTargetsLockUntil = Date.now() + 4000;
-  }
-  if (typeof renderGroupForwardTargetsList === 'function') {
-    renderGroupForwardTargetsList();
-  } else if (typeof renderGroupForwardTargets === 'function') {
-    renderGroupForwardTargets();
-  }
-  if (typeof window.renderFeatureSidebar === 'function') {
-    window.renderFeatureSidebar();
-  }
-  await saveGroupForwardTargets(true);
-}
-
-async function removeGroupForwardTarget(index) {
-  const idx = Number(index);
-  const targets =
-    (typeof groupForwardTargets !== 'undefined' && Array.isArray(groupForwardTargets))
-      ? groupForwardTargets
-      : (window.AppState && Array.isArray(window.AppState.groupForwardTargets)
-          ? window.AppState.groupForwardTargets
-          : null);
-  if (targets && idx >= 0 && idx < targets.length) {
-    targets.splice(idx, 1);
-  }
-  if (window.AppState) {
-    window.AppState.groupTargetsLockUntil = Date.now() + 4000;
-  }
-  if (typeof renderGroupForwardTargetsList === 'function') {
-    renderGroupForwardTargetsList();
-  } else if (typeof renderGroupForwardTargets === 'function') {
-    renderGroupForwardTargets();
-  }
-  if (typeof window.renderFeatureSidebar === 'function') {
-    window.renderFeatureSidebar();
-  }
-  await saveGroupForwardTargets(true);
-}
 Object.assign(window, {
   populateGroupSettingsForm,
   saveGroupReplySettings,
   populateWaGroupsSelect,
   refreshWaGroups,
-  ensureWaGroupsLoaded,
-  renderGroupForwardTargets,
-  addGroupForwardTarget,
-  addGroupTarget: addGroupForwardTarget,
-  toggleGroupForwardTargetEnabled,
-  removeGroupForwardTarget,
-  removeGroupTarget: removeGroupForwardTarget,
-  saveGroupForwardTargets,
-  saveGroupTargets: saveGroupForwardTargets
+  ensureWaGroupsLoaded
 });
 // === GROUP_TAB_STRICT_VISIBILITY_START ===
 function isGroupTabSelected() {
@@ -303,7 +92,6 @@ function syncGroupTabVisibility() {
   const active = isGroupTabSelected();
   const tabGroups = document.getElementById('tab-groups');
   const replyCard = document.getElementById('groupReplySettingsCard');
-  const forwardCard = document.getElementById('groupForwardCard');
 
   if (tabGroups) {
     tabGroups.classList.remove('gf-active-tab');
@@ -324,19 +112,6 @@ function syncGroupTabVisibility() {
     replyCard.classList.remove('hidden', 'gf-hidden-by-tab');
     replyCard.removeAttribute('hidden');
     replyCard.style.removeProperty('display');
-  }
-
-  if (forwardCard) {
-    if (tabGroups && forwardCard.parentElement !== tabGroups) {
-      if (replyCard && replyCard.parentElement === tabGroups && replyCard.nextSibling) {
-        tabGroups.insertBefore(forwardCard, replyCard.nextSibling);
-      } else {
-        tabGroups.appendChild(forwardCard);
-      }
-    }
-    forwardCard.classList.remove('hidden', 'gf-hidden-by-tab');
-    forwardCard.removeAttribute('hidden');
-    forwardCard.style.removeProperty('display');
   }
 }
 
@@ -364,7 +139,6 @@ function updateTelegramStatusBadge() {
   const replaceEl = document.getElementById('telegramReplaceWaGroupCheckbox');
   const badgeEl = document.getElementById('telegramStatusBadge');
   const navBadgeEl = document.getElementById('fnBadgeTelegram');
-  const forwardCard = document.getElementById('groupForwardCard');
 
   const isEnabled = Boolean(enabledEl && enabledEl.checked);
   const isReplacingWa = Boolean(replaceEl && replaceEl.checked);
@@ -385,27 +159,6 @@ function updateTelegramStatusBadge() {
   if (navBadgeEl) {
     navBadgeEl.className = isEnabled ? 'fonnte-nav-badge' : 'fonnte-nav-badge neutral';
     navBadgeEl.textContent = isEnabled ? 'ON' : 'OFF';
-  }
-
-  if (forwardCard) {
-    let notice = document.getElementById('telegramReplaceWaNotice');
-    if (isEnabled && isReplacingWa) {
-      if (!notice) {
-        notice = document.createElement('div');
-        notice.id = 'telegramReplaceWaNotice';
-        notice.className = 'info-banner';
-        notice.style.cssText = 'background:#eff6ff;border:1px solid #93c5fd;color:#1e40af;margin-bottom:12px;';
-        notice.innerHTML = '✈️ <strong>Mode Pengganti Grup WA Aktif:</strong> Seluruh forward notifikasi grup saat ini dialihkan ke <strong>Grup Telegram</strong> sesuai pengaturan di kartu <em>Integrasi Grup Telegram</em> di bawah.';
-        const headerEl = forwardCard.querySelector('.card-header');
-        if (headerEl && headerEl.nextSibling) {
-          forwardCard.insertBefore(notice, headerEl.nextSibling);
-        } else {
-          forwardCard.prepend(notice);
-        }
-      }
-    } else if (notice) {
-      notice.remove();
-    }
   }
 }
 
@@ -594,13 +347,13 @@ async function testTelegramSend() {
 function syncTelegramCardVisibility() {
   const active = typeof isGroupTabSelected === 'function' ? isGroupTabSelected() : false;
   const tabGroups = document.getElementById('tab-groups');
-  const forwardCard = document.getElementById('groupForwardCard');
+  const replyCard = document.getElementById('groupReplySettingsCard');
   const telegramCard = document.getElementById('telegramGroupCard');
 
   if (telegramCard) {
     if (tabGroups && telegramCard.parentElement !== tabGroups) {
-      if (forwardCard && forwardCard.parentElement === tabGroups && forwardCard.nextSibling) {
-        tabGroups.insertBefore(telegramCard, forwardCard.nextSibling);
+      if (replyCard && replyCard.parentElement === tabGroups && replyCard.nextSibling) {
+        tabGroups.insertBefore(telegramCard, replyCard.nextSibling);
       } else {
         tabGroups.appendChild(telegramCard);
       }
