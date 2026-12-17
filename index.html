@@ -729,7 +729,743 @@
       <!-- FORM SIGN UP -->
       <form id="authSignupForm" onsubmit="handleHostedSignup(event)">
         <div class="form-group">
+          <label for="signupPrintingNameInput">Nama Percetakan</label>
+          <input type="text" id="signupPrintingNameInput" placeholder="Contoh: Muflih Print" required />
+        </div>
+        <div class="form-group">
+          <label for="signupUsernameInput">Username (akan tampil di URL domain)</label>
+          <input type="text" id="signupUsernameInput" placeholder="Contoh: muflihprint (huruf kecil/angka)" required />
+        </div>
+        <div class="form-group">
+          <label for="signupPasswordInput">Password</label>
+          <input type="password" id="signupPasswordInput" placeholder="Minimal 6 karakter" required />
+        </div>
+        <div class="form-group">
+          <label for="signupConfirmPasswordInput">Konfirmasi Password</label>
+          <input type="password" id="signupConfirmPasswordInput" placeholder="Ulangi password" required />
+        </div>
+        <button type="submit" id="btnSubmitSignup" class="success" style="width: 100%; margin-top: 4px;">
+          🚀 Daftar &amp; Langsung Masuk
+        </button>
+      </form>
+
+      <!-- FORM LOGIN -->
+      <form id="authLoginForm" class="hidden" onsubmit="handleHostedLogin(event)">
+        <div class="form-group">
+          <label for="loginUsernameInput">Username</label>
+          <input type="text" id="loginUsernameInput" placeholder="Masukkan username percetakan" required />
+        </div>
+        <div class="form-group">
+          <label for="loginPasswordInput">Password</label>
+          <input type="password" id="loginPasswordInput" placeholder="Masukkan password" required />
+        </div>
+        <button type="submit" id="btnSubmitLogin" style="width: 100%; margin-top: 4px;">
+          🔓 Masuk ke Dashboard
+        </button>
+      </form>
+    </div>
+  </div>
+  <!-- INLINE AUTH TAB SYNC -->
+  <script>
+    (function () {
+      if (!document.documentElement.classList.contains("auth-gate-pending")) return;
+      var u = window.__INITIAL_AUTH_URL_USER__ || "";
+      if (u) {
+        var lForm = document.getElementById("authLoginForm");
+        var sForm = document.getElementById("authSignupForm");
+        var tLogin = document.getElementById("authTabLoginBtn");
+        var tSignup = document.getElementById("authTabSignupBtn");
+        var lInp = document.getElementById("loginUsernameInput");
+        if (lForm) lForm.classList.remove("hidden");
+        if (sForm) sForm.classList.add("hidden");
+        if (tLogin) tLogin.classList.add("active");
+        if (tSignup) tSignup.classList.remove("active");
+        if (lInp && !lInp.value) lInp.value = u;
+      }
+    })();
+  </script>
+<!-- FONNTE_PRO_SIDEBAR_START -->
+  <div id="fonnteMobileBackdrop" class="fonnte-mobile-backdrop" onclick="toggleFonnteSidebar(false)"></div>
+  <aside id="fonnteSidebar" class="fonnte-sidebar" aria-label="Navigasi Dashboard Pro">
+    <div class="fonnte-sidebar-brand">
+      <div class="fonnte-brand-left">
+        <div class="fonnte-brand-icon" aria-hidden="true">
+          <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 11.5a8.38 8.38 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.38 8.38 0 0 1-3.8-.9L3 21l1.9-5.7a8.38 8.38 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.38 8.38 0 0 1 3.8-.9h.5a8.48 8.48 0 0 1 8 8v.5z"/></svg>
+        </div>
+        <div class="fonnte-brand-text-wrap">
+          <div class="fonnte-brand-title-row">
+            <span class="fonnte-brand-title">WA Gateway</span>
+            <span class="pro-brand-tier-badge">PRO</span>
           </div>
+          <div class="fonnte-brand-sub">Multi-Device &amp; AI Suite</div>
+        </div>
+      </div>
+      <button type="button" class="fonnte-sidebar-close" onclick="toggleFonnteSidebar(false)" aria-label="Tutup Menu">
+        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+      </button>
+    </div>
+
+    <div class="fonnte-device-card" onclick="focusFeatureCard('accountHeaderCard', 'tab-account')" title="Klik untuk kelola akun &amp; scan QR WhatsApp">
+      <div class="fonnte-device-top">
+        <span class="fonnte-device-label">DEVICE AKTIF</span>
+        <span id="fnSidebarDevicePill" class="sync-pill danger" style="font-size: 0.67rem; padding: 2px 8px;"><span class="wa-status-dot"></span>
+        <span id="fnSidebarTelegramOnlyBadge" class="sync-pill ai hidden" style="font-size: 0.65rem; padding: 2px 7px;">[Telegram Only]</span> Terputus</span>
+      </div>
+      <div id="fnSidebarDeviceName" class="fonnte-device-name">Memuat akun...</div>
+      <div class="fonnte-device-foot">
+        <span id="fnSidebarDeviceId" class="fonnte-device-id">ID: bot_utama</span>
+        <span class="fonnte-device-manage">Kelola &rarr;</span>
+      </div>
+    </div>
+
+    <nav class="fonnte-nav-scroll">
+      <div class="fonnte-nav-group">MENU UTAMA</div>
+      <button type="button" class="fonnte-nav-item" data-fn-tab="tab-account" data-fn-card="accountHeaderCard" onclick="focusFeatureCard('accountHeaderCard', 'tab-account')">
+        <span class="fonnte-nav-left">
+          <svg class="pro-nav-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="2" width="14" height="20" rx="2" ry="2"/><line x1="12" y1="18" x2="12.01" y2="18"/></svg>
+          <span>Device &amp; Scan QR</span>
+        </span>
+        <span id="fnBadgeDevice" class="fonnte-nav-badge neutral">WA</span>
+      </button>
+      <button type="button" class="fonnte-nav-item active" data-fn-tab="tab-chat" data-fn-card="chatHistoryCard" onclick="focusFeatureCard('chatHistoryCard', 'tab-chat')">
+        <span class="fonnte-nav-left">
+          <svg class="pro-nav-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>
+          <span>Inbox &amp; Riwayat Chat</span>
+        </span>
+        <span id="fnBadgeChat" class="fonnte-nav-badge">0</span>
+      </button>
+      <button type="button" class="fonnte-nav-item" data-fn-tab="tab-chat" data-fn-card="adminQueueCard" onclick="focusFeatureCard('adminQueueCard', 'tab-chat')">
+        <span class="fonnte-nav-left">
+          <svg class="pro-nav-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>
+          <span>Antrean Admin</span>
+        </span>
+        <span id="fnBadgeQueue" class="fonnte-nav-badge warn">0</span>
+      </button>
+      <button type="button" class="fonnte-nav-item" data-fn-tab="tab-chat" data-fn-card="heldTransfersCard" onclick="focusFeatureCard('heldTransfersCard', 'tab-chat')">
+        <span class="fonnte-nav-left">
+          <svg class="pro-nav-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 2v20l2-1 2 1 2-1 2 1 2-1 2 1 2-1 2 1V2l-2 1-2-1-2 1-2-1-2 1-2-1-2 1-2-1Z"/><path d="M16 8h-6a2 2 0 1 0 0 4h4a2 2 0 1 1 0 4H8"/><path d="M12 17.5v-11"/></svg>
+          <span>Bukti Transfer</span>
+        </span>
+        <span id="fnBadgeTransfer" class="fonnte-nav-badge warn">0</span>
+      </button>
+
+      <div class="fonnte-nav-group">PESAN &amp; BROADCAST</div>
+      <button type="button" class="fonnte-nav-item" data-fn-tab="tab-broadcast" data-fn-card="broadcastFormCard" onclick="focusFeatureCard('broadcastFormCard', 'tab-broadcast')">
+        <span class="fonnte-nav-left">
+          <svg class="pro-nav-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><line x1="22" y1="2" x2="11" y2="13"/><polygon points="22 2 15 22 11 13 2 9 22 2"/></svg>
+          <span>Kirim Broadcast</span>
+        </span>
+      </button>
+      <button type="button" class="fonnte-nav-item" data-fn-tab="tab-broadcast" data-fn-card="broadcastListCard" onclick="focusFeatureCard('broadcastListCard', 'tab-broadcast')">
+        <span class="fonnte-nav-left">
+          <svg class="pro-nav-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><line x1="8" y1="6" x2="21" y2="6"/><line x1="8" y1="12" x2="21" y2="12"/><line x1="8" y1="18" x2="21" y2="18"/><line x1="3" y1="6" x2="3.01" y2="6"/><line x1="3" y1="12" x2="3.01" y2="12"/><line x1="3" y1="18" x2="3.01" y2="18"/></svg>
+          <span>Riwayat Kampanye</span>
+        </span>
+        <span id="fnBadgeBroadcast" class="fonnte-nav-badge neutral">0</span>
+      </button>
+
+      <div class="fonnte-nav-group">AUTO-REPLY &amp; AI</div>
+      <button type="button" class="fonnte-nav-item" data-fn-tab="tab-rules" data-fn-card="rulesListCard" onclick="focusFeatureCard('rulesListCard', 'tab-rules')">
+        <span class="fonnte-nav-left">
+          <svg class="pro-nav-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg>
+          <span>Daftar Auto-Reply</span>
+        </span>
+        <span id="fnBadgeRules" class="fonnte-nav-badge">0</span>
+      </button>
+      <button type="button" class="fonnte-nav-item" data-fn-tab="tab-rules" data-fn-card="ruleFormCard" onclick="focusFeatureCard('ruleFormCard', 'tab-rules')">
+        <span class="fonnte-nav-left">
+          <svg class="pro-nav-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="16"/><line x1="8" y1="12" x2="16" y2="12"/></svg>
+          <span>Tambah Auto-Reply</span>
+        </span>
+      </button>
+      <button type="button" class="fonnte-nav-item" data-fn-tab="tab-ai" data-fn-card="aiConfigCard" onclick="focusFeatureCard('aiConfigCard', 'tab-ai')">
+        <span class="fonnte-nav-left">
+          <svg class="pro-nav-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="4" width="16" height="16" rx="2" ry="2"/><rect x="9" y="9" width="6" height="6"/><line x1="9" y1="1" x2="9" y2="4"/><line x1="15" y1="1" x2="15" y2="4"/><line x1="9" y1="20" x2="9" y2="23"/><line x1="15" y1="20" x2="15" y2="23"/><line x1="20" y1="9" x2="23" y2="9"/><line x1="20" y1="14" x2="23" y2="14"/><line x1="1" y1="9" x2="4" y2="9"/><line x1="1" y1="14" x2="4" y2="14"/></svg>
+          <span>Konfigurasi AI</span>
+        </span>
+        <span id="fnBadgeAi" class="fonnte-nav-badge neutral">OFF</span>
+      </button>
+      <button type="button" class="fonnte-nav-item" data-fn-tab="tab-ai" data-fn-card="aiPromptCard" onclick="focusFeatureCard('aiPromptCard', 'tab-ai')">
+        <span class="fonnte-nav-left">
+          <svg class="pro-nav-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M2 3h6a4 4 0 0 1 4 4v14a3 3 0 0 0-3-3H2z"/><path d="M22 3h-6a4 4 0 0 0-4 4v14a3 3 0 0 1 3-3h7z"/></svg>
+          <span>Prompt &amp; Knowledge</span>
+        </span>
+      </button>
+      <button type="button" class="fonnte-nav-item" data-fn-tab="tab-groups" data-fn-card="groupReplySettingsCard" onclick="focusFeatureCard('groupReplySettingsCard', 'tab-groups')">
+        <span class="fonnte-nav-left">
+          <svg class="pro-nav-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>
+          <span>Bot &amp; Forward Grup</span>
+        </span>
+        <span id="fnBadgeGroups" class="fonnte-nav-badge neutral">0</span>
+      </button>
+      <button type="button" class="fonnte-nav-item" data-fn-tab="tab-groups" data-fn-card="telegramGroupCard" onclick="focusFeatureCard('telegramGroupCard', 'tab-groups')">
+        <span class="fonnte-nav-left">
+          <svg class="pro-nav-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><line x1="22" y1="2" x2="11" y2="13"/><polygon points="22 2 15 22 11 13 2 9 22 2"/></svg>
+          <span>Integrasi Grup Telegram</span>
+        </span>
+        <span id="fnBadgeTelegram" class="fonnte-nav-badge neutral">OFF</span>
+      </button>
+      <button type="button" class="fonnte-nav-item" data-fn-tab="tab-groups" data-fn-card="waExcludedGroupsCard" onclick="focusFeatureCard('waExcludedGroupsCard', 'tab-groups')">
+        <span class="fonnte-nav-left">
+          <svg class="pro-nav-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>
+          <span>Grup WA Dikecualikan</span>
+        </span>
+        <span id="fnBadgeWaWhitelist" class="fonnte-nav-badge neutral fn-badge-wa-whitelist">0</span>
+      </button>
+
+      <div class="fonnte-nav-group">TOKO &amp; PENGATURAN</div>
+      <button type="button" class="fonnte-nav-item" data-fn-tab="tab-store" data-fn-card="storeProfileCard" onclick="focusFeatureCard('storeProfileCard', 'tab-store')">
+        <span class="fonnte-nav-left">
+          <svg class="pro-nav-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><polyline points="9 22 9 12 15 12 15 22"/></svg>
+          <span>Profil &amp; QRIS Toko</span>
+        </span>
+      </button>
+      <button type="button" class="fonnte-nav-item" data-fn-tab="tab-store" data-fn-card="storePricingCard" onclick="focusFeatureCard('storePricingCard', 'tab-store')">
+        <span class="fonnte-nav-left">
+          <svg class="pro-nav-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M20.59 13.41l-7.17 7.17a2 2 0 0 1-2.83 0L2 12V2h10l8.59 8.59a2 2 0 0 1 0 2.82z"/><line x1="7" y1="7" x2="7.01" y2="7"/></svg>
+          <span>Harga &amp; Promo Katalog</span>
+        </span>
+      </button>
+      <button type="button" class="fonnte-nav-item" data-fn-tab="tab-store" data-fn-card="offHoursCard" onclick="focusFeatureCard('offHoursCard', 'tab-store')">
+        <span class="fonnte-nav-left">
+          <svg class="pro-nav-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>
+          <span>Jam Kerja &amp; Libur</span>
+        </span>
+      </button>
+      <button type="button" class="fonnte-nav-item" data-fn-tab="tab-store" data-fn-card="excludedNumbersCard" onclick="focusFeatureCard('excludedNumbersCard', 'tab-store')">
+        <span class="fonnte-nav-left">
+          <svg class="pro-nav-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><line x1="4.93" y1="4.93" x2="19.07" y2="19.07"/></svg>
+          <span>Nomor Dikecualikan</span>
+        </span>
+      </button>
+      <button type="button" class="fonnte-nav-item" data-fn-tab="tab-store" data-fn-card="botFooterCard" onclick="focusFeatureCard('botFooterCard', 'tab-store')">
+        <span class="fonnte-nav-left">
+          <svg class="pro-nav-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"/><path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"/></svg>
+          <span>Footer &amp; Simpan Kontak</span>
+        </span>
+      </button>
+      <button type="button" class="fonnte-nav-item" data-fn-tab="tab-profile" data-fn-card="profileAccountCard" onclick="focusFeatureCard('profileAccountCard', 'tab-profile')">
+        <span class="fonnte-nav-left">
+          <svg class="pro-nav-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>
+          <span>User Profile &amp; Password</span>
+        </span>
+      </button>
+      <button type="button" class="fonnte-nav-item" data-fn-tab="tab-profile" data-fn-card="profileBotSupabaseCard" onclick="focusFeatureCard('profileBotSupabaseCard', 'tab-profile')">
+        <span class="fonnte-nav-left">
+          <svg class="pro-nav-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><ellipse cx="12" cy="5" rx="9" ry="3"/><path d="M21 12c0 1.66-4 3-9 3s-9-1.34-9-3"/><path d="M3 5v14c0 1.66 4 3 9 3s9-1.34 9-3V5"/></svg>
+          <span>Konfigurasi Supabase</span>
+        </span>
+        <span id="fnBadgeSupabase" class="fonnte-nav-badge neutral">OFF</span>
+      </button>
+      <button type="button" class="fonnte-nav-item" data-fn-tab="tab-profile" data-fn-card="profileBotsCard" onclick="focusFeatureCard('profileBotsCard', 'tab-profile')">
+        <span class="fonnte-nav-left">
+          <svg class="pro-nav-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="2" width="14" height="20" rx="2" ry="2"/><line x1="12" y1="18" x2="12.01" y2="18"/></svg>
+          <span>Akun WA Terdaftar</span>
+        </span>
+      </button>
+      <button type="button" class="fonnte-nav-item" data-fn-tab="tab-profile" data-fn-card="googleAccountCard" onclick="focusFeatureCard('googleAccountCard', 'tab-profile')">
+        <span class="fonnte-nav-left">
+          <svg class="pro-nav-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/></svg>
+          <span>Akun Google Contacts</span>
+        </span>
+      </button>
+
+      <div id="fonnteDynamicExtraNav"></div>
+    </nav>
+  </aside>
+  <!-- FONNTE_PRO_SIDEBAR_END -->
+  <!-- BAR KONEKSI SERVER & API SECRET -->
+  <div class="server-bar">
+    <div class="fonnte-topbar-left" style="font-size: 0.84rem;">
+      <button type="button" id="btnFonnteMobileMenu" class="fonnte-mobile-menu-btn" onclick="toggleFonnteSidebar()" aria-label="Buka Menu">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="3" y1="12" x2="21" y2="12"/><line x1="3" y1="6" x2="21" y2="6"/><line x1="3" y1="18" x2="21" y2="18"/></svg>
+      </button>
+      <span id="fonntePageTitle" class="fonnte-page-title">Inbox &amp; Riwayat Chat</span>
+      <span class="pro-topbar-divider" aria-hidden="true"></span>
+      <div class="pro-server-pill">
+        <span class="server-bar-title-group"><svg class="excl-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="3" width="20" height="14" rx="2"/><line x1="8" y1="21" x2="16" y2="21"/><line x1="12" y1="17" x2="12" y2="21"/></svg><strong>Server Laptop</strong></span>
+        <span id="serverConnBadge" style="color: #d97706;">Menghubungkan...</span>
+      </div>
+    </div>
+    <div style="display: flex; gap: 7px; align-items: center; flex-wrap: wrap;">
+      <div id="uiModeSwitcherGroup" class="ui-mode-switcher" role="group" aria-label="Mode Tampilan Dashboard" title="Pilih tampilan Basic (Chat & Antrean) atau Pro (Semua Fitur)">
+        <button type="button" id="btnUiModeBasic" class="ui-mode-btn" onclick="setDashboardUiMode('basic')">Basic</button>
+        <button type="button" id="btnUiModePro" class="ui-mode-btn active" onclick="setDashboardUiMode('pro')">Pro</button>
+      </div>
+      <span id="topBarStorePill" class="sync-pill ai hidden">Toko</span>
+      <span id="multiAccountSummaryPill" class="sync-pill ok hidden" style="display: none !important;">1 Akun WA</span>
+      <button type="button" id="btnChangeApiSecret" class="secondary sm" onclick="changeServerApiSecret()"><svg class="excl-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><circle cx="7.5" cy="15.5" r="5.5"/><path d="m21 2-9.6 9.6"/><path d="m15.5 7.5 3 3L22 7l-3-3"/></svg><span>API Secret</span></button>
+      <button type="button" class="secondary sm" onclick="syncServerUrlFromSupabase().then(() => pollState(true))"><svg class="excl-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a9 9 0 0 0-9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/><path d="M3 12a9 9 0 0 0 9 9 9.75 9.75 0 0 0 6.74-2.74L21 16"/><path d="M16 16h5v5"/></svg><span>Segarkan</span></button>
+      <button type="button" id="btnLogoutStoreTop" class="danger sm hidden" onclick="logoutHostedUser()" title="Keluar dari akun toko saat ini">Logout Toko</button>
+    </div>
+  </div>
+
+  <div class="container">
+    <!-- FONNTE_PRO_KPI_START -->
+    <div id="fonnteKpiRow" class="fonnte-kpi-grid">
+      <div class="fonnte-kpi-card" onclick="focusFeatureCard('accountHeaderCard', 'tab-account')">
+        <div class="fonnte-kpi-icon slate">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="2" width="14" height="20" rx="2" ry="2"/><line x1="12" y1="18" x2="12.01" y2="18"/></svg>
+        </div>
+        <div class="fonnte-kpi-body">
+          <div class="fonnte-kpi-top-row">
+            <span class="fonnte-kpi-label">Device WhatsApp</span>
+            <span class="fonnte-kpi-arrow">&nearr;</span>
+          </div>
+          <div id="fnKpiDeviceName" class="fonnte-kpi-value">Akun Utama</div>
+          <div id="fnKpiDeviceStatus" class="fonnte-kpi-sub">Memeriksa status...</div>
+        </div>
+      </div>
+      <div class="fonnte-kpi-card" onclick="focusFeatureCard('chatHistoryCard', 'tab-chat')">
+        <div class="fonnte-kpi-icon emerald">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>
+        </div>
+        <div class="fonnte-kpi-body">
+          <div class="fonnte-kpi-top-row">
+            <span class="fonnte-kpi-label">Kontak Percakapan</span>
+            <span class="fonnte-kpi-arrow">&nearr;</span>
+          </div>
+          <div id="fnKpiChatCount" class="fonnte-kpi-value">0 Kontak</div>
+          <div class="fonnte-kpi-sub">Riwayat chat aktif</div>
+        </div>
+      </div>
+      <div class="fonnte-kpi-card" onclick="focusFeatureCard('adminQueueCard', 'tab-chat')">
+        <div class="fonnte-kpi-icon amber">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round"><path d="M4 2v20l2-1 2 1 2-1 2 1 2-1 2 1 2-1 2 1V2l-2 1-2-1-2 1-2-1-2 1-2-1-2 1-2-1Z"/><path d="M16 8h-6a2 2 0 1 0 0 4h4a2 2 0 1 1 0 4H8"/><path d="M12 17.5v-11"/></svg>
+        </div>
+        <div class="fonnte-kpi-body">
+          <div class="fonnte-kpi-top-row">
+            <span class="fonnte-kpi-label">Antrean &amp; Transfer</span>
+            <span class="fonnte-kpi-arrow">&nearr;</span>
+          </div>
+          <div id="fnKpiQueueCount" class="fonnte-kpi-value">0 Antrean</div>
+          <div id="fnKpiTransferSub" class="fonnte-kpi-sub">0 bukti transfer pending</div>
+        </div>
+      </div>
+      <div class="fonnte-kpi-card" onclick="focusFeatureCard('rulesListCard', 'tab-rules')">
+        <div class="fonnte-kpi-icon indigo">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg>
+        </div>
+        <div class="fonnte-kpi-body">
+          <div class="fonnte-kpi-top-row">
+            <span class="fonnte-kpi-label">Auto-Reply &amp; AI</span>
+            <span class="fonnte-kpi-arrow">&nearr;</span>
+          </div>
+          <div id="fnKpiRulesCount" class="fonnte-kpi-value">0 Aturan</div>
+          <div id="fnKpiAiSub" class="fonnte-kpi-sub">AI Assistant: Nonaktif</div>
+        </div>
+      </div>
+    </div>
+    <!-- FONNTE_PRO_KPI_END -->
+    <!-- DASHBOARD UTAMA (SELALU TAMPIL AGAR BISA DIEDIT SEBELUM SCAN QR) -->
+    <div id="dashboardSection">
+      <!-- NAVIGASI TAB UTAMA -->
+      <div class="tab-nav" role="tablist">
+        <button type="button" id="tabBtnAccount" class="tab-btn" data-tab="tab-account" onclick="switchTab('tab-account')">&#128241; Akun &amp; Koneksi <span id="accountTabStatusBadge" class="sync-pill danger" style="padding: 1px 7px; font-size: 0.7rem;">&#9898;</span></button>
+        <button type="button" class="tab-btn active" data-tab="tab-chat" onclick="switchTab('tab-chat')">💬 Chat &amp; Antrean</button>
+        <button type="button" class="tab-btn" data-tab="tab-rules" onclick="switchTab('tab-rules')">⚡ Auto-Reply</button>
+        <button type="button" class="tab-btn" data-tab="tab-groups" onclick="switchTab('tab-groups')">👥 Grup</button>
+        <button type="button" class="tab-btn" data-tab="tab-ai" onclick="switchTab('tab-ai')">🤖 AI &amp; Prompt</button>
+        <button type="button" class="tab-btn" data-tab="tab-store" onclick="switchTab('tab-store')">🏪 Data Toko &amp; Jam Kerja</button>
+        <button type="button" class="tab-btn" data-tab="tab-broadcast" onclick="switchTab('tab-broadcast')">📢 Broadcast</button>
+        <button type="button" class="tab-btn" data-tab="tab-profile" onclick="switchTab('tab-profile')">👤 User Profile</button>
+      </div>
+
+      <div class="dashboard-grid">
+        <!-- SIDEBAR SUB-FITUR PER TAB -->
+        <aside class="feature-sidebar">
+          <div class="feature-sidebar-title">Navigasi Fitur</div>
+          <div id="featureSidebarList"></div>
+        </aside>
+
+        <!-- KONTEN TAB -->
+        <main>
+          <!-- TAB 0: AKUN WHATSAPP, ENGINE & TAUTAN QR -->
+          <section id="tab-account" class="tab-content hidden">
+            <div id="accountHeaderHost">
+    <!-- HEADER AKUN & SAKLAR UTAMA -->
+    <div id="accountHeaderCard" class="card account-header-card">
+      <div>
+        <div style="display: flex; align-items: center; gap: 8px; flex-wrap: wrap;">
+          <h1 id="activeAccountHeaderTitle" style="margin: 0; font-size: 1.2rem;">WhatsApp Bot &amp; Broadcast</h1>
+          <span id="accountStatusPill" class="sync-pill danger"><span class="wa-status-dot"></span>
+          <span id="accountTelegramOnlyBadge" class="sync-pill ai hidden" style="font-weight: 700;">[Telegram Only]</span> Terputus</span>
+          <span id="adminAssistActiveBadge" class="sync-pill ai hidden">Admin Assist Aktif</span>
+          <span id="contactCountPill" class="sync-pill">0 Kontak</span>
+        </div>
+        <div id="activeAccountHeaderSub" style="font-size: 0.82rem; color: #64748b; margin-top: 4px;">
+          Memuat status akun dari server SQLite laptop...
+        </div>
+        <div id="accountQuickList" class="hidden" style="display: none !important;"></div>
+      </div>
+
+      <div class="account-controls">
+        <select id="accountSelect" onchange="switchAccount(this.value)" title="Pilih Akun WhatsApp"></select>
+        <button type="button" class="secondary sm" onclick="addNewAccount()"><svg class="excl-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg><span>Akun Baru</span></button>
+        <button type="button" id="btnLogoutAccount" class="warn sm" onclick="logoutActiveAccount()" title="Putuskan tautan WhatsApp akun ini &amp; hapus sesi login"><svg class="excl-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" y1="12" x2="9" y2="12"/></svg><span>Logout WA</span></button>
+        <button type="button" id="btnDeleteAccount" class="danger sm hidden" onclick="deleteActiveAccount()"><svg class="excl-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><polyline points="3 6 5 6 21 6"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></svg><span>Hapus Akun</span></button>
+        <label class="switch-wrap" title="Aktifkan atau nonaktifkan balasan otomatis bot untuk akun ini">
+          <input type="checkbox" id="toggleActive" onchange="toggleBotEnabled(this.checked)" />
+          <span>Bot Aktif</span>
+        </label>
+      </div>
+    </div>
+
+    <!-- PANEL QR CODE (MUNCUL SAAT BELUM TERHUBUNG, TIDAK MENYEMBUNYIKAN DASHBOARD) -->
+    <div id="qrSection" class="card qr-box">
+      <h2 id="qrAccountHeading" style="margin-top: 0; font-size: 1.05rem;">Hubungkan WhatsApp</h2>
+      <img id="qrImage" src="" alt="QR Code WhatsApp" style="display: none;" />
+      <p id="statusText" style="font-size: 0.88rem; color: #475569; margin: 8px 0 12px;">
+        Menunggu QR Code dari Server Laptop...
+      </p>
+      <div style="display: flex; justify-content: center; gap: 8px; flex-wrap: wrap;">
+        <button type="button" class="secondary sm" onclick="restartAccountSession()">Minta QR Baru</button>
+        <button type="button" class="secondary sm" onclick="pollState(true)">Cek Status Sekarang</button>
+        <button type="button" class="secondary sm" onclick="triggerChatHistorySync()">Sync Riwayat WA</button>
+      </div>
+    </div>
+    <!-- PANEL PENGATURAN TELEGRAM & SUPABASE PER AKUN TOKO (TAHAP 4) -->
+    <div id="accountIntegrationSettingsCard" class="card" style="margin-top: 14px;">
+      <div class="card-header">
+        <div>
+          <h3 style="margin: 0;">⚙️ Konfigurasi Bot Telegram &amp; Database Supabase (Per Akun Toko)</h3>
+          <div style="font-size: 0.79rem; color: #64748b; margin-top: 2px;">
+            Pengaturan terisolasi khusus untuk akun <strong id="accIntegrationBotLabel">bot_utama</strong>. Berlaku untuk mode WhatsApp maupun Khusus Telegram.
+          </div>
+        </div>
+        <span id="accIntegrationModeBadge" class="sync-pill ok">WA + Telegram</span>
+      </div>
+
+      <!-- Bagian A: Integrasi Bot Telegram -->
+      <div style="border: 1px solid #e2e8f0; border-radius: 10px; padding: 12px; background: #f8fafc; margin-bottom: 12px;">
+        <div style="display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap; margin-bottom: 10px;">
+          <strong style="font-size: 0.92rem; color: #0f172a;">✈️ A. Integrasi Bot Telegram Akun Ini</strong>
+          <label class="switch-wrap" style="margin: 0;">
+            <input type="checkbox" id="accTgEnabledCheckbox" />
+            <span>Aktifkan Bot Telegram</span>
+          </label>
+        </div>
+
+        <div class="form-grid">
+          <div class="form-group">
+            <label for="accTgBotTokenInput">Bot Token Telegram (dari @BotFather)</label>
+            <div style="display: flex; gap: 6px; align-items: center;">
+              <input type="password" id="accTgBotTokenInput" placeholder="123456789:AAHxxxxxxxxxxxxxxxxxxxxxxxx" autocomplete="off" style="flex: 1;" />
+              <button type="button" class="secondary sm" onclick="const el=document.getElementById('accTgBotTokenInput'); if(el) el.type = el.type === 'password' ? 'text' : 'password';" title="Tampilkan/Sembunyikan Token">👁️</button>
+            </div>
+          </div>
+          <div class="form-group">
+            <label for="accTgAdminChatIdInput">Chat ID Admin / Grup Utama</label>
+            <input type="text" id="accTgAdminChatIdInput" placeholder="Contoh: -1001234567890 atau 123456789" />
+          </div>
+          <div class="form-group">
+            <label for="accTgEscalationChatIdInput">Chat ID Eskalasi / Laporan Khusus</label>
+            <input type="text" id="accTgEscalationChatIdInput" placeholder="Contoh: -1009876543210 (opsional)" />
+          </div>
+        </div>
+
+        <div id="accTgTestFeedback" class="info-banner hidden" style="margin-top: 8px; margin-bottom: 8px;"></div>
+
+        <div style="display: flex; justify-content: flex-end; gap: 8px; flex-wrap: wrap; margin-top: 6px;">
+          <button type="button" id="btnAccTestTelegram" class="secondary sm" onclick="testAccountTelegramConnection()">📨 Tes Koneksi Telegram</button>
+        </div>
+      </div>
+
+      <!-- Bagian B: Supabase Transaksi & Katalog -->
+      <div style="border: 1px solid #e2e8f0; border-radius: 10px; padding: 12px; background: #f8fafc; margin-bottom: 12px;">
+        <div style="margin-bottom: 8px;">
+          <strong style="font-size: 0.92rem; color: #0f172a;">🗄️ B. Supabase Transaksi &amp; Katalog Produk</strong>
+          <div style="font-size: 0.78rem; color: #64748b;">Digunakan untuk cek mutasi transfer, katalog harga produk, dan rekap penjualan cabang ini.</div>
+        </div>
+        <div class="form-grid">
+          <div class="form-group">
+            <label for="accSbTransUrlInput">Supabase URL Transaksi</label>
+            <input type="url" id="accSbTransUrlInput" placeholder="https://xxxx-transaksi.supabase.co" />
+          </div>
+          <div class="form-group">
+            <label for="accSbTransKeyInput">Supabase Anon / Service Key Transaksi</label>
+            <div style="display: flex; gap: 6px; align-items: center;">
+              <input type="password" id="accSbTransKeyInput" placeholder="eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9..." autocomplete="off" style="flex: 1;" />
+              <button type="button" class="secondary sm" onclick="const el=document.getElementById('accSbTransKeyInput'); if(el) el.type = el.type === 'password' ? 'text' : 'password';" title="Tampilkan/Sembunyikan Key">👁️</button>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Bagian C: Supabase HRD / HRIS -->
+      <div style="border: 1px solid #e2e8f0; border-radius: 10px; padding: 12px; background: #f8fafc; margin-bottom: 12px;">
+        <div style="margin-bottom: 8px;">
+          <strong style="font-size: 0.92rem; color: #0f172a;">👥 C. Supabase HRD / HRIS Karyawan</strong>
+          <div style="font-size: 0.78rem; color: #64748b;">Digunakan untuk absensi, jadwal shift, slip gaji, dan evaluasi tugas harian cabang ini.</div>
+        </div>
+        <div class="form-grid">
+          <div class="form-group">
+            <label for="accSbHrdUrlInput">Supabase URL HRD</label>
+            <input type="url" id="accSbHrdUrlInput" placeholder="https://xxxx-hrd.supabase.co" />
+          </div>
+          <div class="form-group">
+            <label for="accSbHrdKeyInput">Supabase Anon / Service Key HRD</label>
+            <div style="display: flex; gap: 6px; align-items: center;">
+              <input type="password" id="accSbHrdKeyInput" placeholder="eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9..." autocomplete="off" style="flex: 1;" />
+              <button type="button" class="secondary sm" onclick="const el=document.getElementById('accSbHrdKeyInput'); if(el) el.type = el.type === 'password' ? 'text' : 'password';" title="Tampilkan/Sembunyikan Key">👁️</button>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div style="display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap;">
+        <span style="font-size: 0.78rem; color: #64748b;">💡 Perubahan tersimpan khusus pada akun toko yang sedang dipilih.</span>
+        <button type="button" id="btnSaveAccountIntegrations" class="success" onclick="saveAccountIntegrationSettings()">💾 Simpan Pengaturan Telegram &amp; Supabase</button>
+      </div>
+    </div>
+            </div>
+          </section>
+          <!-- TAB 1: RIWAYAT CHAT, ANTREAN ADMIN, & BUKTI TRANSFER -->
+          <section id="tab-chat" class="tab-content active">
+            <!-- Antrean Admin / Takeover -->
+            <div id="adminQueueCard" class="card hidden">
+              <div class="card-header">
+                <h3>🙋 Antrean Bantuan Admin (Human Takeover)</h3>
+                <div style="display: flex; gap: 6px; align-items: center; flex-wrap: wrap;">
+                  <span id="adminQueuePausedNotice" class="sync-pill ai hidden">Bot dijeda sementara untuk pelanggan di antrean</span>
+                  <button type="button" id="btnReleaseAllQueue" class="secondary sm hidden" onclick="releaseAllAdminTakeovers()">✅ Aktifkan Semua Bot</button>
+                </div>
+              </div>
+              <div id="adminQueueList">
+                <div style="font-size: 0.85rem; color: #64748b;">Tidak ada pelanggan yang menunggu balasan admin.</div>
+              </div>
+            </div>
+
+            <!-- Bukti Transfer Tertahan / Pending -->
+            <div id="heldTransfersCard" class="card hidden">
+              <div class="card-header">
+                <h3>🧾 Verifikasi Bukti Transfer Masuk</h3>
+                <span class="sync-pill ok">Otomatis terdeteksi dari chat pelanggan</span>
+              </div>
+              <div id="heldTransfersList">
+                <div style="font-size: 0.85rem; color: #64748b;">Belum ada bukti transfer yang menunggu verifikasi.</div>
+              </div>
+            </div>
+
+            <!-- Riwayat Chat Pelanggan -->
+            <div id="chatHistoryCard" class="card">
+              <div class="card-header">
+                <h3>💬 Riwayat Percakapan WhatsApp</h3>
+              </div>
+
+              <div class="form-grid" style="margin-bottom: 12px;">
+                <div>
+                  <input type="text" id="chatSearchInput" placeholder="Cari nomor, nama pelanggan, atau isi pesan..." oninput="renderGroupedWhatsAppView()" />
+                </div>
+                <div>
+                  <select id="chatFilterSelect" onchange="renderGroupedWhatsAppView()">
+                    <option value="all">Semua Percakapan</option>
+                    <option value="waiting_admin">Butuh Balasan Admin / Takeover</option>
+                    <option value="in">Pesan Masuk Pelanggan</option>
+                    <option value="out">Balasan Bot / Admin</option>
+                  </select>
+                </div>
+              </div>
+
+              <div id="groupedChatList">
+                <div style="font-size: 0.85rem; color: #64748b;">Belum ada riwayat chat untuk akun ini.</div>
+              </div>
+            </div>
+
+            <!-- Pengaturan Akun, Engine, & Koneksi (Mode Basic) -->
+            <div id="basicSettingsCard" class="card hidden">
+              <div class="card-header basic-settings-top-header">
+                <div class="basic-settings-title-wrap">
+                  <h3>Pengaturan Akun &amp; Koneksi</h3>
+                  <p class="basic-settings-subtitle">Kelola perangkat WhatsApp aktif, koneksi server, dan sinkronisasi riwayat pesan.</p>
+                </div>
+                <span class="sync-pill ok basic-mode-badge"><span class="wa-status-dot"></span> Mode Basic</span>
+              </div>
+              <div id="basicSettingsHost">
+                <div id="settingChatSyncCard" class="card">
+                  <div class="basic-sync-card-top">
+                    <div class="basic-sync-info">
+                      <div class="basic-sync-title-row">
+                        <span class="basic-sync-title">Sinkronisasi Riwayat Chat</span>
+                        <span id="chatSyncStatusBadge" class="sync-pill">Siap</span>
+                      </div>
+                      <p class="basic-sync-desc">
+                        Tarik riwayat percakapan &amp; media terbaru dari perangkat WhatsApp ke dashboard.
+                      </p>
+                    </div>
+                    <div class="basic-sync-actions">
+                      <button type="button" class="success sm" onclick="triggerChatHistorySync()"><svg class="excl-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a9 9 0 0 0-9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/><path d="M3 12a9 9 0 0 0 9 9 9.75 9.75 0 0 0 6.74-2.74L21 16"/><path d="M16 16h5v5"/></svg><span>Sync Riwayat WA</span></button>
+                    </div>
+                  </div>
+                  <div id="chatSyncProgressBox" class="chat-sync-progress-box hidden" style="margin-top: 10px; margin-bottom: 0;">
+                    <div class="chat-sync-progress-head">
+                      <span id="chatSyncProgressStage">Menyiapkan sinkronisasi...</span>
+                      <span id="chatSyncProgressPercent">0%</span>
+                    </div>
+                    <div class="chat-sync-progress-track">
+                      <div id="chatSyncProgressFill" class="chat-sync-progress-fill"></div>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </section>
+
+          <!-- TAB 2: ATURAN AUTO-REPLY & PENERUSAN GRUP -->
+          <section id="tab-rules" class="tab-content hidden">
+            <!-- Form Tambah / Edit Aturan -->
+            <div id="ruleFormCard" class="card hidden">
+              <div class="card-header">
+                <h3 id="ruleFormTitle">➕ Tambah / Edit Aturan Auto-Reply</h3>
+                <div style="display: flex; gap: 6px; flex-wrap: wrap;">
+                  <button type="button" class="secondary sm" onclick="openCopyAutoReplyModal()">📋 Salin Antar Bot</button>
+                  <button type="button" class="secondary sm" onclick="exportRulesJson()">📤 Export JSON</button>
+                  <button type="button" class="secondary sm" onclick="document.getElementById('importRulesFile').click()">📥 Import JSON</button>
+                  <input type="file" id="importRulesFile" accept=".json" class="hidden" onchange="importRulesJson(event)" />
+                </div>
+              </div>
+
+              <input type="hidden" id="ruleEditId" value="" />
+
+              <div class="form-grid">
+                <div class="form-group">
+                  <label for="ruleExactKeywordsInput">Kata Kunci Sama Persis / Exact (pisah koma)</label>
+                  <input type="text" id="ruleExactKeywordsInput" placeholder="contoh: 1, 1., norek, bca" />
+                </div>
+                <div class="form-group">
+                  <label for="ruleContainsKeywordsInput">Kata Kunci Mengandung Kata / Contains (pisah koma)</label>
+                  <input type="text" id="ruleContainsKeywordsInput" placeholder="contoh: harga, daftar harga, katalog, lokasi" />
+                </div>
+                <div class="form-group">
+                  <label for="ruleTargetRoleSelect">Target Pengirim</label>
+                  <select id="ruleTargetRoleSelect">
+                    <option value="all">Semua (Pelanggan &amp; Admin)</option>
+                    <option value="customer">Khusus Pelanggan</option>
+                    <option value="admin">Khusus Admin</option>
+                  </select>
+                </div>
+                <div class="form-group">
+                  <label for="rulePriorityInput">Urutan Prioritas (Angka kecil didahulukan)</label>
+                  <input type="number" id="rulePriorityInput" value="10" min="0" max="999" />
+                </div>
+              </div>
+
+              <div class="form-group">
+                <label class="switch-wrap">
+                  <input type="checkbox" id="ruleIsDefaultCheckbox" />
+                  <span>⭐ Jadikan Balasan Default / Fallback (aktif jika pesan tidak cocok dengan kata kunci mana pun)</span>
+                </label>
+              </div>
+
+              <div class="form-group">
+                <label for="replyInput">Balasan Utama</label>
+                <textarea id="replyInput" placeholder="Tulis balasan otomatis... Gunakan variabel toko di bawah agar sinkron otomatis."></textarea>
+                <div id="ruleReplyLivePreview" class="live-preview-box hidden"></div>
+              </div>
+
+              <div class="form-grid">
+                <div class="form-group">
+                  <label for="followupKeywordsInput">Kata Kunci Follow-Up (Opsional, pisahkan koma)</label>
+                  <input type="text" id="followupKeywordsInput" placeholder="contoh: ya, lanjut, mau, pesan" />
+                </div>
+                <div class="form-group">
+                  <label for="ruleMediaUrlInput">URL Gambar / Brosur Lampiran (Opsional)</label>
+                  <input type="text" id="ruleMediaUrlInput" placeholder="https://... atau path /uploads/..." />
+                </div>
+                <div class="form-group">
+                  <label for="ruleMediaFileInput">Atau Unggah File Gambar / PDF</label>
+                  <input type="file" id="ruleMediaFileInput" accept="image/*,application/pdf" onchange="handleMediaUpload(event, 'ruleMediaUrlInput')" />
+                </div>
+              </div>
+
+              <div class="form-group">
+                <label for="followupReplyInput">Balasan Lanjutan / Follow-Up (Opsional)</label>
+                <textarea id="followupReplyInput" placeholder="Pesan lanjutan jika pelanggan membalas kata kunci follow-up..."></textarea>
+                <div id="followupReplyLivePreview" class="live-preview-box hidden"></div>
+                <label class="switch-wrap" style="margin-top: 8px;">
+                  <input type="checkbox" id="ruleFollowupPauseCheckbox" checked />
+                  <span>Jeda Bot &amp; Teruskan ke Admin saat kata kunci Follow-Up cocok</span>
+                </label>
+              </div>
+
+              <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px; margin-top: 8px;">
+                <div style="display: flex; gap: 14px; flex-wrap: wrap;">
+                  <label class="switch-wrap">
+                    <input type="checkbox" id="ruleActiveCheckbox" checked />
+                    <span>Aturan Aktif</span>
+                  </label>
+                  <label class="switch-wrap">
+                    <input type="checkbox" id="ruleHandoverAdminCheckbox" />
+                    <span>Jeda Bot &amp; Teruskan ke Antrean Admin setelah membalas</span>
+                  </label>
+                </div>
+
+                <div style="display: flex; gap: 8px;">
+                  <button type="button" class="secondary" onclick="resetRuleForm()">Batal / Reset</button>
+                  <button type="button" class="success" onclick="saveRule()">💾 Simpan Aturan</button>
+                </div>
+              </div>
+            </div>
+
+            <!-- Daftar Aturan Auto-Reply -->
+            <div id="rulesListCard" class="card">
+              <div class="card-header">
+                <h3>⚡ Daftar Aturan Auto-Reply</h3>
+                <div style="display: flex; gap: 8px; align-items: center; flex-wrap: wrap;">
+                  <button type="button" class="secondary sm" onclick="openCopyAutoReplyModal()" title="Salin semua aturan &amp; pengaturan auto-reply dari bot utama ke bot lain">📋 Salin dari Bot Utama</button>
+                  <input type="text" id="rulesSearchInput" placeholder="Filter kata kunci atau isi balasan..." style="max-width: 260px;" oninput="renderRulesList()" />
+                </div>
+              </div>
+              <div id="rulesListContainer">
+                <div style="font-size: 0.85rem; color: #64748b;">Belum ada aturan auto-reply tersimpan.</div>
+              </div>
+            </div>
+
+            
+          </section>
+
+          <section id="tab-groups" class="tab-content hidden">
+  <div id="groupReplySettingsCard" class="card">
+    <div class="card-header">
+      <h3>🤖 Pengaturan Balasan Bot di Grup WhatsApp</h3>
+      <button type="button" class="success sm" onclick="saveGroupReplySettings()">💾 Simpan Pengaturan</button>
+    </div>
+    <div class="info-banner">Atur apakah bot diizinkan merespons pesan di grup WhatsApp serta prefix pemicu yang wajib diketik anggota grup.</div>
+    <div class="form-grid">
+      <div class="form-group">
+        <label class="switch-wrap" style="margin-top:8px;">
+          <input type="checkbox" id="allowGroupReplyCheckbox" />
+          <span>Izinkan Bot Membalas di Grup WhatsApp</span>
+        </label>
+      </div>
+      <div class="form-group">
+        <label for="groupTriggerPrefixInput">Prefix Pemicu di Grup (pisahkan koma)</label>
+        <input type="text" id="groupTriggerPrefixInput" placeholder="contoh: !bot, /ai" />
+      </div>
+    </div>
+  </div>
+
+  <!-- TELEGRAM_GROUP_CARD_START -->
+  <div id="telegramGroupCard" class="card">
+    <div class="card-header">
+      <h3>✈️ Integrasi Grup Telegram (Pengganti Grup WA)</h3>
+      <span id="telegramStatusBadge" class="sync-pill neutral">Nonaktif</span>
+    </div>
+
+    <div class="info-banner">
+      Hubungkan bot Telegram untuk menggantikan notifikasi Grup WhatsApp (bukti transfer, nota pembelian/operasional, eskalasi admin, dan laporan keuangan PDF) serta menjalankan perintah Admin/Kasir langsung dari Telegram. Kirim perintah <code>/id</code> ke bot atau grup Telegram untuk melihat <strong>Chat ID</strong> dan <strong>User ID</strong> Anda.
+    </div>
+
+    <div class="form-grid" style="margin-bottom: 10px;">
+      <div class="form-group">
+        <label class="switch-wrap" style="margin-top: 6px;">
+          <input type="checkbox" id="telegramEnabledCheckbox" onchange="updateTelegramStatusBadge()" />
+          <span>Aktifkan Telegram Bot</span>
+        </label>
+      </div>
+      <div class="form-group">
+        
+      </div>
     </div>
 
     <div class="form-grid">
@@ -1585,7 +2321,7 @@
   <script src="js/navigation.js?v=20261217_182950"></script>
   <script src="js/tabChat.js?v=20261216_182000"></script>
   <script src="js/tabRules.js?v=20261216_182000"></script>
-  <script src="js/tabGroups.js?v=20261217_184313"></script>
+  <script src="js/tabGroups.js?v=20261217_184542"></script>
   <script src="js/tabAi.js?v=20261217_082110"></script>
   <script src="js/tabPricing.js?v=20261216_182000"></script>
   <script src="js/tabStore.js?v=20261216_182000"></script>
