@@ -930,8 +930,8 @@ window.importStoreTabJson = importStoreTabJson;
             window.switchTab('tab-account');
           }
           setTimeout(() => {
-            const card = document.getElementById('accountIntegrationSettingsCard');
-            if (card) card.scrollIntoView({ behavior: 'smooth', block: 'start' });
+            const target = document.getElementById('botSpecificSbUrlInput') || document.getElementById('accountHeaderCard');
+            if (target) target.scrollIntoView({ behavior: 'smooth', block: 'start' });
           }, 120);
         };
       }

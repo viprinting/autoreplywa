@@ -1124,58 +1124,6 @@
         <button type="button" class="secondary sm" onclick="triggerChatHistorySync()">Sync Riwayat WA</button>
       </div>
     </div>
-    <!-- PANEL PENGATURAN TELEGRAM & SUPABASE PER AKUN TOKO (TAHAP 4) -->
-    <div id="accountIntegrationSettingsCard" class="card" style="margin-top: 14px;">
-      <div class="card-header">
-        <div>
-          <h3 style="margin: 0;">⚙️ Konfigurasi Bot Telegram (Per Akun Toko)</h3>
-          <div style="font-size: 0.79rem; color: #64748b; margin-top: 2px;">
-            Pengaturan terisolasi khusus untuk akun <strong id="accIntegrationBotLabel">bot_utama</strong>. Berlaku untuk mode WhatsApp maupun Khusus Telegram.
-          </div>
-        </div>
-        <span id="accIntegrationModeBadge" class="sync-pill ok">WA + Telegram</span>
-      </div>
-
-      <!-- Bagian A: Integrasi Bot Telegram -->
-      <div style="border: 1px solid #e2e8f0; border-radius: 10px; padding: 12px; background: #f8fafc; margin-bottom: 12px;">
-        <div style="display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap; margin-bottom: 10px;">
-          <strong style="font-size: 0.92rem; color: #0f172a;">✈️ A. Integrasi Bot Telegram Akun Ini</strong>
-          <label class="switch-wrap" style="margin: 0;">
-            <input type="checkbox" id="accTgEnabledCheckbox" />
-            <span>Aktifkan Bot Telegram</span>
-          </label>
-        </div>
-
-        <div class="form-grid">
-          <div class="form-group">
-            <label for="accTgBotTokenInput">Bot Token Telegram (dari @BotFather)</label>
-            <div style="display: flex; gap: 6px; align-items: center;">
-              <input type="password" id="accTgBotTokenInput" placeholder="123456789:AAHxxxxxxxxxxxxxxxxxxxxxxxx" autocomplete="off" style="flex: 1;" />
-              <button type="button" class="secondary sm" onclick="const el=document.getElementById('accTgBotTokenInput'); if(el) el.type = el.type === 'password' ? 'text' : 'password';" title="Tampilkan/Sembunyikan Token">👁️</button>
-            </div>
-          </div>
-          <div class="form-group">
-            <label for="accTgAdminChatIdInput">Chat ID Admin / Grup Utama</label>
-            <input type="text" id="accTgAdminChatIdInput" placeholder="Contoh: -1001234567890 atau 123456789" />
-          </div>
-          <div class="form-group">
-            <label for="accTgEscalationChatIdInput">Chat ID Eskalasi / Laporan Khusus</label>
-            <input type="text" id="accTgEscalationChatIdInput" placeholder="Contoh: -1009876543210 (opsional)" />
-          </div>
-        </div>
-
-        <div id="accTgTestFeedback" class="info-banner hidden" style="margin-top: 8px; margin-bottom: 8px;"></div>
-
-        <div style="display: flex; justify-content: flex-end; gap: 8px; flex-wrap: wrap; margin-top: 6px;">
-          <button type="button" id="btnAccTestTelegram" class="secondary sm" onclick="testAccountTelegramConnection()">📨 Tes Koneksi Telegram</button>
-        </div>
-      </div>
-
-      <div style="display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap;">
-        <span style="font-size: 0.78rem; color: #64748b;">💡 Perubahan tersimpan khusus pada akun toko yang sedang dipilih.</span>
-        <button type="button" id="btnSaveAccountIntegrations" class="success" onclick="saveAccountIntegrationSettings()">💾 Simpan Pengaturan Telegram</button>
-      </div>
-    </div>
             </div>
           </section>
           <!-- TAB 1: RIWAYAT CHAT, ANTREAN ADMIN, & BUKTI TRANSFER -->
@@ -1406,8 +1354,16 @@
   <!-- TELEGRAM_GROUP_CARD_START -->
   <div id="telegramGroupCard" class="card">
     <div class="card-header">
-      <h3>✈️ Integrasi Grup Telegram (Pengganti Grup WA)</h3>
-      <span id="telegramStatusBadge" class="sync-pill neutral">Nonaktif</span>
+      <div>
+        <h3 style="margin: 0;">✈️ Integrasi Grup Telegram (Pengganti Grup WA)</h3>
+        <div style="font-size: 0.79rem; color: #64748b; margin-top: 2px;">
+          Pengaturan terisolasi khusus untuk akun <strong id="telegramCardBotLabel">bot_utama</strong>. Berlaku untuk mode WhatsApp maupun Khusus Telegram.
+        </div>
+      </div>
+      <div style="display: flex; align-items: center; gap: 6px; flex-wrap: wrap;">
+        <span id="telegramCardModeBadge" class="sync-pill ok">WhatsApp + Telegram</span>
+        <span id="telegramStatusBadge" class="sync-pill neutral">Nonaktif</span>
+      </div>
     </div>
 
     <div class="info-banner">
@@ -1438,6 +1394,11 @@
       <div class="form-group">
         <label for="telegramChatIdInput">Chat ID Grup Telegram</label>
         <input type="text" id="telegramChatIdInput" placeholder="Contoh: -1001234567890" />
+      </div>
+
+      <div class="form-group">
+        <label for="telegramEscalationChatIdInput">Chat ID Eskalasi / Laporan Khusus</label>
+        <input type="text" id="telegramEscalationChatIdInput" placeholder="Contoh: -1009876543210 (opsional)" />
       </div>
 
       <div class="form-group">
@@ -2276,15 +2237,15 @@
   <script src="js/state.js?v=20261217_182950"></script>
   <script src="js/api.js?v=20261217_193248"></script>
   <script src="js/storeVars.js?v=20261216_182000"></script>
-  <script src="js/navigation.js?v=20261217_182950"></script>
+  <script src="js/navigation.js?v=20261217_194934"></script>
   <script src="js/tabChat.js?v=20261216_182000"></script>
   <script src="js/tabRules.js?v=20261216_182000"></script>
-  <script src="js/tabGroups.js?v=20261217_184542"></script>
+  <script src="js/tabGroups.js?v=20261217_194934"></script>
   <script src="js/tabAi.js?v=20261217_082110"></script>
   <script src="js/tabPricing.js?v=20261216_182000"></script>
-  <script src="js/tabStore.js?v=20261216_182000"></script>
+  <script src="js/tabStore.js?v=20261217_194934"></script>
   <script src="js/tabBroadcast.js?v=20261216_182000"></script>
-  <script src="js/accountActions.js?v=20261217_194250"></script>
+  <script src="js/accountActions.js?v=20261217_194934"></script>
   <script src="js/contactPicker.js?v=20261216_182000"></script>
   <script src="js/authProfile.js?v=20261217_194250"></script>
   <script src="js/app.js?v=20261217_182950"></script>

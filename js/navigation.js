@@ -193,8 +193,15 @@ Object.assign(window,{renderAccountSelector,focusFeatureCard,switchTab,renderFea
 
   if (tabId === 'tab-groups') {
     cards.forEach((c) => {
-      c.classList.remove('hidden', 'gf-hidden-by-tab');
-      c.removeAttribute('hidden');
+      const show = c.id === id || c.getAttribute('data-feature-group') === id;
+      c.classList.toggle('hidden', !show);
+      c.classList.toggle('gf-hidden-by-tab', !show);
+      if (show) {
+        c.removeAttribute('hidden');
+        c.style.removeProperty('display');
+      } else {
+        c.style.setProperty('display', 'none', 'important');
+      }
     });
   } else {
     cards.forEach((c) => c.classList.toggle('hidden', c.id !== id && c.getAttribute('data-feature-group') !== id));
@@ -1051,15 +1058,25 @@ Object.assign(window,{renderAccountSelector,focusFeatureCard,switchTab,renderFea
     if (!cards.length) return;
 
     if (tabId === 'tab-groups') {
-      cards.forEach((c) => {
-        c.classList.remove('hidden', 'gf-hidden-by-tab');
-        c.removeAttribute('hidden');
-        c.style.removeProperty('display');
-      });
-      const focusCardId = (targetId && tabEl.contains(document.getElementById(targetId)))
+      const groupCardIds = ['groupReplySettingsCard', 'telegramGroupCard', 'waExcludedGroupsCard'];
+      const candidateId = (targetId && tabEl.contains(document.getElementById(targetId)))
         ? targetId
-        : 'groupReplySettingsCard';
+        : (state.activeFeatureByTab['tab-groups'] || 'groupReplySettingsCard');
+      const focusCardId = groupCardIds.includes(candidateId) ? candidateId : 'groupReplySettingsCard';
       state.activeFeatureByTab['tab-groups'] = focusCardId;
+      cards.forEach((c) => {
+        const show = c.id === focusCardId || c.getAttribute('data-feature-group') === focusCardId;
+        c.classList.toggle('hidden', !show);
+        c.classList.toggle('gf-hidden-by-tab', !show);
+        if (show) {
+          c.removeAttribute('hidden');
+          c.style.removeProperty('display');
+          c.style.removeProperty('pointer-events');
+          c.style.removeProperty('opacity');
+        } else {
+          c.style.setProperty('display', 'none', 'important');
+        }
+      });
       document.querySelectorAll('#featureSidebarList .sidebar-feature-btn').forEach((b) => {
         const oc = b.getAttribute('onclick') || '';
         b.classList.toggle('active', oc.includes("'" + focusCardId + "'") || oc.includes('"' + focusCardId + '"'));

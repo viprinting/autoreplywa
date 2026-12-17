@@ -182,25 +182,37 @@ function populateTelegramSettingsForm(cfg, force = false) {
     return;
   }
 
+  const botLabelEl = document.getElementById('telegramCardBotLabel');
+  if (botLabelEl) {
+    botLabelEl.textContent = String(window.AppState?.ACTIVE_BOT_ID || cfg.bot_id || cfg.id || 'bot_utama').trim();
+  }
+
   const enabledEl = document.getElementById('telegramEnabledCheckbox');
   const replaceEl = document.getElementById('telegramReplaceWaGroupCheckbox');
   const tokenEl = document.getElementById('telegramBotTokenInput');
   const chatIdEl = document.getElementById('telegramChatIdInput');
+  const escChatIdEl = document.getElementById('telegramEscalationChatIdInput');
   const adminIdsEl = document.getElementById('telegramAdminIdsInput');
 
   if (enabledEl) {
-    enabledEl.checked = Number(cfg.telegram_enabled) === 1 || cfg.telegram_enabled === true;
+    enabledEl.checked = Number(cfg.telegram_enabled ?? cfg.tg_enabled ?? 0) === 1 || cfg.telegram_enabled === true;
   }
   if (replaceEl) {
-    if (replaceEl) replaceEl.checked = true;
+    replaceEl.checked = true;
   }
-  if (tokenEl && cfg.telegram_bot_token !== undefined) {
-    tokenEl.value = String(cfg.telegram_bot_token || '');
+  const nextToken = cfg.telegram_bot_token ?? cfg.tg_bot_token;
+  if (tokenEl && (force || nextToken !== undefined)) {
+    tokenEl.value = String(nextToken || '');
   }
-  if (chatIdEl && cfg.telegram_chat_id !== undefined) {
-    chatIdEl.value = String(cfg.telegram_chat_id || '');
+  const nextChatId = cfg.telegram_chat_id ?? cfg.telegram_admin_chat_id ?? cfg.tg_chat_id;
+  if (chatIdEl && (force || nextChatId !== undefined)) {
+    chatIdEl.value = String(nextChatId || '');
   }
-  if (adminIdsEl && cfg.telegram_admin_ids !== undefined) {
+  const nextEscId = cfg.telegram_escalation_chat_id ?? cfg.tg_escalation_chat_id;
+  if (escChatIdEl && (force || nextEscId !== undefined)) {
+    escChatIdEl.value = String(nextEscId || '');
+  }
+  if (adminIdsEl && (force || cfg.telegram_admin_ids !== undefined)) {
     if (Array.isArray(cfg.telegram_admin_ids)) {
       adminIdsEl.value = cfg.telegram_admin_ids.join(', ');
     } else {
@@ -227,6 +239,7 @@ async function saveTelegramSettings() {
   const replaceEl = document.getElementById('telegramReplaceWaGroupCheckbox');
   const tokenEl = document.getElementById('telegramBotTokenInput');
   const chatIdEl = document.getElementById('telegramChatIdInput');
+  const escChatIdEl = document.getElementById('telegramEscalationChatIdInput');
   const adminIdsEl = document.getElementById('telegramAdminIdsInput');
   const saveBtn = document.getElementById('btnSaveTelegramSettings');
 
@@ -234,6 +247,7 @@ async function saveTelegramSettings() {
   const telegramReplaceWaGroup = replaceEl && replaceEl.checked ? 1 : 0;
   const telegramBotToken = tokenEl ? tokenEl.value.trim() : '';
   const telegramChatId = chatIdEl ? chatIdEl.value.trim() : '';
+  const telegramEscalationChatId = escChatIdEl ? escChatIdEl.value.trim() : '';
   const telegramAdminIds = adminIdsEl
     ? adminIdsEl.value
         .split(/[\s,;]+/)
@@ -258,6 +272,8 @@ async function saveTelegramSettings() {
         telegram_replace_wa_group: telegramReplaceWaGroup,
         telegram_bot_token: telegramBotToken,
         telegram_chat_id: telegramChatId,
+        telegram_admin_chat_id: telegramChatId,
+        telegram_escalation_chat_id: telegramEscalationChatId,
         telegram_admin_ids: telegramAdminIds
       })
     });
@@ -268,6 +284,8 @@ async function saveTelegramSettings() {
         telegram_replace_wa_group: telegramReplaceWaGroup,
         telegram_bot_token: telegramBotToken,
         telegram_chat_id: telegramChatId,
+        telegram_admin_chat_id: telegramChatId,
+        telegram_escalation_chat_id: telegramEscalationChatId,
         telegram_admin_ids: telegramAdminIds
       });
     }
@@ -291,11 +309,13 @@ async function testTelegramSend() {
   const replaceEl = document.getElementById('telegramReplaceWaGroupCheckbox');
   const tokenEl = document.getElementById('telegramBotTokenInput');
   const chatIdEl = document.getElementById('telegramChatIdInput');
+  const escChatIdEl = document.getElementById('telegramEscalationChatIdInput');
   const adminIdsEl = document.getElementById('telegramAdminIdsInput');
   const testBtn = document.getElementById('btnTestTelegramSend');
 
   const telegramBotToken = tokenEl ? tokenEl.value.trim() : '';
   const telegramChatId = chatIdEl ? chatIdEl.value.trim() : '';
+  const telegramEscalationChatId = escChatIdEl ? escChatIdEl.value.trim() : '';
   const telegramAdminIds = adminIdsEl ? adminIdsEl.value.trim() : '';
 
   if (!telegramBotToken) {
@@ -303,8 +323,8 @@ async function testTelegramSend() {
     if (tokenEl) tokenEl.focus();
     return;
   }
-  if (!telegramChatId && !telegramAdminIds) {
-    alert('Isi Chat ID Grup Telegram atau ID User Admin Telegram sebagai tujuan tes pengiriman.');
+  if (!telegramChatId && !telegramEscalationChatId && !telegramAdminIds) {
+    alert('Isi Chat ID Grup Telegram, Chat ID Eskalasi, atau ID User Admin Telegram sebagai tujuan tes pengiriman.');
     if (chatIdEl) chatIdEl.focus();
     return;
   }
@@ -325,6 +345,7 @@ async function testTelegramSend() {
         telegram_replace_wa_group: 1,
         telegram_bot_token: telegramBotToken,
         telegram_chat_id: telegramChatId,
+        telegram_escalation_chat_id: telegramEscalationChatId,
         telegram_admin_ids: telegramAdminIds,
         message: '✅ Tes koneksi Integrasi Grup Telegram dari Dashboard berhasil!'
       })
@@ -344,50 +365,45 @@ async function testTelegramSend() {
   }
 }
 
+function applyGroupTabSingleCardIsolation() {
+  const active = typeof isGroupTabSelected === 'function'
+    ? isGroupTabSelected()
+    : (window.AppState?.ACTIVE_TAB === 'tab-groups');
+  const ids = ['groupReplySettingsCard', 'telegramGroupCard', 'waExcludedGroupsCard'];
+  const storedId = (window.AppState?.activeFeatureByTab && window.AppState.activeFeatureByTab['tab-groups']) || 'groupReplySettingsCard';
+  const validId = ids.includes(storedId) ? storedId : 'groupReplySettingsCard';
+  for (const cid of ids) {
+    const el = document.getElementById(cid);
+    if (!el) continue;
+    const show = active && cid === validId;
+    el.classList.toggle('hidden', !show);
+    el.classList.toggle('gf-hidden-by-tab', !show);
+    if (show) {
+      el.removeAttribute('hidden');
+      el.style.removeProperty('display');
+      el.style.removeProperty('pointer-events');
+      el.style.removeProperty('opacity');
+    } else {
+      el.style.setProperty('display', 'none', 'important');
+    }
+  }
+}
+
 function syncTelegramCardVisibility() {
-  const active = typeof isGroupTabSelected === 'function' ? isGroupTabSelected() : false;
   const tabGroups = document.getElementById('tab-groups');
   const replyCard = document.getElementById('groupReplySettingsCard');
   const telegramCard = document.getElementById('telegramGroupCard');
 
-  if (telegramCard) {
-    if (tabGroups && telegramCard.parentElement !== tabGroups) {
-      if (replyCard && replyCard.parentElement === tabGroups && replyCard.nextSibling) {
-        tabGroups.insertBefore(telegramCard, replyCard.nextSibling);
-      } else {
-        tabGroups.appendChild(telegramCard);
-      }
-    }
-    telegramCard.classList.remove('hidden', 'gf-hidden-by-tab');
-    telegramCard.removeAttribute('hidden');
-    if (active) {
-      telegramCard.style.removeProperty('display');
+  if (telegramCard && tabGroups && telegramCard.parentElement !== tabGroups) {
+    if (replyCard && replyCard.parentElement === tabGroups && replyCard.nextSibling) {
+      tabGroups.insertBefore(telegramCard, replyCard.nextSibling);
     } else {
-      telegramCard.style.setProperty('display', 'none', 'important');
+      tabGroups.appendChild(telegramCard);
     }
   }
 
-  // Pastikan tombol sub-navigasi Telegram juga muncul di sidebar fitur tab-groups
-  if (active) {
-    const sidebarList = document.getElementById('featureSidebarList');
-    if (sidebarList && !sidebarList.querySelector('[data-tg-sidebar-btn="1"]')) {
-      const btn = document.createElement('button');
-      btn.type = 'button';
-      btn.className = 'feature-nav-item';
-      btn.setAttribute('data-tg-sidebar-btn', '1');
-      btn.textContent = '✈️ Integrasi Grup Telegram';
-      btn.onclick = () => {
-        const el = document.getElementById('telegramGroupCard');
-        if (el) {
-          el.classList.remove('hidden');
-          el.style.removeProperty('display');
-          el.scrollIntoView({ behavior: 'smooth', block: 'start' });
-        }
-      };
-      sidebarList.appendChild(btn);
-    }
-  }
-
+  document.querySelectorAll('#featureSidebarList [data-tg-sidebar-btn="1"]').forEach((b) => b.remove());
+  applyGroupTabSingleCardIsolation();
   updateTelegramStatusBadge();
 }
 
@@ -418,6 +434,7 @@ Object.assign(window, {
   populateTelegramSettingsForm,
   saveTelegramSettings,
   testTelegramSend,
+  applyGroupTabSingleCardIsolation,
   syncTelegramCardVisibility
 });
 // === TELEGRAM_GROUP_INTEGRATION_END ===
@@ -713,30 +730,22 @@ async function saveWaWhitelistGroups() {
 }
 
 function syncWaExcludedGroupsCardVisibility() {
-  const active = typeof isGroupTabSelected === 'function' ? isGroupTabSelected() : false;
   const tabGroups = document.getElementById('tab-groups');
   const telegramCard = document.getElementById('telegramGroupCard');
   const card = document.getElementById('waExcludedGroupsCard');
 
-  if (card) {
-    if (tabGroups) {
-      if (telegramCard && telegramCard.parentElement === tabGroups) {
-        if (telegramCard.nextSibling !== card) {
-          tabGroups.insertBefore(card, telegramCard.nextSibling);
-        }
-      } else if (card.parentElement !== tabGroups) {
-        tabGroups.appendChild(card);
+  if (card && tabGroups) {
+    if (telegramCard && telegramCard.parentElement === tabGroups) {
+      if (telegramCard.nextSibling !== card) {
+        tabGroups.insertBefore(card, telegramCard.nextSibling);
       }
+    } else if (card.parentElement !== tabGroups) {
+      tabGroups.appendChild(card);
     }
-    card.classList.remove('hidden', 'gf-hidden-by-tab');
-    card.removeAttribute('hidden');
-    if (active) {
-      card.style.removeProperty('display');
-      card.style.removeProperty('pointer-events');
-      card.style.removeProperty('opacity');
-    } else {
-      card.style.setProperty('display', 'none', 'important');
-    }
+  }
+
+  if (typeof applyGroupTabSingleCardIsolation === 'function') {
+    applyGroupTabSingleCardIsolation();
   }
   updateWaWhitelistGroupsBadges();
 }

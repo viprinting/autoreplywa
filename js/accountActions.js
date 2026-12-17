@@ -477,18 +477,18 @@ async function submitAddAccountModal(event) {
         await window.connectAccountWithWwebjs(id);
       }
     } else {
-      // Mode Khusus Bot Telegram: langsung arahkan ke pengaturan Telegram & Supabase akun tersebut
+      // Mode Khusus Bot Telegram: langsung arahkan ke satu-satunya menu Integrasi Grup Telegram
       if (typeof window.focusFeatureCard === 'function') {
-        window.focusFeatureCard('accountHeaderCard', 'tab-account');
+        window.focusFeatureCard('telegramGroupCard', 'tab-groups');
       } else if (typeof window.switchTab === 'function') {
-        window.switchTab('tab-account');
+        window.switchTab('tab-groups');
       }
       if (typeof window.pollState === 'function') {
         await window.pollState(true);
       }
       setTimeout(() => {
-        const card = document.getElementById('accountIntegrationSettingsCard');
-        const tokenEl = document.getElementById('accTgBotTokenInput');
+        const card = document.getElementById('telegramGroupCard');
+        const tokenEl = document.getElementById('telegramBotTokenInput');
         if (card) card.scrollIntoView({ behavior: 'smooth', block: 'start' });
         if (tokenEl) tokenEl.focus();
       }, 150);
@@ -525,7 +525,7 @@ function syncAccountTelegramOnlyUi(cfg, accountsList) {
   if (sidebarTgBadge) {
     sidebarTgBadge.classList.toggle('hidden', waEnabled);
   }
-  const modeBadge = document.getElementById('accIntegrationModeBadge');
+  const modeBadge = document.getElementById('telegramCardModeBadge');
   if (modeBadge) {
     if (waEnabled) {
       modeBadge.className = 'sync-pill ok';
@@ -565,182 +565,20 @@ function syncAccountTelegramOnlyUi(cfg, accountsList) {
 }
 
 function populateAccountIntegrationSettingsForm(cfg, force = false) {
-  const safeCfg = (cfg && typeof cfg === 'object') ? cfg : {};
-  const state = window.AppState || {};
-  const activeId = String(state.ACTIVE_BOT_ID || safeCfg.id || 'bot_utama').trim();
-
-  const labelEl = document.getElementById('accIntegrationBotLabel');
-  if (labelEl) labelEl.textContent = activeId;
-
-  const card = document.getElementById('accountIntegrationSettingsCard');
-  const activeEl = document.activeElement;
-  if (!force && card && activeEl && card.contains(activeEl)) {
-    return;
+  if (typeof window.populateTelegramSettingsForm === 'function') {
+    return window.populateTelegramSettingsForm(cfg, force);
   }
-
-  const tgEnabledEl = document.getElementById('accTgEnabledCheckbox');
-  const tgTokenEl = document.getElementById('accTgBotTokenInput');
-  const tgAdminEl = document.getElementById('accTgAdminChatIdInput');
-  const tgEscEl = document.getElementById('accTgEscalationChatIdInput');
-
-
-  if (tgEnabledEl) {
-    tgEnabledEl.checked =
-      Number(safeCfg.telegram_enabled ?? safeCfg.tg_enabled ?? 0) === 1 ||
-      safeCfg.telegram_enabled === true;
-  }
-  if (tgTokenEl) {
-    tgTokenEl.value = String(safeCfg.telegram_bot_token ?? safeCfg.tg_bot_token ?? '');
-  }
-  if (tgAdminEl) {
-    tgAdminEl.value = String(safeCfg.telegram_chat_id ?? safeCfg.telegram_admin_chat_id ?? safeCfg.tg_chat_id ?? '');
-  }
-  if (tgEscEl) {
-    tgEscEl.value = String(safeCfg.telegram_escalation_chat_id ?? safeCfg.tg_escalation_chat_id ?? safeCfg.telegram_admin_ids ?? '');
-  }
-
-
 }
 
 async function saveAccountIntegrationSettings() {
-  const activeId = String(window.AppState?.ACTIVE_BOT_ID || 'bot_utama').trim();
-  const btn = document.getElementById('btnSaveAccountIntegrations');
-
-  const tgEnabled = document.getElementById('accTgEnabledCheckbox')?.checked ? 1 : 0;
-  const tgToken = String(document.getElementById('accTgBotTokenInput')?.value || '').trim();
-  const tgAdminChatId = String(document.getElementById('accTgAdminChatIdInput')?.value || '').trim();
-  const tgEscalationChatId = String(document.getElementById('accTgEscalationChatIdInput')?.value || '').trim();
-
-
-  const payload = {
-    bot_id: activeId,
-    telegram_enabled: tgEnabled,
-    telegram_bot_token: tgToken,
-    telegram_chat_id: tgAdminChatId,
-    telegram_admin_chat_id: tgAdminChatId,
-    telegram_escalation_chat_id: tgEscalationChatId
-  };
-
-  if (btn) {
-    btn.disabled = true;
-    btn.textContent = '⏳ Menyimpan...';
-  }
-
-  try {
-    await apiFetch('/api/config', {
-      method: 'POST',
-      body: JSON.stringify(payload)
-    });
-
-    // Sinkronkan juga ke endpoint /api/bot-config jika tersedia di backend
-    try {
-      await apiFetch('/api/bot-config', {
-        method: 'POST',
-        body: JSON.stringify(payload)
-      });
-    } catch (_) {}
-
-    if (window.AppState) {
-      window.AppState.activeBotSupabaseConfig = {
-        bot_id: activeId,
-        fetchedAt: Date.now()
-      };
-    }
-
-    if (typeof window.pollState === 'function') {
-      await window.pollState(true);
-    }
-    alert(`Konfigurasi Telegram & Supabase untuk akun "${activeId}" berhasil disimpan!`);
-  } catch (err) {
-    alert(`Gagal menyimpan konfigurasi akun: ${err.message}`);
-  } finally {
-    if (btn) {
-      btn.disabled = false;
-      btn.textContent = '💾 Simpan Pengaturan Telegram';
-    }
+  if (typeof window.saveTelegramSettings === 'function') {
+    return window.saveTelegramSettings();
   }
 }
 
 async function testAccountTelegramConnection() {
-  const activeId = String(window.AppState?.ACTIVE_BOT_ID || 'bot_utama').trim();
-  const token = String(document.getElementById('accTgBotTokenInput')?.value || '').trim();
-  const chatId = String(document.getElementById('accTgAdminChatIdInput')?.value || '').trim();
-  const escalationChatId = String(document.getElementById('accTgEscalationChatIdInput')?.value || '').trim();
-  const feedbackBox = document.getElementById('accTgTestFeedback');
-  const btn = document.getElementById('btnAccTestTelegram');
-
-  if (!token) {
-    alert('Masukkan Bot Token Telegram terlebih dahulu sebelum mengetes koneksi.');
-    return;
-  }
-
-  if (btn) {
-    btn.disabled = true;
-    btn.textContent = '⏳ Menguji Koneksi...';
-  }
-  if (feedbackBox) {
-    feedbackBox.classList.remove('hidden');
-    feedbackBox.style.background = '#eff6ff';
-    feedbackBox.style.color = '#1e40af';
-    feedbackBox.textContent = '⏳ Menghubungi server & API Telegram...';
-  }
-
-  try {
-    let resultMsg = '';
-    try {
-      const res = await apiFetch('/api/telegram/test', {
-        method: 'POST',
-        body: JSON.stringify({
-          bot_id: activeId,
-          telegram_bot_token: token,
-          telegram_chat_id: chatId,
-          telegram_escalation_chat_id: escalationChatId
-        })
-      });
-      resultMsg = res?.message || 'Koneksi Bot Telegram berhasil & pesan uji terkirim!';
-    } catch (backendErr) {
-      // Fallback langsung ke Telegram Bot API getMe / sendMessage jika endpoint lokal belum tersedia
-      const meRes = await fetch(`https://api.telegram.org/bot${encodeURIComponent(token)}/getMe`);
-      const meJson = await meRes.json();
-      if (!meJson.ok) {
-        throw new Error(meJson.description || backendErr.message || 'Token Telegram tidak valid.');
-      }
-      const botUser = meJson.result?.username ? `@${meJson.result.username}` : meJson.result?.first_name || 'Bot';
-      if (chatId) {
-        const sendRes = await fetch(`https://api.telegram.org/bot${encodeURIComponent(token)}/sendMessage`, {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({
-            chat_id: chatId,
-            text: `✅ Tes Koneksi Berhasil!\nAkun Toko: ${activeId}\nBot: ${botUser}`
-          })
-        });
-        const sendJson = await sendRes.json();
-        if (!sendJson.ok) {
-          throw new Error(`Bot ${botUser} aktif, namun gagal kirim ke Chat ID ${chatId}: ${sendJson.description}`);
-        }
-        resultMsg = `Terhubung ke ${botUser} dan pesan tes berhasil dikirim ke Chat ID ${chatId}!`;
-      } else {
-        resultMsg = `Token valid! Terhubung dengan bot ${botUser} (isi Chat ID Admin untuk mengirim pesan tes).`;
-      }
-    }
-
-    if (feedbackBox) {
-      feedbackBox.style.background = '#dcfce7';
-      feedbackBox.style.color = '#166534';
-      feedbackBox.textContent = `✅ ${resultMsg}`;
-    }
-  } catch (err) {
-    if (feedbackBox) {
-      feedbackBox.style.background = '#fef2f2';
-      feedbackBox.style.color = '#b91c1c';
-      feedbackBox.textContent = `❌ Gagal: ${err.message}`;
-    }
-  } finally {
-    if (btn) {
-      btn.disabled = false;
-      btn.textContent = '📨 Tes Koneksi Telegram';
-    }
+  if (typeof window.testTelegramSend === 'function') {
+    return window.testTelegramSend();
   }
 }
 
