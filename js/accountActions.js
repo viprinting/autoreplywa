@@ -55,12 +55,7 @@ async function addNewAccount() {
 
   const id = rawId.trim().toLowerCase().replace(/[^a-z0-9_]/g, '_');
 
-  const rawEngineChoice = window.prompt(
-    `Pilih engine koneksi WhatsApp untuk "${name}":\n1 = [3001|WWebJS] (WhatsApp Web JS - Direkomendasikan)\n2 = [3000|Baileys]`,
-    '1'
-  );
-  if (rawEngineChoice === null) return;
-  const chosenEngine = String(rawEngineChoice).trim() === '2' ? 'baileys' : 'wwebjs';
+  const chosenEngine = 'wwebjs';
 
   if (typeof window.setAccountWaEngine === 'function') {
     window.setAccountWaEngine(id, chosenEngine);
@@ -264,7 +259,7 @@ async function connectAccountWithWwebjs(targetBotId = '') {
 
 async function switchAccountEngine(nextEngine, targetBotId = '') {
   const activeId = String(targetBotId || window.AppState.ACTIVE_BOT_ID || 'bot_utama').trim();
-  const cleanEngine = nextEngine === 'baileys' ? 'baileys' : 'wwebjs';
+  const cleanEngine = 'wwebjs';
   if (typeof window.setAccountWaEngine === 'function') {
     window.setAccountWaEngine(activeId, cleanEngine);
   }
@@ -336,9 +331,7 @@ function updateEngineControlBar() {
     anchor.parentNode.insertBefore(bar, anchor);
   }
 
-  const badgeHtml = isWwebjs
-    ? `<span style="background:#dcfce7;color:#166534;border:1px solid #86efac;padding:2px 8px;border-radius:999px;font-weight:700;">[3001|WWebJS]</span>`
-    : `<span style="background:#e0f2fe;color:#075985;border:1px solid #7dd3fc;padding:2px 8px;border-radius:999px;font-weight:700;">[3000|Baileys]</span>`;
+  const badgeHtml = `<span style="background:#dcfce7;color:#166534;border:1px solid #86efac;padding:2px 8px;border-radius:999px;font-weight:700;">[3001|WWebJS]</span>`;
 
   bar.innerHTML =
     `<div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">` +
@@ -346,9 +339,6 @@ function updateEngineControlBar() {
     `</div>` +
     `<div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">` +
       `<button type="button" class="primary sm" onclick="connectAccountWithWwebjs()">🔗 Tautkan WA [3001|WWebJS]</button>` +
-      `<button type="button" class="secondary sm" onclick="switchAccountEngine('${isWwebjs ? 'baileys' : 'wwebjs'}')">` +
-        `Ganti ke ${isWwebjs ? '[3000|Baileys]' : '[3001|WWebJS]'}` +
-      `</button>` +
     `</div>`;
 }
 
@@ -464,7 +454,7 @@ async function submitAddAccountModal(event) {
     .replace(/[^a-z0-9_]/g, '_');
   const waEnabled = waCb ? (waCb.checked ? 1 : 0) : 1;
   const chosenEngine = waEnabled === 1
-    ? (engSel?.value === 'baileys' ? 'baileys' : 'wwebjs')
+    ? 'wwebjs'
     : 'telegram_only';
 
   if (!name || !id) {

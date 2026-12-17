@@ -4281,7 +4281,7 @@ html.ui-mode-basic #basicSettingsHost #settingChatSyncCard {
   border-color: #047857 !important;
 }
 
-/* 4. Kartu Engine Akun (WWebJS / Baileys) */
+/* 4. Kartu Engine Akun (WWebJS) */
 html.ui-mode-basic #basicSettingsHost > div:not(#accountHeaderCard):not(.server-bar):not(#settingChatSyncCard):not(#qrSection) {
   order: 4;
   grid-column: 1 / -1;

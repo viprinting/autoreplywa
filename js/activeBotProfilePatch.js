@@ -180,7 +180,7 @@
       botId;
 
     const engine = typeof window.getAccountWaEngine === 'function' ? window.getAccountWaEngine(botId) : 'wwebjs';
-    const engineTag = engine === 'wwebjs' ? '[3001|WWebJS]' : '[3000|Baileys]';
+    const engineTag = engine === 'telegram_only' ? '[Telegram Only]' : '[3001|WWebJS]';
 
     const ownerInfo = matchedUser
       ? `Tertaut ke akun toko <strong>@${matchedUser.username}</strong> (${matchedUser.printing_name || displayName})`
@@ -235,7 +235,7 @@
         const status = (info && info.status) || 'disconnected';
         const isCurrent = String(id) === String(botId);
         const eng = typeof window.getAccountWaEngine === 'function' ? window.getAccountWaEngine(id) : 'wwebjs';
-        const engTag = eng === 'wwebjs' ? '[3001|WWebJS]' : '[3000|Baileys]';
+        const engTag = eng === 'telegram_only' ? '[Telegram Only]' : '[3001|WWebJS]';
         return (
           `<div style="display:flex;justify-content:space-between;align-items:center;padding:8px 10px;border:1px solid #e2e8f0;border-radius:8px;margin-bottom:6px;background:${isCurrent ? '#f0fdf4' : '#fff'};">` +
           `<div><strong>${name}</strong> <code style="font-size:0.8rem;">(${id})</code> ` +

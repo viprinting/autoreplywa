@@ -15,7 +15,7 @@ function escapeHtml(raw) {
 
 function normalizeWaEngine(rawEngine) {
   const clean = String(rawEngine || '').toLowerCase().trim();
-  if (clean === 'baileys' || clean === '3000') return 'baileys';
+  if (clean === 'baileys' || clean === '3000') return 'wwebjs';
   if (clean === 'wwebjs' || clean === '3001') return 'wwebjs';
   return '';
 }
@@ -382,7 +382,7 @@ async function apiFetch(endpoint, options = {}) {
     'x-api-key': apiSecret,
     'Authorization': `Bearer ${apiSecret}`,
     'x-wa-engine': targetEngine,
-    'x-target-port': targetEngine === 'wwebjs' ? '3001' : '3000',
+    'x-target-port': '3001',
     'x-master-mode': isMaster ? '1' : '0',
     ...extraHeaders
   };

@@ -867,7 +867,7 @@
         const isMain = bid === mainBotId;
         const acc = accounts.find((a) => a.id === bid);
         const engine = (typeof window.getAccountWaEngine === 'function' ? window.getAccountWaEngine(bid) : 'wwebjs');
-        const engineTag = engine === 'wwebjs' ? '[3001|WWebJS]' : '[3000|Baileys]';
+        const engineTag = engine === 'telegram_only' ? '[Telegram Only]' : '[3001|WWebJS]';
         const statusText = acc
           ? `${acc.name || acc.account_name || bid} • ${acc.status || 'terdaftar'} • ${engineTag}`
           : `Bot Utama Toko • ${engineTag}`;
@@ -1634,7 +1634,7 @@
           const bName = accObj ? (accObj.name || accObj.account_name || bid) : bid;
           const isCurrent = bid === activeBotId;
           const eng = typeof window.getAccountWaEngine === "function" ? window.getAccountWaEngine(bid) : "wwebjs";
-          const engTag = eng === "wwebjs" ? "[3001|WWebJS]" : "[3000|Baileys]";
+          const engTag = eng === "telegram_only" ? "[Telegram Only]" : "[3001|WWebJS]";
           return `
             <div style="display:flex;justify-content:space-between;align-items:center;padding:8px 10px;border:1px solid ${isCurrent ? "#2563eb" : "#e2e8f0"};border-radius:8px;margin-bottom:6px;background:${isCurrent ? "#eff6ff" : "#fff"};">
               <div>
