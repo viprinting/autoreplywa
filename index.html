@@ -1428,6 +1428,40 @@
     </div>
     <!-- TELEGRAM_DETECTED_GROUPS_END -->
 
+    <!-- TELEGRAM_ADMIN_LIST_START -->
+    <div id="telegramAdminsPanel" style="margin-top: 12px; padding: 12px; border: 1px solid #cbd5e1; border-radius: 10px; background: #f8fafc;">
+      <div style="display: flex; justify-content: space-between; align-items: flex-start; gap: 8px; flex-wrap: wrap; margin-bottom: 8px;">
+        <div>
+          <strong style="font-size: 0.9rem; color: #0f172a;">👤 Daftar Admin Telegram</strong>
+          <span id="tgAdminsCountBadge" class="sync-pill neutral" style="margin-left: 6px;">0 Admin</span>
+          <div style="font-size: 0.77rem; color: #64748b; margin-top: 2px;">
+            Menampilkan nama, nomor kontak (otomatis dicocokkan dengan kontak WA bila ada), dan User ID admin terdaftar.
+          </div>
+        </div>
+        <button type="button" id="btnRefreshTgAdmins" class="secondary sm" onclick="refreshTelegramAdmins(true)">🔄 Segarkan Daftar</button>
+      </div>
+
+      <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 6px; margin-bottom: 8px; padding: 8px; border: 1px dashed #cbd5e1; border-radius: 8px; background: #ffffff;">
+        <input type="text" id="tgAdminUserIdInput" placeholder="User ID (mis. 6939581875)" style="font-size: 0.82rem; padding: 6px 8px;" />
+        <input type="text" id="tgAdminNameInput" placeholder="Nama Admin (opsional)" style="font-size: 0.82rem; padding: 6px 8px;" />
+        <input type="text" id="tgAdminPhoneInput" placeholder="No. HP / Kontak (0812...)" style="font-size: 0.82rem; padding: 6px 8px;" />
+        <div style="display: flex; gap: 6px; align-items: center;">
+          <button type="button" id="btnSaveTgAdminEntry" class="primary sm" style="flex: 1;" onclick="submitTelegramAdminEntry()">+ Simpan Admin</button>
+          <button type="button" id="btnCancelTgAdminEdit" class="secondary sm hidden" onclick="clearTelegramAdminForm()" title="Batal edit">Batal</button>
+        </div>
+      </div>
+
+      <div id="tgAdminsList" style="display: flex; flex-direction: column; gap: 6px;">
+        <div style="font-size: 0.82rem; color: #64748b;">Belum ada daftar admin dimuat. Klik <strong>Segarkan Daftar</strong>.</div>
+      </div>
+
+      <div style="font-size: 0.75rem; color: #64748b; margin-top: 8px;">
+        💡 <em>Info nomor HP:</em> Telegram tidak membuka nomor HP lewat API otomatis. Nomor tampil setelah admin membagikan <strong>Kartu Kontak</strong> ke bot, mendaftar via <code>/tgadmin</code>, atau diisi lewat form di atas (isi No. HP tanpa User ID untuk antrean verifikasi otomatis).
+      </div>
+    </div>
+    <!-- TELEGRAM_ADMIN_LIST_END -->
+
+
     <div id="telegramTestFeedbackBox" class="info-banner hidden" style="margin-top: 8px; margin-bottom: 10px;"></div>
 
     <div style="display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap; margin-top: 12px;">
@@ -2261,7 +2295,7 @@
   <script src="js/navigation.js?v=20261217_195452"></script>
   <script src="js/tabChat.js?v=20261216_182000"></script>
   <script src="js/tabRules.js?v=20261216_182000"></script>
-  <script src="js/tabGroups.js?v=20261218_013521"></script>
+  <script src="js/tabGroups.js?v=20261218_015828"></script>
   <script src="js/tabAi.js?v=20261217_082110"></script>
   <script src="js/tabPricing.js?v=20261216_182000"></script>
   <script src="js/tabStore.js?v=20261217_194934"></script>

@@ -678,6 +678,356 @@ Object.assign(window, {
 })();
 // === TELEGRAM_DETECTED_GROUPS_UI_END ===
 
+// === TELEGRAM_ADMIN_LIST_UI_START ===
+(function () {
+  let _tgAdminsCache = [];
+  let _tgPendingPhonesCache = [];
+  let _tgAdminsBotId = '';
+  let _tgAdminsLastAutoFetchAt = 0;
+  let _tgAdminsLoading = false;
+
+  function escAdmHtml(str) {
+    return String(str || '').replace(/[&<>"']/g, (ch) => ({
+      '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
+    }[ch]));
+  }
+
+  function getAdmActiveBotId() {
+    return String(window.AppState?.ACTIVE_BOT_ID || 'bot_utama').trim() || 'bot_utama';
+  }
+
+  function readAdminIdsFromInput() {
+    const el = document.getElementById('telegramAdminIdsInput');
+    const raw = el ? String(el.value || '') : '';
+    return Array.from(new Set(raw.split(/[,;\s]+/).map((s) => s.trim()).filter((s) => /^\d{5,}$/.test(s))));
+  }
+
+  function writeAdminIdsToInput(list) {
+    const el = document.getElementById('telegramAdminIdsInput');
+    if (!el) return;
+    el.value = Array.from(new Set(list.filter((s) => /^\d{5,}$/.test(s)))).join(', ');
+  }
+
+  function clearTelegramAdminForm() {
+    const u = document.getElementById('tgAdminUserIdInput');
+    const n = document.getElementById('tgAdminNameInput');
+    const p = document.getElementById('tgAdminPhoneInput');
+    const c = document.getElementById('btnCancelTgAdminEdit');
+    const b = document.getElementById('btnSaveTgAdminEntry');
+    if (u) u.value = '';
+    if (n) n.value = '';
+    if (p) p.value = '';
+    if (c) c.classList.add('hidden');
+    if (b) b.textContent = '+ Simpan Admin';
+  }
+
+  function bindAdminListActions(listEl) {
+    if (!listEl || listEl.dataset.tgAdmBound === '1') return;
+    listEl.dataset.tgAdmBound = '1';
+    listEl.addEventListener('click', async (ev) => {
+      const btn = ev.target.closest('button[data-tg-admin-action]');
+      if (!btn) return;
+      const action = btn.getAttribute('data-tg-admin-action') || '';
+      const uid = btn.getAttribute('data-tg-user-id') || '';
+      const phone = btn.getAttribute('data-tg-phone') || '';
+
+      if (action === 'toggle-config' && /^\d{5,}$/.test(uid)) {
+        const cur = readAdminIdsFromInput();
+        if (cur.includes(uid)) {
+          writeAdminIdsToInput(cur.filter((id) => id !== uid));
+          if (typeof showTelegramFeedback === 'function') {
+            showTelegramFeedback('User ID ' + uid + ' dilepas dari kolom ID User Admin Telegram. Klik "Simpan Pengaturan Telegram" untuk menyimpan.', false);
+          }
+        } else {
+          writeAdminIdsToInput([...cur, uid]);
+          if (typeof showTelegramFeedback === 'function') {
+            showTelegramFeedback('User ID ' + uid + ' ditambahkan ke kolom ID User Admin Telegram. Klik "Simpan Pengaturan Telegram" untuk menyimpan.', false);
+          }
+        }
+        renderTelegramAdmins(_tgAdminsCache, _tgPendingPhonesCache);
+      } else if (action === 'edit' && /^\d{5,}$/.test(uid)) {
+        const row = _tgAdminsCache.find((a) => String(a.user_id) === uid);
+        const uEl = document.getElementById('tgAdminUserIdInput');
+        const nEl = document.getElementById('tgAdminNameInput');
+        const pEl = document.getElementById('tgAdminPhoneInput');
+        const cEl = document.getElementById('btnCancelTgAdminEdit');
+        const bEl = document.getElementById('btnSaveTgAdminEntry');
+        if (uEl) uEl.value = uid;
+        if (nEl) nEl.value = row?.name || '';
+        if (pEl) pEl.value = row?.phone_display || row?.phone || '';
+        if (cEl) cEl.classList.remove('hidden');
+        if (bEl) bEl.textContent = 'Simpan Edit';
+        if (pEl && !pEl.value) pEl.focus();
+        else if (nEl) nEl.focus();
+      } else if (action === 'remove-admin' && /^\d{5,}$/.test(uid)) {
+        const row = _tgAdminsCache.find((a) => String(a.user_id) === uid);
+        const label = row?.name ? row.name + ' (' + uid + ')' : uid;
+        const extra = row?.in_whitelist ? ' (termasuk dari whitelist global /tgadmin)' : '';
+        if (!confirm('Hapus data admin "' + label + '" dari daftar' + extra + '?')) return;
+        const botId = getAdmActiveBotId();
+        try {
+          const qs = row?.in_whitelist ? '?removeWhitelist=1' : '';
+          const res = await apiFetch('/api/accounts/' + encodeURIComponent(botId) + '/telegram/admins/' + encodeURIComponent(uid) + qs, {
+            method: 'DELETE'
+          });
+          renderTelegramAdmins(res?.admins || [], res?.pendingPhones || []);
+          if (readAdminIdsFromInput().includes(uid) && typeof showTelegramFeedback === 'function') {
+            showTelegramFeedback('Data tersimpan dihapus. Untuk mencabut akses, klik "✓ Admin" lalu "Simpan Pengaturan Telegram".', false);
+          }
+        } catch (err) {
+          alert('Gagal menghapus admin Telegram: ' + err.message);
+        }
+      } else if (action === 'remove-pending' && /^\d{9,}$/.test(phone)) {
+        if (!confirm('Hapus nomor HP "' + phone + '" dari antrean verifikasi admin?')) return;
+        const botId = getAdmActiveBotId();
+        try {
+          const res = await apiFetch('/api/accounts/' + encodeURIComponent(botId) + '/telegram/admins/' + encodeURIComponent('phone:' + phone), {
+            method: 'DELETE'
+          });
+          renderTelegramAdmins(res?.admins || [], res?.pendingPhones || []);
+        } catch (err) {
+          alert('Gagal menghapus antrean nomor HP: ' + err.message);
+        }
+      }
+    });
+  }
+
+  function renderTelegramAdmins(admins, pendingPhones) {
+    _tgAdminsCache = Array.isArray(admins) ? admins : [];
+    _tgPendingPhonesCache = Array.isArray(pendingPhones) ? pendingPhones : [];
+    const listEl = document.getElementById('tgAdminsList');
+    const badgeEl = document.getElementById('tgAdminsCountBadge');
+    const total = _tgAdminsCache.length + _tgPendingPhonesCache.length;
+    if (badgeEl) {
+      badgeEl.textContent = total + ' Admin';
+      badgeEl.className = 'sync-pill ' + (_tgAdminsCache.length > 0 ? 'ok' : 'neutral');
+    }
+    if (!listEl) return;
+    bindAdminListActions(listEl);
+
+    if (total === 0) {
+      listEl.innerHTML = '<div style="font-size:0.82rem;color:#64748b;">Belum ada admin Telegram terdaftar/terdeteksi. Isi form di atas atau kirim <code>/id</code> dari akun Telegram admin.</div>';
+      return;
+    }
+
+    const cfgSet = new Set(readAdminIdsFromInput());
+    const adminCards = _tgAdminsCache.map((a) => {
+      const uid = String(a.user_id || '').trim();
+      const nameText = String(a.name || '').trim() || '(Belum Diketahui)';
+      const usernameText = String(a.username || '').trim();
+      const phoneDisp = String(a.phone_display || a.phone || '').trim();
+      const waName = String(a.wa_contact_name || '').trim();
+      const inCfg = cfgSet.has(uid);
+      const inWl = a.in_whitelist === true;
+
+      const badges = [];
+      if (inCfg) badges.push('<span style="font-size:0.7rem;background:#dcfce7;color:#166534;border:1px solid #86efac;padding:1px 6px;border-radius:999px;font-weight:700;">Aktif (Config)</span>');
+      if (inWl) badges.push('<span style="font-size:0.7rem;background:#dbeafe;color:#1e40af;border:1px solid #93c5fd;padding:1px 6px;border-radius:999px;font-weight:700;">Whitelist /tgadmin</span>');
+      if (!inCfg && !inWl) badges.push('<span style="font-size:0.7rem;background:#e2e8f0;color:#334155;padding:1px 6px;border-radius:999px;">Terdeteksi</span>');
+
+      const waHint = (waName && waName.toLowerCase() !== nameText.toLowerCase())
+        ? ' <span style="font-size:0.7rem;background:#ecfdf5;color:#047857;border:1px solid #a7f3d0;padding:0 5px;border-radius:999px;">WA: ' + escAdmHtml(waName) + '</span>'
+        : '';
+      const phoneHtml = phoneDisp
+        ? 'Kontak: <code>' + escAdmHtml(phoneDisp) + '</code>' + waHint
+        : 'Kontak: <em style="color:#94a3b8;">belum diisi</em>';
+
+      return (
+        '<div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;padding:8px 10px;border:1px solid #e2e8f0;border-radius:8px;background:#ffffff;">' +
+          '<div style="min-width:190px;">' +
+            '<div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">' +
+              '<strong style="font-size:0.86rem;color:#0f172a;">' + escAdmHtml(nameText) + '</strong>' +
+              (usernameText ? '<span style="font-size:0.76rem;color:#64748b;">@' + escAdmHtml(usernameText) + '</span>' : '') +
+              badges.join('') +
+            '</div>' +
+            '<div style="font-size:0.76rem;color:#475569;margin-top:2px;">ID: <code>' + escAdmHtml(uid) + '</code> · ' + phoneHtml + '</div>' +
+          '</div>' +
+          '<div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">' +
+            '<button type="button" class="' + (inCfg ? 'success' : 'secondary') + ' sm" data-tg-admin-action="toggle-config" data-tg-user-id="' + escAdmHtml(uid) + '">' + (inCfg ? '✓ Admin' : 'Pakai: Admin') + '</button>' +
+            '<button type="button" class="secondary sm" data-tg-admin-action="edit" data-tg-user-id="' + escAdmHtml(uid) + '">Edit</button>' +
+            '<button type="button" class="secondary sm" data-tg-admin-action="remove-admin" data-tg-user-id="' + escAdmHtml(uid) + '" title="Hapus dari daftar">✕</button>' +
+          '</div>' +
+        '</div>'
+      );
+    });
+
+    const pendingCards = _tgPendingPhonesCache.map((p) => {
+      const np = String(p.phone || '').trim();
+      const pDisp = String(p.phone_display || np).trim();
+      const pName = String(p.name || '').trim() || '(Calon Admin)';
+      const waName = String(p.wa_contact_name || '').trim();
+      const waHint = (waName && waName.toLowerCase() !== pName.toLowerCase())
+        ? ' <span style="font-size:0.7rem;background:#ecfdf5;color:#047857;border:1px solid #a7f3d0;padding:0 5px;border-radius:999px;">WA: ' + escAdmHtml(waName) + '</span>'
+        : '';
+      return (
+        '<div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;padding:8px 10px;border:1px solid #fde68a;border-radius:8px;background:#fffbeb;">' +
+          '<div style="min-width:190px;">' +
+            '<div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">' +
+              '<strong style="font-size:0.86rem;color:#0f172a;">' + escAdmHtml(pName) + '</strong>' +
+              '<span style="font-size:0.7rem;background:#fef3c7;color:#92400e;border:1px solid #fcd34d;padding:1px 6px;border-radius:999px;font-weight:700;">Menunggu Verifikasi</span>' +
+            '</div>' +
+            '<div style="font-size:0.76rem;color:#475569;margin-top:2px;">Kontak: <code>' + escAdmHtml(pDisp) + '</code>' + waHint + ' · <em>menunggu kirim kontak di bot</em></div>' +
+          '</div>' +
+          '<button type="button" class="secondary sm" data-tg-admin-action="remove-pending" data-tg-phone="' + escAdmHtml(np) + '" title="Hapus dari antrean">✕</button>' +
+        '</div>'
+      );
+    });
+
+    listEl.innerHTML = [...adminCards, ...pendingCards].join('');
+  }
+
+  async function refreshTelegramAdmins(forceSync = false) {
+    if (_tgAdminsLoading && !forceSync) return;
+    const botId = getAdmActiveBotId();
+    const btn = document.getElementById('btnRefreshTgAdmins');
+    const listEl = document.getElementById('tgAdminsList');
+    _tgAdminsBotId = botId;
+    _tgAdminsLastAutoFetchAt = Date.now();
+    _tgAdminsLoading = true;
+    const origText = btn ? btn.textContent : '';
+    if (btn && forceSync) {
+      btn.disabled = true;
+      btn.textContent = '⏳ Menyegarkan...';
+    }
+    try {
+      let res;
+      if (forceSync) {
+        const token = String(document.getElementById('telegramBotTokenInput')?.value || '').trim();
+        const adminIdsStr = String(document.getElementById('telegramAdminIdsInput')?.value || '').trim();
+        res = await apiFetch('/api/accounts/' + encodeURIComponent(botId) + '/telegram/admins/sync', {
+          method: 'POST',
+          timeoutMs: 25000,
+          body: JSON.stringify({ telegram_bot_token: token, telegram_admin_ids: adminIdsStr })
+        });
+      } else {
+        res = await apiFetch('/api/accounts/' + encodeURIComponent(botId) + '/telegram/admins', {
+          method: 'GET',
+          timeoutMs: 15000
+        });
+      }
+      renderTelegramAdmins(res?.admins || [], res?.pendingPhones || []);
+      if (forceSync && typeof showTelegramFeedback === 'function') {
+        const n = (res?.admins?.length || 0) + (res?.pendingPhones?.length || 0);
+        const errCount = Array.isArray(res?.errors) ? res.errors.length : 0;
+        const msg = errCount > 0
+          ? 'Daftar admin diperbarui (' + n + ' item). ' + errCount + ' ID belum bisa diambil namanya (pastikan user tersebut pernah chat/start bot).' 
+          : '✅ Daftar admin Telegram diperbarui (' + n + ' item).';
+        showTelegramFeedback(msg, errCount > 0);
+      }
+    } catch (err) {
+      if (forceSync && typeof showTelegramFeedback === 'function') {
+        showTelegramFeedback('❌ Gagal menyegarkan daftar admin: ' + err.message, true);
+      } else if (listEl && _tgAdminsCache.length === 0) {
+        listEl.innerHTML = '<div style="font-size:0.82rem;color:#b91c1c;">Gagal memuat daftar admin: ' + escAdmHtml(err.message) + '</div>';
+      }
+    } finally {
+      _tgAdminsLoading = false;
+      if (btn && forceSync) {
+        btn.disabled = false;
+        btn.textContent = origText || '🔄 Segarkan Daftar';
+      }
+    }
+  }
+
+  async function submitTelegramAdminEntry() {
+    const botId = getAdmActiveBotId();
+    const uVal = String(document.getElementById('tgAdminUserIdInput')?.value || '').trim();
+    const nVal = String(document.getElementById('tgAdminNameInput')?.value || '').trim();
+    const pVal = String(document.getElementById('tgAdminPhoneInput')?.value || '').trim();
+    const btn = document.getElementById('btnSaveTgAdminEntry');
+    if (!uVal && !pVal) {
+      alert('Isi User ID Telegram atau No. HP / Kontak terlebih dahulu.');
+      return;
+    }
+    if (btn) btn.disabled = true;
+    try {
+      const res = await apiFetch('/api/accounts/' + encodeURIComponent(botId) + '/telegram/admins', {
+        method: 'POST',
+        timeoutMs: 15000,
+        body: JSON.stringify({ user_id: uVal, name: nVal, phone: pVal })
+      });
+      if (res?.mode === 'user_id' && res?.savedUserId) {
+        const cur = readAdminIdsFromInput();
+        if (!cur.includes(res.savedUserId)) {
+          writeAdminIdsToInput([...cur, res.savedUserId]);
+        }
+      }
+      renderTelegramAdmins(res?.admins || [], res?.pendingPhones || []);
+      clearTelegramAdminForm();
+      if (typeof showTelegramFeedback === 'function') {
+        if (res?.mode === 'pending_phone') {
+          showTelegramFeedback('Nomor HP ditambahkan ke antrean verifikasi. Saat pengguna membuka bot Telegram, akan muncul tombol Verifikasi Nomor HP Admin.', false);
+        } else if (res?.mode === 'already_admin') {
+          showTelegramFeedback('Nomor HP tersebut sudah terdaftar sebagai admin whitelist.', false);
+        } else {
+          showTelegramFeedback('✅ Data nama/kontak admin Telegram disimpan. Klik "Simpan Pengaturan Telegram" jika User ID baru ditambahkan.', false);
+        }
+      }
+    } catch (err) {
+      alert('Gagal menyimpan data admin Telegram: ' + err.message);
+    } finally {
+      if (btn) btn.disabled = false;
+    }
+  }
+
+  function maybeAutoLoadTelegramAdmins() {
+    const botId = getAdmActiveBotId();
+    const card = document.getElementById('telegramGroupCard');
+    if (!card || card.classList.contains('hidden') || card.style.display === 'none') return;
+    const now = Date.now();
+    if (botId !== _tgAdminsBotId || now - _tgAdminsLastAutoFetchAt > 30000) {
+      refreshTelegramAdmins(false);
+    }
+  }
+
+  const origPop = window.populateTelegramSettingsForm;
+  if (typeof origPop === 'function' && !origPop.__tgAdminsWrapped) {
+    const w = function wrappedPopulateTelegramForAdmins(cfg, force) {
+      const r = origPop.apply(this, arguments);
+      if (getAdmActiveBotId() !== _tgAdminsBotId) maybeAutoLoadTelegramAdmins();
+      else renderTelegramAdmins(_tgAdminsCache, _tgPendingPhonesCache);
+      return r;
+    };
+    w.__tgAdminsWrapped = true;
+    window.populateTelegramSettingsForm = w;
+  }
+
+  const origSync = window.syncTelegramCardVisibility;
+  if (typeof origSync === 'function' && !origSync.__tgAdminsWrapped) {
+    const w = function wrappedSyncTelegramVisForAdmins() {
+      const r = origSync.apply(this, arguments);
+      maybeAutoLoadTelegramAdmins();
+      return r;
+    };
+    w.__tgAdminsWrapped = true;
+    window.syncTelegramCardVisibility = w;
+  }
+
+  const origSave = window.saveTelegramSettings;
+  if (typeof origSave === 'function' && !origSave.__tgAdminsWrapped) {
+    const w = async function wrappedSaveTelegramForAdmins() {
+      const r = await origSave.apply(this, arguments);
+      renderTelegramAdmins(_tgAdminsCache, _tgPendingPhonesCache);
+      return r;
+    };
+    w.__tgAdminsWrapped = true;
+    window.saveTelegramSettings = w;
+  }
+
+  document.addEventListener('DOMContentLoaded', () => {
+    const admEl = document.getElementById('telegramAdminIdsInput');
+    if (admEl) admEl.addEventListener('input', () => renderTelegramAdmins(_tgAdminsCache, _tgPendingPhonesCache));
+    setTimeout(maybeAutoLoadTelegramAdmins, 350);
+  });
+
+  window.refreshTelegramAdmins = refreshTelegramAdmins;
+  window.submitTelegramAdminEntry = submitTelegramAdminEntry;
+  window.clearTelegramAdminForm = clearTelegramAdminForm;
+  window.renderTelegramAdmins = renderTelegramAdmins;
+})();
+// === TELEGRAM_ADMIN_LIST_UI_END ===
+
+
 // === TELEGRAM_GROUP_INTEGRATION_END ===
 
 // === WA_EXCLUDED_GROUPS_WHITELIST_START ===
