@@ -650,7 +650,7 @@ Object.assign(window,{renderAccountSelector,focusFeatureCard,switchTab,renderFea
     'tab-rules:ruleFormCard': 'Tambah / Edit Auto-Reply',
     'tab-ai:aiConfigCard': 'Konfigurasi Asisten AI',
     'tab-ai:aiPromptCard': 'System Prompt & Knowledge Base',
-    'tab-groups:groupReplySettingsCard': 'Pengaturan Bot & Forward Grup',
+    'tab-groups:groupReplySettingsCard': 'Pengaturan Balasan Grup WA',
     'tab-groups:telegramGroupCard': 'Integrasi Grup Telegram',
     'tab-groups:waExcludedGroupsCard': 'Grup WhatsApp yang Dikecualikan',
     'tab-store:storeProfileCard': 'Profil Toko & Pembayaran QRIS',
