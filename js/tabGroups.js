@@ -1674,3 +1674,69 @@ Object.assign(window, {
   syncWaResiGroupsCardVisibility
 });
 // === WA_RESI_GROUPS_SILENT_END ===
+
+
+/* WA_RESI_CLICK_FORCE_FIX_V1 */
+(function forceWaResiTabOpen() {
+  function openWaResiCardNow() {
+    const state = (window.AppState = window.AppState || {});
+    state.activeFeatureByTab = state.activeFeatureByTab || {};
+    state.activeFeatureByTab['tab-groups'] = 'waResiGroupsCard';
+
+    // Pastikan tab-groups aktif
+    const tabGroups = document.getElementById('tab-groups');
+    if (tabGroups) {
+      tabGroups.classList.remove('hidden');
+      tabGroups.style.display = '';
+    }
+
+    // Sembunyikan kartu grup lain
+    ['groupReplySettingsCard', 'telegramGroupCard', 'waExcludedGroupsCard'].forEach((id) => {
+      const el = document.getElementById(id);
+      if (el) { el.classList.add('hidden'); el.style.display = 'none'; }
+    });
+
+    // Tampilkan kartu Grup WA Resi (Diam)
+    const card = document.getElementById('waResiGroupsCard');
+    if (card) {
+      card.classList.remove('hidden');
+      card.style.display = '';
+    }
+
+    // Update status active di sidebar
+    document.querySelectorAll('.fonnte-nav-item[data-fn-tab="tab-groups"]').forEach((btn) => {
+      btn.classList.toggle('active', btn.getAttribute('data-fn-card') === 'waResiGroupsCard');
+    });
+
+    if (typeof window.ensureWaResiGroupsLoaded === 'function') {
+      try { window.ensureWaResiGroupsLoaded(); } catch (_) {}
+    } else if (typeof window.renderWaResiGroupsChecklist === 'function') {
+      try { window.renderWaResiGroupsChecklist(); } catch (_) {}
+    }
+  }
+
+  // Intercept klik langsung pada tombol sidebar "Grup WA Resi (Diam)"
+  document.addEventListener('click', (ev) => {
+    const btn = ev.target && ev.target.closest ? ev.target.closest('[data-fn-card="waResiGroupsCard"]') : null;
+    if (!btn) return;
+    setTimeout(openWaResiCardNow, 0);
+    setTimeout(openWaResiCardNow, 80);
+    setTimeout(openWaResiCardNow, 220);
+  }, true);
+
+  // Bungkus focusFeatureCard agar selalu mendukung waResiGroupsCard
+  const origFocus = window.focusFeatureCard;
+  if (typeof origFocus === 'function' && !origFocus.__waResiForceWrapped) {
+    const wrapped = function (cardId, tabId) {
+      const res = origFocus.apply(this, arguments);
+      if (cardId === 'waResiGroupsCard') {
+        openWaResiCardNow();
+      }
+      return res;
+    };
+    wrapped.__waResiForceWrapped = true;
+    window.focusFeatureCard = wrapped;
+  }
+
+  window.openWaResiCardNow = openWaResiCardNow;
+})();
