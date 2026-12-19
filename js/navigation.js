@@ -72,7 +72,8 @@ function renderFeatureSidebar(activeTabId) {
     'tab-groups': [
       { label: '\u{1F916} Balasan Bot di Grup', target: 'groupReplySettingsCard', badge: cfg.allow_group_reply ? 'AKTIF' : 'OFF', badgeClass: cfg.allow_group_reply ? 'ok' : 'danger' },
       { label: '\u2708\uFE0F Integrasi Grup Telegram', target: 'telegramGroupCard', badge: cfg.telegram_enabled ? 'ON' : 'OFF', badgeClass: cfg.telegram_enabled ? 'ok' : 'danger' },
-      { label: '\u{1F6E1}\uFE0F Grup WA Dikecualikan', target: 'waExcludedGroupsCard', badge: `${Array.isArray(state.allowedGroupsSelected) ? state.allowedGroupsSelected.length : (Array.isArray(cfg.allowed_groups) ? cfg.allowed_groups.length : 0)}`, badgeClass: ((Array.isArray(state.allowedGroupsSelected) ? state.allowedGroupsSelected.length : (Array.isArray(cfg.allowed_groups) ? cfg.allowed_groups.length : 0)) > 0) ? 'ok' : 'danger' }
+      { label: '\u{1F6E1}\uFE0F Grup WA Dikecualikan', target: 'waExcludedGroupsCard', badge: `${Array.isArray(state.allowedGroupsSelected) ? state.allowedGroupsSelected.length : (Array.isArray(cfg.allowed_groups) ? cfg.allowed_groups.length : 0)}`, badgeClass: ((Array.isArray(state.allowedGroupsSelected) ? state.allowedGroupsSelected.length : (Array.isArray(cfg.allowed_groups) ? cfg.allowed_groups.length : 0)) > 0) ? 'ok' : 'danger' },
+      { label: '\u{1F4E6} Grup WA Resi (Diam)', target: 'waResiGroupsCard', badge: `${Array.isArray(state.waResiGroupsSelected) ? state.waResiGroupsSelected.length : (Array.isArray(cfg.wa_resi_groups) ? cfg.wa_resi_groups.length : 0)}`, badgeClass: ((Array.isArray(state.waResiGroupsSelected) ? state.waResiGroupsSelected.length : (Array.isArray(cfg.wa_resi_groups) ? cfg.wa_resi_groups.length : 0)) > 0) ? 'ok' : 'neutral' }
     ],
     'tab-ai': [
       { label: '\u{1F916} Status & Model AI', target: 'aiConfigCard', badge: cfg.ai_enabled ? 'AKTIF' : 'OFF', badgeClass: cfg.ai_enabled ? 'ok' : 'danger' },
@@ -653,6 +654,7 @@ Object.assign(window,{renderAccountSelector,focusFeatureCard,switchTab,renderFea
     'tab-groups:groupReplySettingsCard': 'Pengaturan Balasan Grup WA',
     'tab-groups:telegramGroupCard': 'Integrasi Grup Telegram',
     'tab-groups:waExcludedGroupsCard': 'Grup WhatsApp yang Dikecualikan',
+    'tab-groups:waResiGroupsCard': 'Grup WA Resi (Mode Diam Total)',
     'tab-store:storeProfileCard': 'Profil Toko & Pembayaran QRIS',
     'tab-store:storePricingCard': 'Penyesuaian Harga & Promo Katalog',
     'tab-store:offHoursCard': 'Jam Operasional & Luar Jam Kerja',

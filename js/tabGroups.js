@@ -369,7 +369,7 @@ function applyGroupTabSingleCardIsolation() {
   const active = typeof isGroupTabSelected === 'function'
     ? isGroupTabSelected()
     : (window.AppState?.ACTIVE_TAB === 'tab-groups');
-  const ids = ['groupReplySettingsCard', 'telegramGroupCard', 'waExcludedGroupsCard'];
+  const ids = ['groupReplySettingsCard', 'telegramGroupCard', 'waExcludedGroupsCard', 'waResiGroupsCard'];
   const storedId = (window.AppState?.activeFeatureByTab && window.AppState.activeFeatureByTab['tab-groups']) || 'groupReplySettingsCard';
   const validId = ids.includes(storedId) ? storedId : 'groupReplySettingsCard';
   for (const cid of ids) {
@@ -1386,3 +1386,291 @@ Object.assign(window, {
   syncWaExcludedGroupsCardVisibility
 });
 // === WA_EXCLUDED_GROUPS_WHITELIST_END ===
+
+// === WA_RESI_GROUPS_SILENT_START ===
+function normalizeWaResiGroupsArray(raw) {
+  return typeof normalizeAllowedGroupsArray === 'function' ? normalizeAllowedGroupsArray(raw) : [];
+}
+
+function updateWaResiGroupsBadges() {
+  const state = (window.AppState = window.AppState || {});
+  const count = normalizeWaResiGroupsArray(state.waResiGroupsSelected || []).length;
+  document.querySelectorAll('#waResiGroupsCountBadge, .badge-wa-resi-groups').forEach((el) => {
+    el.textContent = count + ' Grup Resi';
+    el.className = count > 0 ? 'sync-pill ok badge-wa-resi-groups' : 'sync-pill neutral badge-wa-resi-groups';
+  });
+  document.querySelectorAll('#fnBadgeWaResiGroups, .fn-badge-wa-resi-groups').forEach((el) => {
+    el.textContent = String(count);
+    el.className = count > 0 ? 'fonnte-nav-badge ok fn-badge-wa-resi-groups' : 'fonnte-nav-badge neutral fn-badge-wa-resi-groups';
+  });
+}
+
+function populateWaResiGroupsForm(cfg, force = false) {
+  if (!cfg || typeof cfg !== 'object') return;
+  const state = (window.AppState = window.AppState || {});
+  const activeBot = String(state.ACTIVE_BOT_ID || cfg.id || '');
+  const botChanged = state.waResiGroupsBotId !== activeBot;
+  if (!force && !botChanged && state.waResiGroupsDirty) {
+    updateWaResiGroupsBadges();
+    return;
+  }
+  state.waResiGroupsBotId = activeBot;
+  state.waResiGroupsSelected = normalizeWaResiGroupsArray(cfg.wa_resi_groups || []);
+  if (force || botChanged) state.waResiGroupsDirty = false;
+  updateWaResiGroupsBadges();
+  renderWaResiGroupsChecklist();
+}
+
+function getFilteredWaResiEntries() {
+  const state = (window.AppState = window.AppState || {});
+  const cachedGroups = Array.isArray(state.waGroupsCache) ? state.waGroupsCache : [];
+  const selectedSet = new Set(normalizeWaResiGroupsArray(state.waResiGroupsSelected || []));
+  const whitelistSet = new Set(normalizeWaResiGroupsArray(state.allowedGroupsSelected || []));
+  const byJid = new Map();
+  for (const g of cachedGroups) {
+    const rawJid = String(g?.id || g?.jid || g?.group_jid || '').trim().toLowerCase();
+    if (!rawJid || !rawJid.endsWith('@g.us')) continue;
+    const subj = String(g?.subject || g?.name || g?.group_name || rawJid).trim();
+    byJid.set(rawJid, { jid: rawJid, subject: subj || rawJid });
+  }
+  for (const jid of selectedSet) {
+    if (!byJid.has(jid)) byJid.set(jid, { jid, subject: jid });
+  }
+  const searchInput = document.getElementById('waResiGroupSearchInput');
+  const query = searchInput ? String(searchInput.value || '').trim().toLowerCase() : '';
+  const allEntries = Array.from(byJid.values()).sort((a, b) => a.subject.localeCompare(b.subject, 'id', { sensitivity: 'base' }));
+  const filtered = query ? allEntries.filter((it) => it.subject.toLowerCase().includes(query) || it.jid.toLowerCase().includes(query)) : allEntries;
+  return { allEntries, filtered, selectedSet, whitelistSet };
+}
+
+function renderWaResiGroupsChecklist() {
+  const container = document.getElementById('waResiGroupsChecklist');
+  const infoEl = document.getElementById('waResiGroupsInfoText');
+  if (!container) return;
+  const { allEntries, filtered, selectedSet, whitelistSet } = getFilteredWaResiEntries();
+  updateWaResiGroupsBadges();
+  if (infoEl) {
+    infoEl.textContent = 'Menampilkan ' + filtered.length + ' dari ' + allEntries.length + ' grup WhatsApp (' + selectedSet.size + ' dijadikan grup resi mode diam).';
+  }
+  let nextHtml = '';
+  if (!allEntries.length) {
+    nextHtml = '<div style="font-size:0.84rem;color:#64748b;padding:8px;">Belum ada grup WhatsApp ditemukan untuk akun ini. Pastikan WhatsApp sudah <strong>Terhubung</strong>, lalu klik <strong>Muat Ulang Daftar Grup WA</strong> (atau masukkan JID <code>@g.us</code> manual di atas).</div>';
+  } else if (!filtered.length) {
+    nextHtml = '<div style="font-size:0.84rem;color:#64748b;padding:8px;">Tidak ada grup WhatsApp yang cocok dengan kata kunci pencarian.</div>';
+  } else {
+    nextHtml = filtered.map((item) => {
+      const isChecked = selectedSet.has(item.jid);
+      const inWhitelist = whitelistSet.has(item.jid);
+      const safeJid = escapeHtml(item.jid);
+      const safeSubject = escapeHtml(item.subject);
+      const rowBg = isChecked ? '#eff6ff' : '#ffffff';
+      const rowBorder = isChecked ? '#93c5fd' : '#cbd5e1';
+      const badge = isChecked
+        ? (inWhitelist ? '<span class="sync-pill warn" style="flex:0 0 auto;">Mode Diam Prioritas</span>' : '<span class="sync-pill ok" style="flex:0 0 auto;">Resi Otomatis (Diam)</span>')
+        : '<span class="sync-pill neutral" style="flex:0 0 auto;">Nonaktif</span>';
+      return '<label style="display:flex;align-items:center;justify-content:space-between;gap:10px;padding:9px 12px;border-radius:8px;border:1px solid ' + rowBorder + ';background:' + rowBg + ';cursor:pointer;margin:0;">' +
+        '<span style="display:flex;align-items:center;gap:10px;min-width:0;flex:1;">' +
+        '<input type="checkbox" ' + (isChecked ? 'checked ' : '') + 'data-jid="' + safeJid + '" onchange="toggleWaResiGroup(this.dataset.jid, this.checked)" style="width:17px;height:17px;cursor:pointer;flex:0 0 auto;" />' +
+        '<span style="min-width:0;flex:1;"><strong style="display:block;font-size:0.88rem;color:#0f172a;word-break:break-word;">' + safeSubject + '</strong><code style="font-size:0.75rem;color:#475569;word-break:break-all;">' + safeJid + '</code></span>' +
+        '</span>' + badge + '</label>';
+    }).join('');
+  }
+  if (container.__lastResiHtml !== nextHtml) {
+    container.__lastResiHtml = nextHtml;
+    container.innerHTML = nextHtml;
+  }
+}
+
+function toggleWaResiGroup(jid, checked) {
+  const cleanJid = String(jid || '').trim().toLowerCase();
+  if (!cleanJid) return;
+  const state = (window.AppState = window.AppState || {});
+  const nextSet = new Set(normalizeWaResiGroupsArray(state.waResiGroupsSelected || []));
+  if (checked) nextSet.add(cleanJid); else nextSet.delete(cleanJid);
+  state.waResiGroupsSelected = Array.from(nextSet);
+  state.waResiGroupsDirty = true;
+  renderWaResiGroupsChecklist();
+  if (typeof window.renderFeatureSidebar === 'function') window.renderFeatureSidebar();
+}
+
+function toggleAllFilteredWaResiGroups(checked) {
+  const state = (window.AppState = window.AppState || {});
+  const { filtered, selectedSet } = getFilteredWaResiEntries();
+  if (!filtered.length) return;
+  for (const item of filtered) {
+    if (checked) selectedSet.add(item.jid); else selectedSet.delete(item.jid);
+  }
+  state.waResiGroupsSelected = Array.from(selectedSet);
+  state.waResiGroupsDirty = true;
+  renderWaResiGroupsChecklist();
+  if (typeof window.renderFeatureSidebar === 'function') window.renderFeatureSidebar();
+}
+
+function addManualWaResiGroup() {
+  const input = document.getElementById('waResiManualJidInput');
+  const raw = input ? String(input.value || '').trim().toLowerCase() : '';
+  if (!raw) { alert('Masukkan JID grup WhatsApp (contoh: 120363421730994663@g.us) terlebih dahulu.'); return; }
+  const normalized = raw.endsWith('@g.us') ? raw : raw + '@g.us';
+  if (!/^[^@\s]+@g\.us$/.test(normalized)) { alert('Format JID grup tidak valid. Gunakan format angka@g.us.'); return; }
+  const state = (window.AppState = window.AppState || {});
+  const nextSet = new Set(normalizeWaResiGroupsArray(state.waResiGroupsSelected || []));
+  nextSet.add(normalized);
+  state.waResiGroupsSelected = Array.from(nextSet);
+  state.waResiGroupsDirty = true;
+  if (input) input.value = '';
+  renderWaResiGroupsChecklist();
+  if (typeof window.renderFeatureSidebar === 'function') window.renderFeatureSidebar();
+}
+
+async function refreshWaResiGroups(silent = false) {
+  const btn = document.getElementById('btnRefreshWaResiGroups');
+  const origText = btn ? btn.textContent : 'Muat Ulang Daftar Grup WA';
+  if (btn && !silent) { btn.disabled = true; btn.textContent = 'Memindai grup WA...'; }
+  try {
+    const botId = window.AppState.ACTIVE_BOT_ID;
+    let r;
+    try {
+      r = await apiFetch('/api/groups/sync', { method: 'POST', body: JSON.stringify({ bot_id: botId }) });
+    } catch (_) {
+      r = await apiFetch('/api/accounts/' + encodeURIComponent(botId) + '/groups');
+    }
+    const gs = Array.isArray(r) ? r : (Array.isArray(r?.groups) ? r.groups : []);
+    window.AppState.waGroupsCache = gs;
+    if (Array.isArray(r?.wa_resi_groups) && !window.AppState.waResiGroupsDirty) {
+      window.AppState.waResiGroupsSelected = normalizeWaResiGroupsArray(r.wa_resi_groups);
+    }
+    renderWaResiGroupsChecklist();
+    if (typeof renderWaWhitelistGroupsChecklist === 'function') renderWaWhitelistGroupsChecklist();
+    if (!silent) {
+      alert(gs.length > 0 ? ('Daftar grup WA diperbarui (' + gs.length + ' grup terdeteksi).') : 'Belum ada grup ditemukan dari sesi WA akun ini. Pastikan status WA Terhubung.');
+    }
+  } catch (e) {
+    renderWaResiGroupsChecklist();
+    if (!silent) alert('Gagal memuat grup WA: ' + e.message);
+  } finally {
+    if (btn && !silent) { btn.disabled = false; btn.textContent = origText; }
+  }
+}
+
+async function saveWaResiGroups() {
+  const btn = document.getElementById('btnSaveWaResiGroups');
+  const origText = btn ? btn.textContent : 'Simpan Grup Resi';
+  const state = (window.AppState = window.AppState || {});
+  const selectedGroups = normalizeWaResiGroupsArray(state.waResiGroupsSelected || []);
+  if (btn) { btn.disabled = true; btn.textContent = 'Menyimpan...'; }
+  try {
+    await apiFetch('/api/config', {
+      method: 'POST',
+      body: JSON.stringify({ bot_id: state.ACTIVE_BOT_ID, wa_resi_groups: selectedGroups })
+    });
+    state.waResiGroupsSelected = selectedGroups;
+    state.waResiGroupsDirty = false;
+    if (state.latestBotConfig && typeof state.latestBotConfig === 'object') {
+      state.latestBotConfig.wa_resi_groups = selectedGroups;
+    }
+    updateWaResiGroupsBadges();
+    renderWaResiGroupsChecklist();
+    if (typeof window.renderFeatureSidebar === 'function') window.renderFeatureSidebar();
+    alert('Grup WA Resi (Mode Diam Total) tersimpan (' + selectedGroups.length + ' grup aktif).');
+    if (typeof window.pollState === 'function') await window.pollState(true);
+  } catch (e) {
+    alert('Gagal menyimpan grup resi: ' + e.message);
+  } finally {
+    if (btn) { btn.disabled = false; btn.textContent = origText; }
+  }
+}
+
+function ensureWaResiGroupsLoaded() {
+  renderWaResiGroupsChecklist();
+  if (!Array.isArray(window.AppState?.waGroupsCache) || !window.AppState.waGroupsCache.length) {
+    refreshWaResiGroups(true);
+  }
+}
+
+function syncWaResiGroupsCardVisibility() {
+  const card = document.getElementById('waResiGroupsCard');
+  if (!card) return;
+  const tabGroups = document.getElementById('tab-groups');
+  const tabActive = tabGroups && !tabGroups.classList.contains('hidden');
+  const activeCard = (window.AppState?.activeFeatureByTab && window.AppState.activeFeatureByTab['tab-groups']) || 'groupReplySettingsCard';
+  if (tabActive && activeCard === 'waResiGroupsCard') {
+    card.classList.remove('hidden');
+    card.style.display = '';
+    ['groupReplySettingsCard', 'telegramGroupCard', 'waExcludedGroupsCard'].forEach((id) => {
+      const el = document.getElementById(id);
+      if (el) { el.classList.add('hidden'); el.style.display = 'none'; }
+    });
+    ensureWaResiGroupsLoaded();
+  } else {
+    card.classList.add('hidden');
+    card.style.display = 'none';
+  }
+}
+
+(function wireWaResiGroupsHooks() {
+  const _origPop = window.populateGroupSettingsForm;
+  if (typeof _origPop === 'function' && !_origPop.__waResiWrapped) {
+    const wrapped = function (cfg, force = false) {
+      const r = _origPop.apply(this, arguments);
+      try { populateWaResiGroupsForm(cfg, force); } catch (_) {}
+      return r;
+    };
+    wrapped.__waResiWrapped = true;
+    window.populateGroupSettingsForm = wrapped;
+  }
+  const _origWlPop = window.populateWaWhitelistGroupsForm;
+  if (typeof _origWlPop === 'function' && !_origWlPop.__waResiWrapped) {
+    const wrappedWl = function (cfg, force = false) {
+      const r = _origWlPop.apply(this, arguments);
+      try { populateWaResiGroupsForm(cfg, force); } catch (_) {}
+      return r;
+    };
+    wrappedWl.__waResiWrapped = true;
+    window.populateWaWhitelistGroupsForm = wrappedWl;
+  }
+  const _origRef = window.refreshWaGroups;
+  if (typeof _origRef === 'function' && !_origRef.__waResiWrapped) {
+    const wrappedRef = async function () {
+      const r = await _origRef.apply(this, arguments);
+      try { renderWaResiGroupsChecklist(); } catch (_) {}
+      return r;
+    };
+    wrappedRef.__waResiWrapped = true;
+    window.refreshWaGroups = wrappedRef;
+  }
+  const _origVis = window.syncWaExcludedGroupsCardVisibility;
+  if (typeof _origVis === 'function' && !_origVis.__waResiWrapped) {
+    const wrappedVis = function () {
+      const r = _origVis.apply(this, arguments);
+      try { syncWaResiGroupsCardVisibility(); } catch (_) {}
+      return r;
+    };
+    wrappedVis.__waResiWrapped = true;
+    window.syncWaExcludedGroupsCardVisibility = wrappedVis;
+  }
+  document.addEventListener('click', (ev) => {
+    if (ev.target?.closest && ev.target.closest('[data-fn-tab], .tab-btn, .fonnte-nav-item')) {
+      setTimeout(syncWaResiGroupsCardVisibility, 30);
+      setTimeout(syncWaResiGroupsCardVisibility, 160);
+    }
+  }, true);
+  if (window.AppState?.latestBotConfig) {
+    try { populateWaResiGroupsForm(window.AppState.latestBotConfig, true); } catch (_) {}
+  }
+  setTimeout(syncWaResiGroupsCardVisibility, 120);
+})();
+
+Object.assign(window, {
+  normalizeWaResiGroupsArray,
+  updateWaResiGroupsBadges,
+  populateWaResiGroupsForm,
+  renderWaResiGroupsChecklist,
+  toggleWaResiGroup,
+  toggleAllFilteredWaResiGroups,
+  addManualWaResiGroup,
+  refreshWaResiGroups,
+  saveWaResiGroups,
+  ensureWaResiGroupsLoaded,
+  syncWaResiGroupsCardVisibility
+});
+// === WA_RESI_GROUPS_SILENT_END ===

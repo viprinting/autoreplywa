@@ -912,6 +912,13 @@
         </span>
         <span id="fnBadgeWaWhitelist" class="fonnte-nav-badge neutral fn-badge-wa-whitelist">0</span>
       </button>
+      <button type="button" class="fonnte-nav-item" data-fn-tab="tab-groups" data-fn-card="waResiGroupsCard" onclick="focusFeatureCard('waResiGroupsCard', 'tab-groups')">
+        <span class="fonnte-nav-left">
+          <svg class="pro-nav-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z"/><polyline points="3.27 6.96 12 12.01 20.73 6.96"/><line x1="12" y1="22.08" x2="12" y2="12"/></svg>
+          <span>Grup WA Resi (Diam)</span>
+        </span>
+        <span id="fnBadgeWaResiGroups" class="fonnte-nav-badge neutral fn-badge-wa-resi-groups">0</span>
+      </button>
 
       <div class="fonnte-nav-group">TOKO &amp; PENGATURAN</div>
       <button type="button" class="fonnte-nav-item" data-fn-tab="tab-store" data-fn-card="storeProfileCard" onclick="focusFeatureCard('storeProfileCard', 'tab-store')">
@@ -1513,6 +1520,49 @@
     <div id="waWhitelistGroupsChecklist" style="display: flex; flex-direction: column; gap: 8px; max-height: 360px; overflow-y: auto; padding-right: 2px;"></div>
   </div>
   <!-- WA_EXCLUDED_GROUPS_CARD_END -->
+
+  <!-- WA_RESI_GROUPS_CARD_START -->
+  <div id="waResiGroupsCard" class="card hidden" style="display: none;">
+    <div class="card-header">
+      <div style="display: flex; align-items: center; gap: 8px; flex-wrap: wrap;">
+        <h3 style="margin: 0;">&#x1F4E6; Grup WA Resi Otomatis (Mode Diam Total)</h3>
+        <span id="waResiGroupsCountBadge" class="sync-pill neutral badge-wa-resi-groups">0 Grup Resi</span>
+      </div>
+      <div style="display: flex; gap: 8px; flex-wrap: wrap;">
+        <button type="button" id="btnRefreshWaResiGroups" class="secondary sm" onclick="refreshWaResiGroups()">&#x1F504; Muat Ulang Daftar Grup WA</button>
+        <button type="button" id="btnSaveWaResiGroups" class="success sm" onclick="saveWaResiGroups()">&#x1F4BE; Simpan Grup Resi</button>
+      </div>
+    </div>
+
+    <div class="info-banner">
+      Centang grup WhatsApp yang dipakai untuk melempar foto/PDF resi. Bot di grup terpilih dikunci ke <strong>Mode Diam Total</strong> (tanpa balasan teks, tanpa reaksi emoji, tanpa centang biru <code>sendSeen</code>, dan pesan teks/non-media diabaikan). Semua anggota grup bisa mengirim resi tanpa harus terdaftar di <code>admin_numbers</code>; pesan dari nomor bot sendiri tetap diabaikan, dan jalur chat pribadi admin tetap aktif mendampingi.
+    </div>
+
+    <div class="form-grid" style="margin-bottom: 10px;">
+      <div class="form-group">
+        <label for="waResiGroupSearchInput">Cari Nama atau JID Grup WhatsApp</label>
+        <input type="text" id="waResiGroupSearchInput" placeholder="Ketik nama grup atau @g.us..." oninput="renderWaResiGroupsChecklist()" />
+      </div>
+      <div class="form-group">
+        <label for="waResiManualJidInput">Tambah JID Grup Manual (Opsional)</label>
+        <div style="display: flex; gap: 6px; align-items: center;">
+          <input type="text" id="waResiManualJidInput" placeholder="Contoh: 120363421730994663@g.us" style="flex: 1;" />
+          <button type="button" class="secondary sm" onclick="addManualWaResiGroup()">&#x2795; Tambah</button>
+        </div>
+      </div>
+    </div>
+
+    <div style="display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap; margin-bottom: 10px;">
+      <span id="waResiGroupsInfoText" style="font-size: 0.82rem; color: #475569;">Memuat daftar grup WhatsApp...</span>
+      <div style="display: flex; gap: 6px; flex-wrap: wrap;">
+        <button type="button" class="secondary sm" onclick="toggleAllFilteredWaResiGroups(true)">&#x2611;&#xFE0F; Centang Semua (Filter)</button>
+        <button type="button" class="secondary sm" onclick="toggleAllFilteredWaResiGroups(false)">&#x2B1C; Kosongkan Semua (Filter)</button>
+      </div>
+    </div>
+
+    <div id="waResiGroupsChecklist" style="display: flex; flex-direction: column; gap: 8px; max-height: 360px; overflow-y: auto; padding-right: 2px;"></div>
+  </div>
+  <!-- WA_RESI_GROUPS_CARD_END -->
 </section>
           <!-- TAB 3: KONFIGURASI AI & PROMPT -->
           <section id="tab-ai" class="tab-content hidden">
@@ -2292,10 +2342,10 @@
   <script src="js/state.js?v=20261217_182950"></script>
   <script src="js/api.js?v=20261217_193248"></script>
   <script src="js/storeVars.js?v=20261216_182000"></script>
-  <script src="js/navigation.js?v=20261217_195452"></script>
+  <script src="js/navigation.js?v=20261219_170755."></script>
   <script src="js/tabChat.js?v=20261216_182000"></script>
   <script src="js/tabRules.js?v=20261216_182000"></script>
-  <script src="js/tabGroups.js?v=20261218_015828"></script>
+  <script src="js/tabGroups.js?v=20261219_170755."></script>
   <script src="js/tabAi.js?v=20261217_082110"></script>
   <script src="js/tabPricing.js?v=20261216_182000"></script>
   <script src="js/tabStore.js?v=20261217_194934"></script>
