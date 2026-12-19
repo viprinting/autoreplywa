@@ -1740,3 +1740,112 @@ Object.assign(window, {
 
   window.openWaResiCardNow = openWaResiCardNow;
 })();
+
+
+/* WA_RESI_TAB_LOCK_V2 */
+(function lockWaResiGroupsTabV2() {
+  const TARGET_CARD = 'waResiGroupsCard';
+  const OTHER_CARDS = ['groupReplySettingsCard', 'telegramGroupCard', 'waExcludedGroupsCard'];
+  const state = (window.AppState = window.AppState || {});
+  state.activeFeatureByTab = state.activeFeatureByTab || {};
+
+  function isResiLockActive() {
+    return state.activeFeatureByTab['tab-groups'] === TARGET_CARD;
+  }
+
+  function applyResiCardState() {
+    if (!isResiLockActive()) return;
+    const tabGroups = document.getElementById('tab-groups');
+    if (tabGroups) {
+      tabGroups.classList.remove('hidden');
+      tabGroups.style.display = '';
+    }
+    for (const id of OTHER_CARDS) {
+      const el = document.getElementById(id);
+      if (el && (!el.classList.contains('hidden') || el.style.display !== 'none')) {
+        el.classList.add('hidden');
+        el.style.display = 'none';
+      }
+    }
+    const card = document.getElementById(TARGET_CARD);
+    if (card) {
+      card.classList.remove('hidden');
+      card.style.display = '';
+    }
+    document.querySelectorAll('.fonnte-nav-item').forEach((btn) => {
+      const isTarget = btn.getAttribute('data-fn-tab') === 'tab-groups' && btn.getAttribute('data-fn-card') === TARGET_CARD;
+      if (btn.getAttribute('data-fn-tab') === 'tab-groups') {
+        btn.classList.toggle('active', isTarget);
+      }
+    });
+    if (typeof window.renderWaResiGroupsChecklist === 'function') {
+      try { window.renderWaResiGroupsChecklist(); } catch (_) {}
+    }
+  }
+
+  function wrapGlobalFn(name, afterFn) {
+    const fn = window[name];
+    if (typeof fn === 'function' && !fn.__waResiLockV2) {
+      const wrapped = function () {
+        const res = fn.apply(this, arguments);
+        try { afterFn(arguments); } catch (_) {}
+        return res;
+      };
+      wrapped.__waResiLockV2 = true;
+      window[name] = wrapped;
+    }
+  }
+
+  document.addEventListener('click', (ev) => {
+    const item = ev.target && ev.target.closest ? ev.target.closest('[data-fn-card], [data-fn-tab], .tab-btn, .fonnte-nav-item') : null;
+    if (!item) return;
+    const cardAttr = item.getAttribute('data-fn-card');
+    const tabAttr = item.getAttribute('data-fn-tab');
+
+    if (cardAttr === TARGET_CARD) {
+      state.activeFeatureByTab['tab-groups'] = TARGET_CARD;
+      applyResiCardState();
+      if (typeof window.ensureWaResiGroupsLoaded === 'function') {
+        try { window.ensureWaResiGroupsLoaded(); } catch (_) {}
+      }
+      [50, 180, 450, 900].forEach((ms) => setTimeout(applyResiCardState, ms));
+      return;
+    }
+
+    if (cardAttr && cardAttr !== TARGET_CARD) {
+      if (state.activeFeatureByTab['tab-groups'] === TARGET_CARD) {
+        delete state.activeFeatureByTab['tab-groups'];
+      }
+      return;
+    }
+
+    if (tabAttr && tabAttr !== 'tab-groups') {
+      if (state.activeFeatureByTab['tab-groups'] === TARGET_CARD) {
+        delete state.activeFeatureByTab['tab-groups'];
+      }
+    }
+  }, true);
+
+  wrapGlobalFn('renderFeatureSidebar', applyResiCardState);
+  wrapGlobalFn('syncTabVisibility', applyResiCardState);
+  wrapGlobalFn('switchTab', (args) => {
+    if (args && args[0] && args[0] !== 'tab-groups' && state.activeFeatureByTab['tab-groups'] === TARGET_CARD) {
+      delete state.activeFeatureByTab['tab-groups'];
+    }
+    applyResiCardState();
+  });
+
+  // Jaga agar pollState tidak menimpa kartu saat lock aktif
+  const origOpenNow = window.openWaResiCardNow;
+  window.openWaResiCardNow = function () {
+    state.activeFeatureByTab['tab-groups'] = TARGET_CARD;
+    if (typeof origOpenNow === 'function') {
+      try { origOpenNow(); } catch (_) {}
+    }
+    applyResiCardState();
+  };
+
+  setInterval(() => {
+    if (isResiLockActive()) applyResiCardState();
+  }, 600);
+})();
