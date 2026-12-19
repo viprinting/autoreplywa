@@ -1849,3 +1849,78 @@ Object.assign(window, {
     if (isResiLockActive()) applyResiCardState();
   }, 600);
 })();
+
+
+/* WA_GROUPS_CACHE_PRESERVE_LIVE_V1 */
+(function preserveLiveWaGroupsCache() {
+  const state = (window.AppState = window.AppState || {});
+  function mergeCache(incoming, botId) {
+    const list = Array.isArray(incoming) ? incoming : [];
+    const curBot = String(botId || state.ACTIVE_BOT_ID || '');
+    if (state.waGroupsCacheBotId && curBot && state.waGroupsCacheBotId !== curBot) {
+      state.waGroupsCache = list;
+      state.waGroupsCacheBotId = curBot;
+      return list;
+    }
+    const prev = Array.isArray(state.waGroupsCache) ? state.waGroupsCache : [];
+    const map = new Map();
+    const put = (g) => {
+      const jid = String(g?.id || g?.jid || g?.group_jid || '').trim().toLowerCase();
+      if (!jid || !jid.endsWith('@g.us')) return;
+      const subj = String(g?.subject || g?.name || g?.group_name || '').trim();
+      const existing = map.get(jid);
+      if (!existing) {
+        map.set(jid, { ...(typeof g === 'object' && g ? g : {}), id: jid, jid, group_jid: jid, subject: subj || jid, name: subj || jid });
+      } else if (subj && subj !== jid && (!existing.subject || existing.subject === jid)) {
+        map.set(jid, { ...existing, subject: subj, name: subj });
+      }
+    };
+    // Jika incoming lebih pendek dari cache live saat bot sama (mis. kena LIMIT 100), pertahankan cache live & perbarui subject saja
+    if (prev.length > list.length && list.length <= 100 && prev.length > 100) {
+      prev.forEach(put);
+      list.forEach(put);
+    } else {
+      list.forEach(put);
+      prev.forEach(put);
+    }
+    const merged = Array.from(map.values()).sort((a, b) =>
+      String(a.subject || '').localeCompare(String(b.subject || ''), 'id', { sensitivity: 'base' })
+    );
+    state.waGroupsCache = merged;
+    state.waGroupsCacheBotId = curBot;
+    return merged;
+  }
+
+  const origRef = window.refreshWaGroups;
+  if (typeof origRef === 'function' && !origRef.__waCacheWrapped) {
+    window.refreshWaGroups = async function () {
+      const res = await origRef.apply(this, arguments);
+      if (Array.isArray(state.waGroupsCache)) {
+        mergeCache(state.waGroupsCache, state.ACTIVE_BOT_ID);
+      }
+      return res;
+    };
+    window.refreshWaGroups.__waCacheWrapped = true;
+  }
+
+  const origPop = window.populateGroupSettingsForm;
+  if (typeof origPop === 'function' && !origPop.__waCacheWrapped) {
+    window.populateGroupSettingsForm = function (cfg) {
+      const res = origPop.apply(this, arguments);
+      const fromCfg = Array.isArray(cfg?.groups) ? cfg.groups : null;
+      if (fromCfg && fromCfg.length) {
+        mergeCache(fromCfg, state.ACTIVE_BOT_ID);
+        if (typeof window.renderWaWhitelistGroupsChecklist === 'function') {
+          try { window.renderWaWhitelistGroupsChecklist(); } catch (_) {}
+        }
+        if (typeof window.renderWaResiGroupsChecklist === 'function') {
+          try { window.renderWaResiGroupsChecklist(); } catch (_) {}
+        }
+      }
+      return res;
+    };
+    window.populateGroupSettingsForm.__waCacheWrapped = true;
+  }
+
+  window.__mergeWaGroupsCache = mergeCache;
+})();
