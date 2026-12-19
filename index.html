@@ -2469,5 +2469,93 @@
       </form>
     </div>
   </div>
+
+<script>
+/* WA_RESI_DOM_GUARD_V3 */
+(function () {
+  const TARGET_CARD = 'waResiGroupsCard';
+  const OTHER_CARDS = ['groupReplySettingsCard', 'telegramGroupCard', 'waExcludedGroupsCard'];
+  let resiModeLocked = false;
+  let observerTimer = null;
+
+  function applyLock() {
+    if (!resiModeLocked) return;
+    const state = (window.AppState = window.AppState || {});
+    state.activeFeatureByTab = state.activeFeatureByTab || {};
+    state.activeFeatureByTab['tab-groups'] = TARGET_CARD;
+
+    const tabGroups = document.getElementById('tab-groups');
+    if (tabGroups) {
+      tabGroups.classList.remove('hidden');
+      if (tabGroups.style.display === 'none') tabGroups.style.display = '';
+    }
+
+    for (const id of OTHER_CARDS) {
+      const el = document.getElementById(id);
+      if (el) {
+        el.classList.add('hidden');
+        el.style.setProperty('display', 'none', 'important');
+      }
+    }
+
+    const card = document.getElementById(TARGET_CARD);
+    if (card) {
+      card.classList.remove('hidden');
+      card.style.setProperty('display', 'block', 'important');
+    }
+
+    document.querySelectorAll('.fonnte-nav-item[data-fn-tab="tab-groups"]').forEach((btn) => {
+      btn.classList.toggle('active', btn.getAttribute('data-fn-card') === TARGET_CARD);
+    });
+  }
+
+  function clearLock() {
+    resiModeLocked = false;
+    for (const id of OTHER_CARDS) {
+      const el = document.getElementById(id);
+      if (el) el.style.removeProperty('display');
+    }
+    const card = document.getElementById(TARGET_CARD);
+    if (card) card.style.removeProperty('display');
+  }
+
+  document.addEventListener('click', (ev) => {
+    const btn = ev.target && ev.target.closest ? ev.target.closest('[data-fn-card], [data-fn-tab], .tab-btn, .fonnte-nav-item') : null;
+    if (!btn) return;
+    const cardAttr = btn.getAttribute('data-fn-card');
+    const tabAttr = btn.getAttribute('data-fn-tab');
+
+    if (cardAttr === TARGET_CARD) {
+      resiModeLocked = true;
+      applyLock();
+      if (typeof window.ensureWaResiGroupsLoaded === 'function') {
+        try { window.ensureWaResiGroupsLoaded(); } catch (_) {}
+      }
+      [30, 120, 300, 700, 1500].forEach((ms) => setTimeout(applyLock, ms));
+      return;
+    }
+
+    if ((cardAttr && cardAttr !== TARGET_CARD) || (tabAttr && tabAttr !== 'tab-groups')) {
+      clearLock();
+    }
+  }, true);
+
+  document.addEventListener('DOMContentLoaded', () => {
+    const tabGroups = document.getElementById('tab-groups') || document.body;
+    if (!tabGroups || typeof MutationObserver === 'undefined') return;
+    const mo = new MutationObserver(() => {
+      if (!resiModeLocked) return;
+      if (observerTimer) return;
+      observerTimer = requestAnimationFrame(() => {
+        observerTimer = null;
+        applyLock();
+      });
+    });
+    mo.observe(tabGroups, { attributes: true, subtree: true, attributeFilter: ['class', 'style'] });
+  });
+
+  window.__waResiLock = { enable: () => { resiModeLocked = true; applyLock(); }, disable: clearLock, apply: applyLock };
+})();
+</script>
 </body>
 </html>
