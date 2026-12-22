@@ -1525,48 +1525,80 @@
   </div>
   <!-- WA_EXCLUDED_GROUPS_CARD_END -->
 
-  <!-- WA_RESI_GROUPS_CARD_START -->
-  <div id="waResiGroupsCard" class="card hidden" style="display: none;">
-    <div class="card-header">
-      <div style="display: flex; align-items: center; gap: 8px; flex-wrap: wrap;">
-        <h3 style="margin: 0;">&#x1F4E6; Grup WA Resi Otomatis (Mode Diam Total)</h3>
-        <span id="waResiGroupsCountBadge" class="sync-pill neutral badge-wa-resi-groups">0 Grup Resi</span>
-      </div>
-      <div style="display: flex; gap: 8px; flex-wrap: wrap;">
-        <button type="button" id="btnRefreshWaResiGroups" class="secondary sm" onclick="refreshWaResiGroups()">&#x1F504; Muat Ulang Daftar Grup WA</button>
-        <button type="button" id="btnSaveWaResiGroups" class="success sm" onclick="saveWaResiGroups()">&#x1F4BE; Simpan Grup Resi</button>
-      </div>
+  <!-- UNIFIED_GROUP_SETTINGS_CARD_V1 -->
+<div id="unifiedGroupSettingsCard" class="card">
+  <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;">
+    <div>
+      <h3 style="margin:0;">Pengaturan Grup WA (1 Halaman)</h3>
+      <small style="color:#64748b;">Atur per grup: Mode Diam / Balas Chat, Unduh Media, dan Teruskan ke Telegram.</small>
     </div>
-
-    <div class="info-banner">
-      Centang grup WhatsApp yang dipakai untuk melempar foto/PDF resi. Bot di grup terpilih dikunci ke <strong>Mode Diam Total</strong> (tanpa balasan teks, tanpa reaksi emoji, tanpa centang biru <code>sendSeen</code>, dan pesan teks/non-media diabaikan). Semua anggota grup bisa mengirim resi tanpa harus terdaftar di <code>admin_numbers</code>; pesan dari nomor bot sendiri tetap diabaikan, dan jalur chat pribadi admin tetap aktif mendampingi.
+    <div style="display:flex;gap:8px;flex-wrap:wrap;">
+      <button type="button" class="secondary sm" onclick="openGroupMediaArchiveFolder()">Buka Folder Media</button>
+      <button type="button" class="secondary sm" onclick="refreshUnifiedWaGroups()">Muat Ulang Grup</button>
+      <button type="button" class="success sm" onclick="saveUnifiedWaGroups()">Simpan Pengaturan Grup</button>
     </div>
-
-    <div class="form-grid" style="margin-bottom: 10px;">
-      <div class="form-group">
-        <label for="waResiGroupSearchInput">Cari Nama atau JID Grup WhatsApp</label>
-        <input type="text" id="waResiGroupSearchInput" placeholder="Ketik nama grup atau @g.us..." oninput="renderWaResiGroupsChecklist()" />
-      </div>
-      <div class="form-group">
-        <label for="waResiManualJidInput">Tambah JID Grup Manual (Opsional)</label>
-        <div style="display: flex; gap: 6px; align-items: center;">
-          <input type="text" id="waResiManualJidInput" placeholder="Contoh: 120363421730994663@g.us" style="flex: 1;" />
-          <button type="button" class="secondary sm" onclick="addManualWaResiGroup()">&#x2795; Tambah</button>
-        </div>
-      </div>
-    </div>
-
-    <div style="display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap; margin-bottom: 10px;">
-      <span id="waResiGroupsInfoText" style="font-size: 0.82rem; color: #475569;">Memuat daftar grup WhatsApp...</span>
-      <div style="display: flex; gap: 6px; flex-wrap: wrap;">
-        <button type="button" class="secondary sm" onclick="toggleAllFilteredWaResiGroups(true)">&#x2611;&#xFE0F; Centang Semua (Filter)</button>
-        <button type="button" class="secondary sm" onclick="toggleAllFilteredWaResiGroups(false)">&#x2B1C; Kosongkan Semua (Filter)</button>
-      </div>
-    </div>
-
-    <div id="waResiGroupsChecklist" style="display: flex; flex-direction: column; gap: 8px; max-height: 360px; overflow-y: auto; padding-right: 2px;"></div>
   </div>
-  <!-- WA_RESI_GROUPS_CARD_END -->
+  <div style="margin-top:12px;">
+    <input type="text" id="unifiedGroupSearchInput" placeholder="Cari nama grup atau @g.us..." oninput="renderUnifiedWaGroupsTable()" />
+  </div>
+  <div id="unifiedGroupSettingsList" style="margin-top:12px;display:flex;flex-direction:column;gap:8px;"></div>
+</div>
+<script>
+window.refreshUnifiedWaGroups = async function() {
+  if (typeof window.refreshWaWhitelistGroups === 'function') await window.refreshWaWhitelistGroups();
+  if (typeof window.renderUnifiedWaGroupsTable === 'function') window.renderUnifiedWaGroupsTable();
+};
+window.renderUnifiedWaGroupsTable = function() {
+  const box = document.getElementById('unifiedGroupSettingsList');
+  if (!box) return;
+  const q = (document.getElementById('unifiedGroupSearchInput')?.value || '').trim().toLowerCase();
+  const groups = Array.isArray(window.latestWaGroups) ? window.latestWaGroups : [];
+  const policies = window.currentGroupPolicies || {};
+  const filtered = groups.filter(g => {
+    const jid = String(g.jid || g.group_jid || g.id || '').toLowerCase();
+    const name = String(g.subject || g.name || '').toLowerCase();
+    return !q || jid.includes(q) || name.includes(q);
+  });
+  if (!filtered.length) { box.innerHTML = '<div style="color:#64748b;font-size:0.85rem;">Belum ada grup WA termuat.</div>'; return; }
+  box.innerHTML = filtered.map(g => {
+    const jid = String(g.jid || g.group_jid || g.id || '').toLowerCase();
+    const name = String(g.subject || g.name || jid);
+    const pol = policies[jid] || { reply_mode: 'silent', download_media: false, forward_telegram: false, telegram_target: 'resi' };
+    return '<div data-jid="' + jid + '" style="display:grid;grid-template-columns:1.6fr 1fr 1fr 1.2fr;gap:8px;align-items:center;padding:8px;border:1px solid #334155;border-radius:8px;">' +
+      '<div><strong>' + name + '</strong><br><small style="color:#94a3b8;">' + jid + '</small></div>' +
+      '<select class="ug-mode"><option value="silent"' + (pol.reply_mode!=='reply'?' selected':'') + '>Mode Diam</option><option value="reply"' + (pol.reply_mode==='reply'?' selected':'') + '>Balas Chat</option></select>' +
+      '<label style="display:flex;align-items:center;gap:6px;"><input type="checkbox" class="ug-media"' + (pol.download_media?' checked':'') + '>Unduh Media</label>' +
+      '<div style="display:flex;align-items:center;gap:6px;"><input type="checkbox" class="ug-tg"' + (pol.forward_telegram?' checked':'') + '><select class="ug-tgt"><option value="resi"' + (pol.telegram_target==='resi'?' selected':'') + '>Resi</option><option value="nota"' + (pol.telegram_target==='nota'?' selected':'') + '>Nota</option><option value="escalation"' + (pol.telegram_target==='escalation'?' selected':'') + '>Eskalasi</option><option value="default"' + (pol.telegram_target==='default'?' selected':'') + '>Default</option></select></div>' +
+    '</div>';
+  }).join('');
+};
+window.saveUnifiedWaGroups = async function() {
+  const rows = document.querySelectorAll('#unifiedGroupSettingsList [data-jid]');
+  const group_policies = {};
+  const allowed_groups = [];
+  const wa_resi_groups = [];
+  rows.forEach(r => {
+    const jid = r.getAttribute('data-jid');
+    const reply_mode = r.querySelector('.ug-mode')?.value === 'reply' ? 'reply' : 'silent';
+    const download_media = Boolean(r.querySelector('.ug-media')?.checked);
+    const forward_telegram = Boolean(r.querySelector('.ug-tg')?.checked);
+    const telegram_target = r.querySelector('.ug-tgt')?.value || 'resi';
+    group_policies[jid] = { reply_mode, download_media, forward_telegram, telegram_target };
+    if (reply_mode === 'reply') allowed_groups.push(jid);
+    if (download_media) wa_resi_groups.push(jid);
+  });
+  window.currentGroupPolicies = group_policies;
+  const botId = window.activeBotId || window.currentBotId || 'bot_utama';
+  const res = await fetch('/api/config', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ botId, group_policies_json: JSON.stringify(group_policies), allowed_groups, wa_resi_groups })
+  });
+  const data = await res.json().catch(() => ({}));
+  alert(data.ok !== false ? 'Pengaturan grup WA tersimpan.' : 'Gagal menyimpan pengaturan grup WA.');
+};
+</script>
+
 </section>
           <!-- TAB 3: KONFIGURASI AI & PROMPT -->
           <section id="tab-ai" class="tab-content hidden">
