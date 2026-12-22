@@ -808,7 +808,39 @@ Object.assign(window,{renderAccountSelector,focusFeatureCard,switchTab,renderFea
     setTxt('fnBadgeQueue', queueCount);
     setTxt('fnBadgeTransfer', transferCount);
     setTxt('fnBadgeRules', rulesCount);
-    setTxt('fnBadgeGroups', Array.isArray(state.allowedGroupsSelected) ? state.allowedGroupsSelected.length : (Array.isArray(cfg.allowed_groups) ? cfg.allowed_groups.length : 0));
+    setTxt('fnBadgeGroups', (() => {
+      const norm = (x) => String(x || '').trim().toLowerCase();
+      const active = new Set();
+      const disabled = new Set();
+      const hasCfgGp = cfg && (cfg.group_policies !== undefined || cfg.group_policies_json !== undefined);
+      let gp = hasCfgGp ? (cfg.group_policies ?? cfg.group_policies_json) : (window.currentGroupPolicies || {});
+      if (typeof gp === 'string') {
+        try { gp = JSON.parse(gp || '{}'); } catch (_) { gp = {}; }
+      }
+      if (gp && typeof gp === 'object') {
+        Object.entries(gp).forEach(([k, v]) => {
+          const jid = norm(k);
+          if (!jid || !v || typeof v !== 'object') return;
+          const reply = v.reply_mode === 'reply' || v.mode === 'reply';
+          const media = Boolean(v.download_media);
+          const tg = Boolean(v.forward_telegram ?? v.telegram_forward);
+          if (v.enabled === false) {
+            disabled.add(jid);
+          } else if (v.enabled === true || v.active === true || reply || media || tg) {
+            active.add(jid);
+          }
+        });
+      }
+      const allowed = Array.isArray(cfg?.allowed_groups)
+        ? cfg.allowed_groups
+        : (Array.isArray(state?.allowedGroupsSelected) ? state.allowedGroupsSelected : []);
+      const resi = Array.isArray(cfg?.wa_resi_groups)
+        ? cfg.wa_resi_groups
+        : (Array.isArray(state?.waResiGroupsSelected) ? state.waResiGroupsSelected : []);
+      allowed.forEach(k => { const jid = norm(k); if (jid && !disabled.has(jid)) active.add(jid); });
+      resi.forEach(k => { const jid = norm(k); if (jid && !disabled.has(jid)) active.add(jid); });
+      return active.size;
+    })());
     setTxt('fnBadgeBroadcast', bcCount);
 
     const badgeAi = document.getElementById('fnBadgeAi');
