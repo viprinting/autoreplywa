@@ -70,10 +70,8 @@ function renderFeatureSidebar(activeTabId) {
       { label: '\u2795 Form Auto-Reply', target: 'ruleFormCard', badge: '', badgeClass: 'ok' }
     ],
     'tab-groups': [
-      { label: '\u{1F916} Balasan Bot di Grup', target: 'groupReplySettingsCard', badge: cfg.allow_group_reply ? 'AKTIF' : 'OFF', badgeClass: cfg.allow_group_reply ? 'ok' : 'danger' },
-      { label: '\u2708\uFE0F Integrasi Grup Telegram', target: 'telegramGroupCard', badge: cfg.telegram_enabled ? 'ON' : 'OFF', badgeClass: cfg.telegram_enabled ? 'ok' : 'danger' },
-      { label: '\u{1F6E1}\uFE0F Grup WA Dikecualikan', target: 'waExcludedGroupsCard', badge: `${Array.isArray(state.allowedGroupsSelected) ? state.allowedGroupsSelected.length : (Array.isArray(cfg.allowed_groups) ? cfg.allowed_groups.length : 0)}`, badgeClass: ((Array.isArray(state.allowedGroupsSelected) ? state.allowedGroupsSelected.length : (Array.isArray(cfg.allowed_groups) ? cfg.allowed_groups.length : 0)) > 0) ? 'ok' : 'danger' },
-      { label: '\u{1F4E6} Grup WA Resi (Diam)', target: 'waResiGroupsCard', badge: `${Array.isArray(state.waResiGroupsSelected) ? state.waResiGroupsSelected.length : (Array.isArray(cfg.wa_resi_groups) ? cfg.wa_resi_groups.length : 0)}`, badgeClass: ((Array.isArray(state.waResiGroupsSelected) ? state.waResiGroupsSelected.length : (Array.isArray(cfg.wa_resi_groups) ? cfg.wa_resi_groups.length : 0)) > 0) ? 'ok' : 'neutral' }
+      /* UNIFIED_GROUP_SIDEBAR_V1 */
+      { label: '\u{1F465} Pengaturan Grup WA', target: 'unifiedGroupSettingsCard', badge: String(Object.values(cfg.group_policies || state.groupPolicies || {}).filter(p=>p&&(p.reply_mode==='reply'||p.download_media||p.forward_telegram)).length), badgeClass: 'ok' }
     ],
     'tab-ai': [
       { label: '\u{1F916} Status & Model AI', target: 'aiConfigCard', badge: cfg.ai_enabled ? 'AKTIF' : 'OFF', badgeClass: cfg.ai_enabled ? 'ok' : 'danger' },
