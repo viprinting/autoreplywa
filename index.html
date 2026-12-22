@@ -1586,12 +1586,105 @@ function ugNormalizePolicy(pol) {
   const reply_mode = (p.reply_mode === 'reply' || p.mode === 'reply') ? 'reply' : 'silent';
   const download_media = Boolean(p.download_media);
   const forward_telegram = Boolean(p.forward_telegram ?? p.telegram_forward);
-  const validTargets = ['resi', 'nota', 'escalation', 'default'];
-  const telegram_target = validTargets.includes(p.telegram_target) ? p.telegram_target : 'resi';
+  const validTargets = ['resi', 'nota', 'escalation', 'notif', 'default'];
+  const _rawTgTgt = String(p.telegram_target || '').trim();
+  const telegram_target = (validTargets.includes(_rawTgTgt) || /^-?\d{5,}$/.test(_rawTgTgt)) ? _rawTgTgt : 'resi';
   const impliedActive = reply_mode === 'reply' || download_media || forward_telegram;
   const enabled = p.enabled === false ? false : (p.enabled === true || p.active === true || impliedActive);
   return { reply_mode, download_media, forward_telegram, telegram_target, enabled };
 }
+window.__ugTgGroupsCache = window.__ugTgGroupsCache || {};
+window.__ugTgGroupsLoading = window.__ugTgGroupsLoading || {};
+function ugGetCachedTgPayload(botId) {
+  const bid = String(botId || '');
+  return window.__ugTgGroupsCache[bid] || { groups: [], configured: {} };
+}
+function ugRoleLabelForChatId(chatId, configured) {
+  const cid = String(chatId || '').trim();
+  const tags = [];
+  if (configured && String(configured.main || '').trim() === cid) tags.push('Utama');
+  if (configured && String(configured.nota || '').trim() === cid) tags.push('Nota');
+  if (configured && String(configured.escalation || '').trim() === cid) tags.push('Eskalasi');
+  if (configured && String(configured.notif || '').trim() === cid) tags.push('Notif');
+  return tags.length ? ' [' + tags.join('/') + ']' : '';
+}
+window.ugIsResiChatTarget = function(tgt, botId) {
+  const raw = String(tgt || '').trim();
+  if (!raw || raw.toLowerCase() === 'resi') return true;
+  if (!/^-?\d{5,}$/.test(raw)) return false;
+  const payload = ugGetCachedTgPayload(botId);
+  const hit = (payload.groups || []).find(g => String(g.chat_id || '').trim() === raw);
+  return Boolean(hit && /resi/i.test(String(hit.title || '')));
+};
+window.ugBuildTelegramTargetOptions = function(selectedVal, botId) {
+  const sel = String(selectedVal || 'resi').trim() || 'resi';
+  const payload = ugGetCachedTgPayload(botId);
+  const groups = Array.isArray(payload.groups) ? payload.groups : [];
+  const configured = payload.configured || {};
+  const seen = new Set();
+  const groupOpts = [];
+  groups.forEach(g => {
+    const cid = String(g && g.chat_id || '').trim();
+    if (!cid || seen.has(cid)) return;
+    seen.add(cid);
+    const title = String(g.title || cid).trim();
+    const roleTag = ugRoleLabelForChatId(cid, configured);
+    groupOpts.push('<option value="' + ugEsc(cid) + '"' + (sel === cid ? ' selected' : '') + '>' + ugEsc(title + roleTag + ' (' + cid + ')') + '</option>');
+  });
+  const roleDefs = [
+    { v: 'main', label: 'Grup Utama' },
+    { v: 'nota', label: 'Grup Nota' },
+    { v: 'escalation', label: 'Grup Eskalasi' },
+    { v: 'notif', label: 'Grup Notifikasi' }
+  ];
+  roleDefs.forEach(rd => {
+    const cid = String(configured[rd.v] || '').trim();
+    if (!cid || seen.has(cid)) return;
+    seen.add(cid);
+    groupOpts.push('<option value="' + ugEsc(cid) + '"' + (sel === cid ? ' selected' : '') + '>' + ugEsc(rd.label + ' (' + cid + ')') + '</option>');
+  });
+  const fixedRoles = [
+    { v: 'resi', label: 'Resi (Otomatis)' },
+    { v: 'nota', label: 'Nota (Otomatis)' },
+    { v: 'escalation', label: 'Eskalasi (Otomatis)' },
+    { v: 'default', label: 'Default / Utama' }
+  ];
+  const roleOpts = fixedRoles.map(r => '<option value="' + ugEsc(r.v) + '"' + (sel === r.v ? ' selected' : '') + '>' + ugEsc(r.label) + '</option>');
+  let extra = '';
+  if (/^-?\d{5,}$/.test(sel) && !seen.has(sel)) {
+    extra = '<option value="' + ugEsc(sel) + '" selected>' + ugEsc('Grup (' + sel + ')') + '</option>';
+  }
+  let html = extra;
+  if (groupOpts.length) html += '<optgroup label="Grup Telegram Terdeteksi">' + groupOpts.join('') + '</optgroup>';
+  html += '<optgroup label="Pilihan Peran (Otomatis)">' + roleOpts.join('') + '</optgroup>';
+  return html;
+};
+window.ugRefreshAllTargetSelects = function(botId) {
+  document.querySelectorAll('#unifiedGroupSettingsCard select.ug-tgt').forEach(el => {
+    if (document.activeElement === el) return;
+    const cur = el.value || el.getAttribute('data-selected') || 'resi';
+    el.innerHTML = window.ugBuildTelegramTargetOptions(cur, botId);
+    el.value = cur;
+  });
+};
+window.ugEnsureTelegramGroupsLoaded = function(botId, force) {
+  const bid = String(botId || '').trim();
+  if (!bid) return;
+  if (!force && window.__ugTgGroupsCache[bid]) return;
+  if (window.__ugTgGroupsLoading[bid]) return;
+  window.__ugTgGroupsLoading[bid] = true;
+  const url = '/api/accounts/' + encodeURIComponent(bid) + '/telegram/groups';
+  const req = typeof window.apiFetch === 'function' ? window.apiFetch(url) : fetch(url, { credentials: 'same-origin' }).then(r => r.json());
+  Promise.resolve(req).then(data => {
+    if (data && typeof data.json === 'function') return data.json();
+    return data;
+  }).then(payload => {
+    if (payload && (Array.isArray(payload.groups) || payload.configured)) {
+      window.__ugTgGroupsCache[bid] = { groups: payload.groups || [], configured: payload.configured || {} };
+      window.ugRefreshAllTargetSelects(bid);
+    }
+  }).catch(() => {}).finally(() => { window.__ugTgGroupsLoading[bid] = false; });
+};
 function ugCalcSig(gp, allowed, resi) {
   try {
     let parsedGp = gp;
@@ -1778,6 +1871,7 @@ window.ugOnConfigAvailable = function(cfg, state) {
   if (hasConfigData) {
     const recentlySaved = !botChanged && (Date.now() - (window.__ugSavedAt || 0) < 4000);
     const sig = ugCalcSig(cfg.group_policies ?? cfg.group_policies_json, cfg.allowed_groups, cfg.wa_resi_groups);
+    if (typeof window.ugEnsureTelegramGroupsLoaded === 'function') window.ugEnsureTelegramGroupsLoaded(ugGetBotId(), botChanged);
     if (!recentlySaved && (botChanged || (!window.__ugUserDirty && sig !== window.__ugLastConfigSig))) {
       window.syncActiveGroupsFromConfig(cfg);
     } else if (box && box.children.length === 0) {
@@ -1851,7 +1945,7 @@ window.renderUnifiedWaGroupsTable = function() {
       '<div style="min-width:0;"><strong style="display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">' + ugEsc(g.name) + '</strong><small style="color:#94a3b8;">' + ugEsc(jid) + '</small></div>' +
       '<select class="ug-mode"><option value="silent"' + (pol.reply_mode !== 'reply' ? ' selected' : '') + '>Mode Diam</option><option value="reply"' + (pol.reply_mode === 'reply' ? ' selected' : '') + '>Balas Chat</option></select>' +
       '<label style="display:flex;align-items:center;gap:6px;white-space:nowrap;"><input type="checkbox" class="ug-media"' + (pol.download_media ? ' checked' : '') + '>Unduh Media</label>' +
-      '<div style="display:flex;align-items:center;gap:6px;"><input type="checkbox" class="ug-tg"' + (pol.forward_telegram ? ' checked' : '') + '><select class="ug-tgt" style="flex:1;min-width:0;"><option value="resi"' + (pol.telegram_target === 'resi' ? ' selected' : '') + '>Resi</option><option value="nota"' + (pol.telegram_target === 'nota' ? ' selected' : '') + '>Nota</option><option value="escalation"' + (pol.telegram_target === 'escalation' ? ' selected' : '') + '>Eskalasi</option><option value="default"' + (pol.telegram_target === 'default' ? ' selected' : '') + '>Default</option></select></div>' +
+      '<div style="display:flex;align-items:center;gap:6px;"><input type="checkbox" class="ug-tg"' + (pol.forward_telegram ? ' checked' : '') + '><select class="ug-tgt" data-selected="' + ugEsc(pol.telegram_target) + '" style="flex:1;min-width:0;">' + (typeof window.ugBuildTelegramTargetOptions === 'function' ? window.ugBuildTelegramTargetOptions(pol.telegram_target, ugGetBotId()) : ('<option value="' + ugEsc(pol.telegram_target) + '" selected>' + ugEsc(pol.telegram_target) + '</option>')) + '</select></div>' +
       '<button type="button" data-remove-jid="' + ugEsc(jid) + '" style="padding:6px 10px;border:1px solid #fecaca;background:#fef2f2;color:#b91c1c;border-radius:6px;cursor:pointer;font-size:12px;">Hapus</button>' +
     '</div>';
   }).join('');
@@ -1935,12 +2029,17 @@ window.saveUnifiedWaGroups = async function() {
     const group_policies = {};
     const allowed_groups = [];
     const wa_resi_groups = [];
+    const _prevResiSet = new Set(Array.isArray(window.latestWaResiGroups) ? window.latestWaResiGroups : []);
+    const _saveBotId = ugGetBotId();
     activeSet.forEach(jid => {
       const pol = ugNormalizePolicy(prevPolicies[jid]);
       pol.enabled = true;
       group_policies[jid] = pol;
       if (pol.reply_mode === 'reply') allowed_groups.push(jid);
-      if (pol.download_media) wa_resi_groups.push(jid);
+      const _isResiTgt = typeof window.ugIsResiChatTarget === 'function' ? window.ugIsResiChatTarget(pol.telegram_target, _saveBotId) : (pol.telegram_target === 'resi');
+      if ((pol.download_media && pol.forward_telegram && _isResiTgt) || (pol.download_media && !pol.forward_telegram && _prevResiSet.has(jid))) {
+        wa_resi_groups.push(jid);
+      }
     });
     window.currentGroupPolicies = group_policies;
     window.latestAllowedGroups = allowed_groups;
