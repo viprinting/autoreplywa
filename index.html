@@ -1523,9 +1523,124 @@
   <div id="unifiedGroupSettingsList" style="margin-top:12px;display:flex;flex-direction:column;gap:8px;"></div>
 </div>
 <script>
+/* UG_REFRESH_PRUNE_V1 */
 window.refreshUnifiedWaGroups = async function() {
-  if (typeof window.refreshWaWhitelistGroups === 'function') await window.refreshWaWhitelistGroups();
+  const botId = (typeof ugGetBotId === 'function' ? ugGetBotId() : (window.AppState && window.AppState.ACTIVE_BOT_ID) || 'bot_utama');
+  let gs = [];
+  try {
+    let rawRes = null;
+    if (typeof window.apiFetch === 'function') {
+      rawRes = await window.apiFetch('/api/groups/sync', { method: 'POST', body: JSON.stringify({ bot_id: botId }) });
+    } else {
+      rawRes = await fetch('/api/groups/sync', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ bot_id: botId }) });
+    }
+    const r = (rawRes && typeof rawRes.json === 'function') ? await rawRes.json().catch(() => ({})) : (rawRes || {});
+    gs = Array.isArray(r) ? r : (Array.isArray(r.groups) ? r.groups : []);
+  } catch (err) {
+    alert('Gagal memuat ulang grup WA untuk ' + botId + ': ' + String(err && err.message ? err.message : err));
+    return;
+  }
+
+  if (!gs.length) {
+    alert('Tidak ada grup baru yang dikembalikan dari sesi WA ' + botId + '. Data grup lama tidak dihapus.');
+    return;
+  }
+
+  // 1. Ganti cache daftar grup di memori (+ Tambah Grup & dropdown)
+  window.latestWaGroups = gs;
+  if (window.AppState) window.AppState.waGroupsCache = gs;
+
+  // 2. Hapus cache nama grup lama di localStorage lalu isi ulang dari daftar baru
+  const newJidSet = new Set();
+  const freshNameMap = {};
+  gs.forEach(g => {
+    const jid = ugNormJid(g && (g.jid || g.group_jid || g.id));
+    if (!jid || !jid.endsWith('@g.us')) return;
+    newJidSet.add(jid);
+    const name = String((g && (g.subject || g.name)) || '').trim();
+    if (name && name.toLowerCase() !== jid) freshNameMap[jid] = name;
+  });
+  try {
+    if (window.localStorage) {
+      window.localStorage.removeItem(ugCacheKey(botId));
+      window.localStorage.setItem(ugCacheKey(botId), JSON.stringify(freshNameMap));
+    }
+  } catch (_) {}
+
+  // 3. Hapus grup aktif di tabel Pengaturan Grup WA yang sudah tidak ada di daftar baru
+  ugFlushDraftsFromDom();
+  const activeSet = ugGetActiveSet();
+  const prevPolicies = window.currentGroupPolicies || {};
+  let removedCount = 0;
+  Array.from(activeSet).forEach(jid => {
+    if (!newJidSet.has(ugNormJid(jid))) {
+      activeSet.delete(jid);
+      delete prevPolicies[jid];
+      removedCount++;
+    }
+  });
+  Object.keys(prevPolicies).forEach(jid => {
+    if (!newJidSet.has(ugNormJid(jid))) {
+      delete prevPolicies[jid];
+    }
+  });
+
+  if (removedCount > 0) {
+    const group_policies = {};
+    const allowed_groups = [];
+    const wa_resi_groups = [];
+    const _prevResiSet = new Set(Array.isArray(window.latestWaResiGroups) ? window.latestWaResiGroups.map(ugNormJid) : []);
+    activeSet.forEach(jid => {
+      const norm = ugNormJid(jid);
+      const pol = ugNormalizePolicy(prevPolicies[jid] || prevPolicies[norm]);
+      pol.enabled = true;
+      group_policies[norm] = pol;
+      if (pol.reply_mode === 'reply') allowed_groups.push(norm);
+      const _isResiTgt = typeof window.ugIsResiChatTarget === 'function' ? window.ugIsResiChatTarget(pol.telegram_target, botId) : (pol.telegram_target === 'resi');
+      if ((pol.download_media && pol.forward_telegram && _isResiTgt) || (pol.download_media && !pol.forward_telegram && _prevResiSet.has(norm))) {
+        wa_resi_groups.push(norm);
+      }
+    });
+    window.currentGroupPolicies = group_policies;
+    window.latestAllowedGroups = allowed_groups;
+    window.latestWaResiGroups = wa_resi_groups;
+    window.__activeGroupIdsLockedByUser = true;
+    try {
+      const payload = JSON.stringify({
+        bot_id: botId,
+        group_policies_json: JSON.stringify(group_policies),
+        allowed_groups,
+        wa_resi_groups
+      });
+      if (typeof window.apiFetch === 'function') {
+        await window.apiFetch('/api/config', { method: 'POST', body: payload });
+      } else {
+        await fetch('/api/config', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: payload });
+      }
+      window.__ugUserDirty = false;
+      window.__ugSavedAt = Date.now();
+      window.__ugLastBotId = botId;
+      window.__ugLastConfigSig = ugCalcSig(group_policies, allowed_groups, wa_resi_groups);
+      if (window.AppState && (!window.AppState.ACTIVE_BOT_ID || window.AppState.ACTIVE_BOT_ID === botId)) {
+        const mergedCfg = Object.assign({}, window.AppState.config || {}, {
+          id: botId,
+          group_policies,
+          group_policies_json: JSON.stringify(group_policies),
+          allowed_groups,
+          wa_resi_groups
+        });
+        window.AppState.config = mergedCfg;
+        window.AppState.latestBotConfig = mergedCfg;
+      }
+    } catch (_) {}
+  }
+
+  if (typeof ugUpdateBadge === 'function') ugUpdateBadge();
   if (typeof window.renderUnifiedWaGroupsTable === 'function') window.renderUnifiedWaGroupsTable();
+  if (typeof window.populateWaGroupsSelect === 'function') window.populateWaGroupsSelect();
+  if (typeof window.renderWaWhitelistGroupsChecklist === 'function') window.renderWaWhitelistGroupsChecklist();
+  const extraMsg = removedCount > 0 ? (' ' + removedCount + ' grup lama yang tidak ada di akun aktif dihapus otomatis.') : '';
+  alert('Daftar grup diperbarui (' + newJidSet.size + ' grup untuk ' + botId + ').' + extraMsg);
 };
 // === UNIFIED WA GROUPS (V7 - AUTO RENDER + NAME CACHE + SILENT LOAD) ===
 const UG_GROUPS_ENDPOINT = "";
