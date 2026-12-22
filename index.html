@@ -1,4 +1,4 @@
-<!DOCTYPE html>
+﻿<!DOCTYPE html>
 <html lang="id">
 <head>
   <meta charset="UTF-8" />
@@ -898,6 +898,10 @@
         </span>
         <span id="fnBadgeGroups" class="fonnte-nav-badge neutral">0</span>
       </button>
+          <!-- BTN_OPEN_GROUP_MEDIA_ARCHIVE_V1 -->
+          <button type="button" class="fonnte-nav-item" onclick="openGroupMediaArchiveFolder()" title="Buka folder uploads\group-media-archive di Explorer server">
+            <span>&#128193; Buka Folder Media Grup</span>
+          </button>
       <button type="button" class="fonnte-nav-item" data-fn-tab="tab-groups" data-fn-card="telegramGroupCard" onclick="focusFeatureCard('telegramGroupCard', 'tab-groups')">
         <span class="fonnte-nav-left">
           <svg class="pro-nav-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><line x1="22" y1="2" x2="11" y2="13"/><polygon points="22 2 15 22 11 13 2 9 22 2"/></svg>
@@ -2558,5 +2562,18 @@
   window.__waResiLock = { enable: () => { resiModeLocked = true; applyLock(); }, disable: clearLock, apply: applyLock };
 })();
 </script>
+  <script>
+    async function openGroupMediaArchiveFolder() {
+      try {
+        const res = await fetch('/api/group-media-archive/open', { method: 'POST' });
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok || !data.ok) {
+          alert('Gagal membuka folder: ' + (data.error || ('HTTP ' + res.status)));
+        }
+      } catch (e) {
+        alert('Gagal menghubungi server lokal: ' + (e && e.message ? e.message : e));
+      }
+    }
+  </script>
 </body>
 </html>
