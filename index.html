@@ -1527,7 +1527,10 @@ window.refreshUnifiedWaGroups = async function() {
   if (typeof window.refreshWaWhitelistGroups === 'function') await window.refreshWaWhitelistGroups();
   if (typeof window.renderUnifiedWaGroupsTable === 'function') window.renderUnifiedWaGroupsTable();
 };
-// === UNIFIED WA GROUPS (V6 - SINGLE SOURCE OF TRUTH, NO DOM HACKS) ===
+// === UNIFIED WA GROUPS (V7 - AUTO RENDER + NAME CACHE + SILENT LOAD) ===
+const UG_GROUPS_ENDPOINT = "";
+const UG_GROUPS_METHOD = "GET";
+
 function ugNormJid(raw) {
   return String(raw || '').trim().toLowerCase();
 }
@@ -1537,6 +1540,46 @@ function ugEsc(s) {
     .replace(/</g, '&lt;')
     .replace(/>/g, '&gt;')
     .replace(/"/g, '&quot;');
+}
+function ugGetBotId(cfg, state) {
+  return String(
+    (cfg && cfg.bot_id) ||
+    (state && state.activeBotId) ||
+    (state && state.currentBotId) ||
+    window.activeBotId ||
+    window.currentBotId ||
+    (window.AppState && window.AppState.activeBotId) ||
+    (window.AppState && window.AppState.currentBotId) ||
+    'bot_utama'
+  ).trim() || 'bot_utama';
+}
+function ugCacheKey(botId) {
+  return 'wa_group_names_v1:' + String(botId || 'bot_utama');
+}
+function ugReadNameCache(botId) {
+  try {
+    const raw = window.localStorage ? window.localStorage.getItem(ugCacheKey(botId)) : '';
+    const parsed = raw ? JSON.parse(raw) : {};
+    return parsed && typeof parsed === 'object' ? parsed : {};
+  } catch (_) {
+    return {};
+  }
+}
+function ugPersistNameCache(botId, list) {
+  try {
+    if (!window.localStorage || !Array.isArray(list) || !list.length) return;
+    const obj = ugReadNameCache(botId);
+    let changed = false;
+    list.forEach(g => {
+      const jid = ugNormJid(g.jid || g.group_jid || g.id);
+      const name = String(g.subject || g.name || '').trim();
+      if (jid && name && name.toLowerCase() !== jid && obj[jid] !== name) {
+        obj[jid] = name;
+        changed = true;
+      }
+    });
+    if (changed) window.localStorage.setItem(ugCacheKey(botId), JSON.stringify(obj));
+  } catch (_) {}
 }
 function ugNormalizePolicy(pol) {
   const p = pol && typeof pol === 'object' ? pol : {};
@@ -1548,6 +1591,24 @@ function ugNormalizePolicy(pol) {
   const impliedActive = reply_mode === 'reply' || download_media || forward_telegram;
   const enabled = p.enabled === false ? false : (p.enabled === true || p.active === true || impliedActive);
   return { reply_mode, download_media, forward_telegram, telegram_target, enabled };
+}
+function ugCalcSig(gp, allowed, resi) {
+  try {
+    let parsedGp = gp;
+    if (typeof parsedGp === 'string') parsedGp = JSON.parse(parsedGp || '{}');
+    const normGp = {};
+    if (parsedGp && typeof parsedGp === 'object') {
+      Object.keys(parsedGp).sort().forEach(k => {
+        const jid = ugNormJid(k);
+        if (jid) normGp[jid] = ugNormalizePolicy(parsedGp[k]);
+      });
+    }
+    const a = Array.isArray(allowed) ? allowed.map(ugNormJid).filter(Boolean).sort() : [];
+    const r = Array.isArray(resi) ? resi.map(ugNormJid).filter(Boolean).sort() : [];
+    return JSON.stringify({ gp: normGp, a, r });
+  } catch (_) {
+    return '';
+  }
 }
 function ugGetActiveSet() {
   const needInit = !(window.__activeGroupIds instanceof Set) ||
@@ -1561,11 +1622,11 @@ function ugGetActiveSet() {
     });
     (Array.isArray(window.latestAllowedGroups) ? window.latestAllowedGroups : []).forEach(k => {
       const jid = ugNormJid(k);
-      if (jid && gp[k]?.enabled !== false && gp[jid]?.enabled !== false) set.add(jid);
+      if (jid && (!gp[k] || gp[k].enabled !== false) && (!gp[jid] || gp[jid].enabled !== false)) set.add(jid);
     });
     (Array.isArray(window.latestWaResiGroups) ? window.latestWaResiGroups : []).forEach(k => {
       const jid = ugNormJid(k);
-      if (jid && gp[k]?.enabled !== false && gp[jid]?.enabled !== false) set.add(jid);
+      if (jid && (!gp[k] || gp[k].enabled !== false) && (!gp[jid] || gp[jid].enabled !== false)) set.add(jid);
     });
     window.__activeGroupIds = set;
     window.__selectedActiveGroupIds = set;
@@ -1579,16 +1640,18 @@ function ugUpdateBadge() {
 function ugGetAllGroups() {
   const src = Array.isArray(window.latestWaGroups) && window.latestWaGroups.length
     ? window.latestWaGroups
-    : (Array.isArray(window.AppState?.waGroupsCache) ? window.AppState.waGroupsCache : []);
+    : (Array.isArray(window.AppState && window.AppState.waGroupsCache) ? window.AppState.waGroupsCache : []);
   const map = new Map();
   src.forEach(g => {
     const jid = ugNormJid(g.jid || g.group_jid || g.id);
     if (!jid) return;
     map.set(jid, { jid, name: String(g.subject || g.name || jid) });
   });
-  return Array.from(map.values());
+  const arr = Array.from(map.values());
+  if (arr.length) ugPersistNameCache(ugGetBotId(), src);
+  return arr;
 }
-function ugSyncRowToState(r) {
+function ugSyncRowToState(r, markDirty) {
   if (!r) return;
   const jid = ugNormJid(r.getAttribute('data-jid'));
   if (!jid) return;
@@ -1601,13 +1664,61 @@ function ugSyncRowToState(r) {
     enabled: true
   };
   ugGetActiveSet().add(jid);
+  if (markDirty) window.__ugUserDirty = true;
 }
 function ugFlushDraftsFromDom() {
-  document.querySelectorAll('#unifiedGroupSettingsList [data-jid]').forEach(ugSyncRowToState);
+  document.querySelectorAll('#unifiedGroupSettingsList [data-jid]').forEach(r => ugSyncRowToState(r, false));
 }
+window.ugSilentLoadGroups = async function(botIdOverride) {
+  if (!UG_GROUPS_ENDPOINT) return;
+  const botId = String(botIdOverride || ugGetBotId()).trim() || 'bot_utama';
+  if (window.__ugLoadingGroupsBotId === botId) return;
+  if (window.__ugLoadedGroupsBotId === botId && Array.isArray(window.latestWaGroups) && window.latestWaGroups.length > 0) return;
+  if (window.__ugLastLoadTryBotId === botId && (Date.now() - (window.__ugLastLoadTryAt || 0) < 15000)) return;
+  window.__ugLoadingGroupsBotId = botId;
+  window.__ugLastLoadTryBotId = botId;
+  window.__ugLastLoadTryAt = Date.now();
+  try {
+    const url = UG_GROUPS_METHOD === 'POST'
+      ? UG_GROUPS_ENDPOINT
+      : (UG_GROUPS_ENDPOINT + (UG_GROUPS_ENDPOINT.includes('?') ? '&' : '?') + 'bot_id=' + encodeURIComponent(botId));
+    let res = null;
+    if (typeof window.apiFetch === 'function') {
+      res = UG_GROUPS_METHOD === 'POST'
+        ? await window.apiFetch(url, { method: 'POST', body: JSON.stringify({ bot_id: botId }) })
+        : await window.apiFetch(url);
+    } else {
+      let baseUrl = String(window.SERVER_URL || (window.AppState && window.AppState.serverUrl) || '');
+      while (baseUrl.endsWith('/')) baseUrl = baseUrl.slice(0, -1);
+      const headers = UG_GROUPS_METHOD === 'POST' ? { 'Content-Type': 'application/json' } : {};
+      const secret = window.API_SECRET || (window.localStorage ? window.localStorage.getItem('wa_api_secret') : '') || '';
+      if (secret) headers['x-api-secret'] = secret;
+      const resp = await fetch(baseUrl ? (baseUrl + url) : url, UG_GROUPS_METHOD === 'POST'
+        ? { method: 'POST', headers, body: JSON.stringify({ bot_id: botId }) }
+        : { headers });
+      if (resp.ok) res = await resp.json().catch(() => null);
+    }
+    const list = Array.isArray(res)
+      ? res
+      : (Array.isArray(res && res.groups) ? res.groups
+        : (Array.isArray(res && res.data) ? res.data
+          : (Array.isArray(res && res.wa_groups) ? res.wa_groups : null)));
+    if (list && list.length > 0) {
+      window.latestWaGroups = list;
+      if (window.AppState) window.AppState.waGroupsCache = list;
+      ugPersistNameCache(botId, list);
+      window.__ugLoadedGroupsBotId = botId;
+      window.renderUnifiedWaGroupsTable();
+    }
+  } catch (err) {
+    console.warn('Silent load grup WA gagal:', err && err.message ? err.message : err);
+  } finally {
+    if (window.__ugLoadingGroupsBotId === botId) window.__ugLoadingGroupsBotId = '';
+  }
+};
 window.syncActiveGroupsFromConfig = function(cfg) {
   try {
-    let rawGp = cfg?.group_policies ?? cfg?.group_policies_json ?? {};
+    let rawGp = cfg ? (cfg.group_policies ?? cfg.group_policies_json ?? {}) : {};
     if (typeof rawGp === 'string') rawGp = JSON.parse(rawGp || '{}');
     const policies = {};
     const active = new Set();
@@ -1620,17 +1731,17 @@ window.syncActiveGroupsFromConfig = function(cfg) {
         if (norm.enabled) active.add(jid);
       });
     }
-    const allowed = Array.isArray(cfg?.allowed_groups) ? cfg.allowed_groups.map(ugNormJid).filter(Boolean) : [];
-    const resi = Array.isArray(cfg?.wa_resi_groups) ? cfg.wa_resi_groups.map(ugNormJid).filter(Boolean) : [];
+    const allowed = Array.isArray(cfg && cfg.allowed_groups) ? cfg.allowed_groups.map(ugNormJid).filter(Boolean) : [];
+    const resi = Array.isArray(cfg && cfg.wa_resi_groups) ? cfg.wa_resi_groups.map(ugNormJid).filter(Boolean) : [];
     window.latestAllowedGroups = allowed;
     window.latestWaResiGroups = resi;
     allowed.forEach(jid => {
-      if (policies[jid]?.enabled === false) return;
+      if (policies[jid] && policies[jid].enabled === false) return;
       policies[jid] = ugNormalizePolicy(Object.assign({}, policies[jid], { reply_mode: 'reply', enabled: true }));
       active.add(jid);
     });
     resi.forEach(jid => {
-      if (policies[jid]?.enabled === false) return;
+      if (policies[jid] && policies[jid].enabled === false) return;
       policies[jid] = ugNormalizePolicy(Object.assign({}, policies[jid], { download_media: true, enabled: true }));
       active.add(jid);
     });
@@ -1638,15 +1749,51 @@ window.syncActiveGroupsFromConfig = function(cfg) {
     window.__activeGroupIds = active;
     window.__selectedActiveGroupIds = active;
     window.__activeGroupIdsLockedByUser = true;
+    window.__ugLastConfigSig = ugCalcSig(policies, allowed, resi);
     ugUpdateBadge();
     if (typeof window.renderUnifiedWaGroupsTable === 'function') window.renderUnifiedWaGroupsTable();
   } catch (_) {}
+};
+window.ugOnConfigAvailable = function(cfg, state) {
+  const botId = ugGetBotId(cfg, state);
+  const hasConfigData = Boolean(
+    cfg && (
+      cfg.group_policies !== undefined ||
+      cfg.group_policies_json !== undefined ||
+      Array.isArray(cfg.allowed_groups) ||
+      Array.isArray(cfg.wa_resi_groups)
+    )
+  );
+  const botChanged = Boolean(window.__ugLastBotId && window.__ugLastBotId !== botId);
+  if (botChanged) {
+    window.__ugUserDirty = false;
+    window.__ugSavedAt = 0;
+    window.__ugLoadedGroupsBotId = '';
+    window.__ugLastLoadTryBotId = '';
+    window.__activeGroupIdsLockedByUser = false;
+    window.latestWaGroups = [];
+  }
+  window.__ugLastBotId = botId;
+  const box = document.getElementById('unifiedGroupSettingsList');
+  if (hasConfigData) {
+    const recentlySaved = !botChanged && (Date.now() - (window.__ugSavedAt || 0) < 4000);
+    const sig = ugCalcSig(cfg.group_policies ?? cfg.group_policies_json, cfg.allowed_groups, cfg.wa_resi_groups);
+    if (!recentlySaved && (botChanged || (!window.__ugUserDirty && sig !== window.__ugLastConfigSig))) {
+      window.syncActiveGroupsFromConfig(cfg);
+    } else if (box && box.children.length === 0) {
+      window.renderUnifiedWaGroupsTable();
+    }
+  } else if (box && box.children.length === 0) {
+    window.renderUnifiedWaGroupsTable();
+  }
+  window.ugSilentLoadGroups(botId);
 };
 window.removeActiveWaGroup = function(jid) {
   const norm = ugNormJid(jid);
   if (!norm) return;
   ugFlushDraftsFromDom();
   window.__activeGroupIdsLockedByUser = true;
+  window.__ugUserDirty = true;
   ugGetActiveSet().delete(norm);
   if (window.currentGroupPolicies && window.currentGroupPolicies[norm]) {
     delete window.currentGroupPolicies[norm];
@@ -1660,21 +1807,28 @@ window.renderUnifiedWaGroupsTable = function() {
   if (!box.dataset.ugBound) {
     box.dataset.ugBound = '1';
     box.addEventListener('change', (e) => {
-      const row = e.target?.closest?.('[data-jid]');
-      if (row) ugSyncRowToState(row);
+      const row = e.target && e.target.closest ? e.target.closest('[data-jid]') : null;
+      if (row) ugSyncRowToState(row, true);
     });
     box.addEventListener('click', (e) => {
-      const btn = e.target?.closest?.('[data-remove-jid]');
+      const btn = e.target && e.target.closest ? e.target.closest('[data-remove-jid]') : null;
       if (btn) window.removeActiveWaGroup(btn.getAttribute('data-remove-jid'));
     });
   }
   const q = (document.getElementById('unifiedGroupSearchInput')?.value || '').trim().toLowerCase();
   const activeSet = ugGetActiveSet();
   const policies = window.currentGroupPolicies || {};
+  const nameCache = ugReadNameCache(ugGetBotId());
   const knownMap = new Map();
   ugGetAllGroups().forEach(g => knownMap.set(g.jid, g));
   activeSet.forEach(jid => {
-    if (!knownMap.has(jid)) knownMap.set(jid, { jid, name: jid });
+    const existing = knownMap.get(jid);
+    const cachedName = nameCache[jid];
+    if (!existing) {
+      knownMap.set(jid, { jid, name: cachedName || jid });
+    } else if (existing.name.toLowerCase() === jid && cachedName) {
+      knownMap.set(jid, { jid, name: cachedName });
+    }
   });
   const activeList = Array.from(activeSet)
     .map(jid => knownMap.get(jid))
@@ -1710,6 +1864,11 @@ window.openAddGroupModal = function() {
   if (inp) inp.value = '';
   overlay.style.display = 'flex';
   window.renderAddGroupModalList();
+  if (!Array.isArray(window.latestWaGroups) || !window.latestWaGroups.length) {
+    window.ugSilentLoadGroups(ugGetBotId()).then(() => {
+      if (overlay.style.display !== 'none') window.renderAddGroupModalList();
+    });
+  }
 };
 window.closeAddGroupModal = function() {
   const overlay = document.getElementById('addGroupModalOverlay');
@@ -1749,6 +1908,7 @@ window.updateAddGroupModalCount = function() {
 window.applySelectedGroupsFromModal = function() {
   const activeSet = ugGetActiveSet();
   window.__activeGroupIdsLockedByUser = true;
+  window.__ugUserDirty = true;
   window.currentGroupPolicies = window.currentGroupPolicies || {};
   document.querySelectorAll('#addGroupModalList .modal-group-cb').forEach(cb => {
     const jid = ugNormJid(cb.getAttribute('data-jid'));
@@ -1786,7 +1946,7 @@ window.saveUnifiedWaGroups = async function() {
     window.latestAllowedGroups = allowed_groups;
     window.latestWaResiGroups = wa_resi_groups;
     window.__activeGroupIdsLockedByUser = true;
-    const botId = window.activeBotId || window.currentBotId || window.AppState?.activeBotId || window.AppState?.currentBotId || 'bot_utama';
+    const botId = ugGetBotId();
     const payload = JSON.stringify({
       bot_id: botId,
       group_policies_json: JSON.stringify(group_policies),
@@ -1796,13 +1956,46 @@ window.saveUnifiedWaGroups = async function() {
     const data = typeof window.apiFetch === 'function'
       ? await window.apiFetch('/api/config', { method: 'POST', body: payload })
       : await (await fetch('/api/config', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: payload })).json().catch(() => ({}));
+    if (data && data.ok !== false) {
+      window.__ugUserDirty = false;
+      window.__ugSavedAt = Date.now();
+      window.__ugLastConfigSig = ugCalcSig(group_policies, allowed_groups, wa_resi_groups);
+    }
     ugUpdateBadge();
     window.renderUnifiedWaGroupsTable();
     alert(data && data.ok !== false ? 'Pengaturan grup WA tersimpan.' : 'Gagal menyimpan pengaturan grup WA.');
   } catch (err) {
-    alert('Gagal menyimpan pengaturan grup WA: ' + String(err?.message || err));
+    alert('Gagal menyimpan pengaturan grup WA: ' + String(err && err.message ? err.message : err));
   }
 };
+(function ugBootstrap() {
+  function runInitial() {
+    if (window.AppState && window.AppState.config) {
+      window.ugOnConfigAvailable(window.AppState.config, window.AppState);
+    } else {
+      window.renderUnifiedWaGroupsTable();
+      window.ugSilentLoadGroups(ugGetBotId());
+    }
+  }
+  document.addEventListener('click', function(e) {
+    const btn = e.target && e.target.closest ? e.target.closest('[data-fn-card="unifiedGroupSettingsCard"]') : null;
+    if (btn) {
+      setTimeout(function() {
+        if (window.AppState && window.AppState.config) {
+          window.ugOnConfigAvailable(window.AppState.config, window.AppState);
+        } else {
+          window.renderUnifiedWaGroupsTable();
+        }
+        window.ugSilentLoadGroups(ugGetBotId());
+      }, 50);
+    }
+  });
+  if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', function() { setTimeout(runInitial, 80); });
+  } else {
+    setTimeout(runInitial, 80);
+  }
+})();
 </script>
 
 </section>

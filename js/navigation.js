@@ -841,6 +841,7 @@ Object.assign(window,{renderAccountSelector,focusFeatureCard,switchTab,renderFea
       resi.forEach(k => { const jid = norm(k); if (jid && !disabled.has(jid)) active.add(jid); });
       return active.size;
     })());
+    if (typeof window.ugOnConfigAvailable === 'function') { try { window.ugOnConfigAvailable(cfg, state); } catch (_) {} }
     setTxt('fnBadgeBroadcast', bcCount);
 
     const badgeAi = document.getElementById('fnBadgeAi');
