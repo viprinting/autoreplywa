@@ -1925,3 +1925,122 @@ Object.assign(window, {
 
   window.__mergeWaGroupsCache = mergeCache;
 })();
+
+
+// === ACTIVE-ONLY GROUPS + MODAL PICKER (V1) ===
+window.__selectedActiveGroupIds = window.__selectedActiveGroupIds || new Set();
+
+function isGroupMarkedActive(jid, policy, state) {
+  if (window.__selectedActiveGroupIds && window.__selectedActiveGroupIds.has(jid)) return true;
+  if (policy && (policy.enabled === true || policy.active === true || policy.download_media === true || policy.telegram_forward === true || (policy.mode && policy.mode !== 'silent'))) return true;
+  const allowed = Array.isArray(state?.allowed_groups) ? state.allowed_groups : (Array.isArray(window.latestAllowedGroups) ? window.latestAllowedGroups : []);
+  const resi = Array.isArray(state?.wa_resi_groups) ? state.wa_resi_groups : (Array.isArray(window.latestWaResiGroups) ? window.latestWaResiGroups : []);
+  return allowed.includes(jid) || resi.includes(jid);
+}
+
+function syncActiveGroupsFromConfig(cfg) {
+  try {
+    const set = new Set();
+    const gp = typeof cfg?.group_policies === 'string' ? JSON.parse(cfg.group_policies) : (cfg?.group_policies || cfg?.group_policies_json || {});
+    if (gp && typeof gp === 'object') {
+      Object.entries(gp).forEach(([jid, pol]) => {
+        if (pol && (pol.enabled === true || pol.active === true || pol.download_media === true || pol.telegram_forward === true || (pol.mode && pol.mode !== 'silent'))) {
+          set.add(jid);
+        }
+      });
+    }
+    const allowed = Array.isArray(cfg?.allowed_groups) ? cfg.allowed_groups : [];
+    const resi = Array.isArray(cfg?.wa_resi_groups) ? cfg.wa_resi_groups : [];
+    window.latestAllowedGroups = allowed;
+    window.latestWaResiGroups = resi;
+    allowed.forEach(jid => set.add(jid));
+    resi.forEach(jid => set.add(jid));
+    window.__selectedActiveGroupIds = set;
+  } catch (_) {}
+}
+
+function openAddGroupModal() {
+  const overlay = document.getElementById('addGroupModalOverlay');
+  if (!overlay) return;
+  const inp = document.getElementById('addGroupModalSearch');
+  if (inp) inp.value = '';
+  overlay.style.display = 'flex';
+  renderAddGroupModalList();
+}
+
+function closeAddGroupModal() {
+  const overlay = document.getElementById('addGroupModalOverlay');
+  if (overlay) overlay.style.display = 'none';
+}
+
+function getAllKnownWaGroups() {
+  const list = Array.isArray(window.latestWaGroups) && window.latestWaGroups.length
+    ? window.latestWaGroups
+    : (Array.isArray(window.AppState?.waGroupsCache) ? window.AppState.waGroupsCache : []);
+  return list;
+}
+
+function renderAddGroupModalList() {
+  const container = document.getElementById('addGroupModalList');
+  const countEl = document.getElementById('addGroupModalCount');
+  if (!container) return;
+  const q = (document.getElementById('addGroupModalSearch')?.value || '').trim().toLowerCase();
+  const groups = getAllKnownWaGroups().filter(g => {
+    const jid = String(g.jid || g.id || '');
+    const name = String(g.name || g.subject || jid);
+    return !q || name.toLowerCase().includes(q) || jid.toLowerCase().includes(q);
+  });
+
+  if (!groups.length) {
+    container.innerHTML = '<div style="color:#64748b;font-size:13px;padding:12px 0;">Tidak ada grup cocok. Klik "Muat Ulang Grup" bila daftar masih kosong.</div>';
+  } else {
+    container.innerHTML = groups.map(g => {
+      const jid = String(g.jid || g.id || '');
+      const name = String(g.name || g.subject || jid);
+      const checked = window.__selectedActiveGroupIds.has(jid) ? 'checked' : '';
+      return '<label style="display:flex;align-items:center;gap:10px;padding:8px 10px;border:1px solid #e2e8f0;border-radius:8px;cursor:pointer;">' +
+        '<input type="checkbox" class="modal-group-cb" data-jid="' + jid.replace(/"/g, '&quot;') + '" ' + checked + ' onchange="updateAddGroupModalCount()" />' +
+        '<div style="min-width:0;flex:1;"><div style="font-weight:600;font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">' + name.replace(/</g, '&lt;') + '</div>' +
+        '<div style="font-size:11px;color:#64748b;">' + jid.replace(/</g, '&lt;') + '</div></div></label>';
+    }).join('');
+  }
+  updateAddGroupModalCount();
+}
+
+function toggleSelectAllModalGroups(checked) {
+  document.querySelectorAll('#addGroupModalList .modal-group-cb').forEach(cb => { cb.checked = checked; });
+  updateAddGroupModalCount();
+}
+
+function updateAddGroupModalCount() {
+  const el = document.getElementById('addGroupModalCount');
+  if (!el) return;
+  const total = document.querySelectorAll('#addGroupModalList .modal-group-cb:checked').length;
+  el.textContent = total + ' grup dipilih';
+}
+
+function applySelectedGroupsFromModal() {
+  const cbs = Array.from(document.querySelectorAll('#addGroupModalList .modal-group-cb'));
+  cbs.forEach(cb => {
+    const jid = cb.getAttribute('data-jid');
+    if (!jid) return;
+    if (cb.checked) {
+      window.__selectedActiveGroupIds.add(jid);
+      window.currentGroupPolicies = window.currentGroupPolicies || {};
+      if (!window.currentGroupPolicies[jid]) {
+        window.currentGroupPolicies[jid] = { enabled: true, mode: 'silent', download_media: false, telegram_forward: false };
+      } else {
+        window.currentGroupPolicies[jid].enabled = true;
+      }
+    } else {
+      window.__selectedActiveGroupIds.delete(jid);
+      if (window.currentGroupPolicies && window.currentGroupPolicies[jid]) {
+        window.currentGroupPolicies[jid].enabled = false;
+      }
+    }
+  });
+  closeAddGroupModal();
+  if (typeof window.renderUnifiedWaGroupsTable === 'function') {
+    window.renderUnifiedWaGroupsTable();
+  }
+}
