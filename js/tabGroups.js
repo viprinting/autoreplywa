@@ -1,4 +1,5 @@
 function populateGroupSettingsForm(cfg, force = false) {
+  try { const gp = typeof cfg?.group_policies === 'string' ? JSON.parse(cfg.group_policies) : (cfg?.group_policies || cfg?.group_policies_json); if (gp && typeof gp === 'object') window.currentGroupPolicies = gp; } catch (_) {}
   if (!cfg || typeof cfg !== 'object') return;
   const a = document.activeElement;
   const t = document.getElementById('tab-groups');
@@ -47,7 +48,7 @@ async function refreshWaGroups(silent = false) {
       r = await apiFetch('/api/accounts/' + encodeURIComponent(botId) + '/groups');
     }
     const gs = Array.isArray(r) ? r : Array.isArray(r?.groups) ? r.groups : [];
-    window.AppState.waGroupsCache = gs;
+    window.AppState.waGroupsCache = gs; window.latestWaGroups = gs;
     populateWaGroupsSelect();
     if (!silent) {
       alert(gs.length > 0
@@ -369,9 +370,9 @@ function applyGroupTabSingleCardIsolation() {
   const active = typeof isGroupTabSelected === 'function'
     ? isGroupTabSelected()
     : (window.AppState?.ACTIVE_TAB === 'tab-groups');
-  const ids = ['groupReplySettingsCard', 'telegramGroupCard', 'waExcludedGroupsCard', 'waResiGroupsCard'];
-  const storedId = (window.AppState?.activeFeatureByTab && window.AppState.activeFeatureByTab['tab-groups']) || 'groupReplySettingsCard';
-  const validId = ids.includes(storedId) ? storedId : 'groupReplySettingsCard';
+  const ids = ['unifiedGroupSettingsCard', 'groupReplySettingsCard', 'telegramGroupCard', 'waExcludedGroupsCard', 'waResiGroupsCard'];
+  const storedId = 'unifiedGroupSettingsCard';
+  const validId = 'unifiedGroupSettingsCard';
   for (const cid of ids) {
     const el = document.getElementById(cid);
     if (!el) continue;
@@ -1744,8 +1745,8 @@ Object.assign(window, {
 
 /* WA_RESI_TAB_LOCK_V2 */
 (function lockWaResiGroupsTabV2() {
-  const TARGET_CARD = 'waResiGroupsCard';
-  const OTHER_CARDS = ['groupReplySettingsCard', 'telegramGroupCard', 'waExcludedGroupsCard'];
+  const TARGET_CARD = 'unifiedGroupSettingsCard';
+  const OTHER_CARDS = ['groupReplySettingsCard', 'telegramGroupCard', 'waExcludedGroupsCard', 'waResiGroupsCard'];
   const state = (window.AppState = window.AppState || {});
   state.activeFeatureByTab = state.activeFeatureByTab || {};
 

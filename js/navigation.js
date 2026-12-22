@@ -158,7 +158,7 @@ async function switchAccount(newBotId) {
   }
 }
 Object.assign(window,{renderAccountSelector,focusFeatureCard,switchTab,renderFeatureSidebar,switchAccount});
-(function(){const q=String.fromCharCode(39),Q=String.fromCharCode(34),defMap={'tab-account':'accountHeaderHost','tab-chat':'chatHistoryCard','tab-rules':'rulesListCard','tab-groups':'groupReplySettingsCard','tab-ai':'aiConfigCard','tab-store':'storeProfileCard','tab-broadcast':'broadcastFormCard',
+(function(){const q=String.fromCharCode(39),Q=String.fromCharCode(34),defMap={'tab-account':'accountHeaderHost','tab-chat':'chatHistoryCard','tab-rules':'rulesListCard','tab-groups':'unifiedGroupSettingsCard','tab-ai':'aiConfigCard','tab-store':'storeProfileCard','tab-broadcast':'broadcastFormCard',
       'tab-profile': 'profileAccountCard'};function syncTabFeatureCards(targetId, explicitTab) {
   const a = (window.AppState = window.AppState || {});
   if (!a.activeFeatureByTab) a.activeFeatureByTab = {};
@@ -971,7 +971,7 @@ Object.assign(window,{renderAccountSelector,focusFeatureCard,switchTab,renderFea
     'tab-account': 'accountHeaderHost',
     'tab-chat': 'chatHistoryCard',
     'tab-rules': 'rulesListCard',
-    'tab-groups': 'groupReplySettingsCard',
+    'tab-groups': 'unifiedGroupSettingsCard',
     'tab-ai': 'aiConfigCard',
     'tab-store': 'storeProfileCard',
     'tab-broadcast': 'broadcastFormCard',
@@ -1058,11 +1058,11 @@ Object.assign(window,{renderAccountSelector,focusFeatureCard,switchTab,renderFea
     if (!cards.length) return;
 
     if (tabId === 'tab-groups') {
-      const groupCardIds = ['groupReplySettingsCard', 'telegramGroupCard', 'waExcludedGroupsCard'];
+      const groupCardIds = ['unifiedGroupSettingsCard'];
       const candidateId = (targetId && tabEl.contains(document.getElementById(targetId)))
         ? targetId
         : (state.activeFeatureByTab['tab-groups'] || 'groupReplySettingsCard');
-      const focusCardId = groupCardIds.includes(candidateId) ? candidateId : 'groupReplySettingsCard';
+      const focusCardId = 'unifiedGroupSettingsCard';
       state.activeFeatureByTab['tab-groups'] = focusCardId;
       cards.forEach((c) => {
         const show = c.id === focusCardId || c.getAttribute('data-feature-group') === focusCardId;

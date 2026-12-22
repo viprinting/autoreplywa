@@ -891,10 +891,10 @@
           <span>Prompt &amp; Knowledge</span>
         </span>
       </button>
-      <button type="button" class="fonnte-nav-item" data-fn-tab="tab-groups" data-fn-card="groupReplySettingsCard" onclick="focusFeatureCard('groupReplySettingsCard', 'tab-groups')">
+      <button type="button" class="fonnte-nav-item" data-fn-tab="tab-groups" data-fn-card="unifiedGroupSettingsCard" onclick="focusFeatureCard('unifiedGroupSettingsCard', 'tab-groups')">
         <span class="fonnte-nav-left">
           <svg class="pro-nav-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>
-          <span>Balasan Grup WA</span>
+          <span>Pengaturan Grup WA</span>
         </span>
         <span id="fnBadgeGroups" class="fonnte-nav-badge neutral">0</span>
       </button>
@@ -902,28 +902,6 @@
           <button type="button" class="fonnte-nav-item" onclick="openGroupMediaArchiveFolder()" title="Buka folder uploads\group-media-archive di Explorer server">
             <span>&#128193; Buka Folder Media Grup</span>
           </button>
-      <button type="button" class="fonnte-nav-item" data-fn-tab="tab-groups" data-fn-card="telegramGroupCard" onclick="focusFeatureCard('telegramGroupCard', 'tab-groups')">
-        <span class="fonnte-nav-left">
-          <svg class="pro-nav-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><line x1="22" y1="2" x2="11" y2="13"/><polygon points="22 2 15 22 11 13 2 9 22 2"/></svg>
-          <span>Integrasi Grup Telegram</span>
-        </span>
-        <span id="fnBadgeTelegram" class="fonnte-nav-badge neutral">OFF</span>
-      </button>
-      <button type="button" class="fonnte-nav-item" data-fn-tab="tab-groups" data-fn-card="waExcludedGroupsCard" onclick="focusFeatureCard('waExcludedGroupsCard', 'tab-groups')">
-        <span class="fonnte-nav-left">
-          <svg class="pro-nav-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>
-          <span>Grup WA Dikecualikan</span>
-        </span>
-        <span id="fnBadgeWaWhitelist" class="fonnte-nav-badge neutral fn-badge-wa-whitelist">0</span>
-      </button>
-      <button type="button" class="fonnte-nav-item" data-fn-tab="tab-groups" data-fn-card="waResiGroupsCard" onclick="focusFeatureCard('waResiGroupsCard', 'tab-groups')">
-        <span class="fonnte-nav-left">
-          <svg class="pro-nav-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z"/><polyline points="3.27 6.96 12 12.01 20.73 6.96"/><line x1="12" y1="22.08" x2="12" y2="12"/></svg>
-          <span>Grup WA Resi (Diam)</span>
-        </span>
-        <span id="fnBadgeWaResiGroups" class="fonnte-nav-badge neutral fn-badge-wa-resi-groups">0</span>
-      </button>
-
       <div class="fonnte-nav-group">TOKO &amp; PENGATURAN</div>
       <button type="button" class="fonnte-nav-item" data-fn-tab="tab-store" data-fn-card="storeProfileCard" onclick="focusFeatureCard('storeProfileCard', 'tab-store')">
         <span class="fonnte-nav-left">
@@ -1589,12 +1567,7 @@ window.saveUnifiedWaGroups = async function() {
   });
   window.currentGroupPolicies = group_policies;
   const botId = window.activeBotId || window.currentBotId || 'bot_utama';
-  const res = await fetch('/api/config', {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ botId, group_policies_json: JSON.stringify(group_policies), allowed_groups, wa_resi_groups })
-  });
-  const data = await res.json().catch(() => ({}));
+  const data = typeof window.apiFetch === 'function' ? await window.apiFetch('/api/config', { method: 'POST', body: JSON.stringify({ bot_id: botId, group_policies_json: JSON.stringify(group_policies), allowed_groups, wa_resi_groups }) }) : await (await fetch('/api/config', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ bot_id: botId, group_policies_json: JSON.stringify(group_policies), allowed_groups, wa_resi_groups }) })).json().catch(() => ({}));
   alert(data.ok !== false ? 'Pengaturan grup WA tersimpan.' : 'Gagal menyimpan pengaturan grup WA.');
 };
 </script>
@@ -2510,8 +2483,8 @@ window.saveUnifiedWaGroups = async function() {
 <script>
 /* WA_RESI_DOM_GUARD_V3 */
 (function () {
-  const TARGET_CARD = 'waResiGroupsCard';
-  const OTHER_CARDS = ['groupReplySettingsCard', 'telegramGroupCard', 'waExcludedGroupsCard'];
+  const TARGET_CARD = 'unifiedGroupSettingsCard';
+  const OTHER_CARDS = ['groupReplySettingsCard', 'telegramGroupCard', 'waExcludedGroupsCard', 'waResiGroupsCard'];
   let resiModeLocked = false;
   let observerTimer = null;
 
