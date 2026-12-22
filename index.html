@@ -1542,16 +1542,16 @@ function ugEsc(s) {
     .replace(/"/g, '&quot;');
 }
 function ugGetBotId(cfg, state) {
-  return String(
-    (cfg && cfg.bot_id) ||
-    (state && state.activeBotId) ||
-    (state && state.currentBotId) ||
+  const st = state || window.AppState || {};
+  const cfgId = (cfg && (cfg.id || cfg.bot_id)) || '';
+  const activeId = (st && (st.ACTIVE_BOT_ID || st.activeBotId || st.currentBotId)) ||
+    window.ACTIVE_BOT_ID ||
     window.activeBotId ||
     window.currentBotId ||
-    (window.AppState && window.AppState.activeBotId) ||
-    (window.AppState && window.AppState.currentBotId) ||
-    'bot_utama'
-  ).trim() || 'bot_utama';
+    '';
+  const winCfg = (!cfg && st && (st.config || st.latestBotConfig)) || {};
+  const winCfgId = (winCfg && (winCfg.id || winCfg.bot_id)) || '';
+  return String(cfgId || activeId || winCfgId || 'bot_utama').trim() || 'bot_utama';
 }
 function ugCacheKey(botId) {
   return 'wa_group_names_v1:' + String(botId || 'bot_utama');
@@ -2030,13 +2030,13 @@ window.saveUnifiedWaGroups = async function() {
     const allowed_groups = [];
     const wa_resi_groups = [];
     const _prevResiSet = new Set(Array.isArray(window.latestWaResiGroups) ? window.latestWaResiGroups : []);
-    const _saveBotId = ugGetBotId();
+    const botId = ugGetBotId();
     activeSet.forEach(jid => {
       const pol = ugNormalizePolicy(prevPolicies[jid]);
       pol.enabled = true;
       group_policies[jid] = pol;
       if (pol.reply_mode === 'reply') allowed_groups.push(jid);
-      const _isResiTgt = typeof window.ugIsResiChatTarget === 'function' ? window.ugIsResiChatTarget(pol.telegram_target, _saveBotId) : (pol.telegram_target === 'resi');
+      const _isResiTgt = typeof window.ugIsResiChatTarget === 'function' ? window.ugIsResiChatTarget(pol.telegram_target, botId) : (pol.telegram_target === 'resi');
       if ((pol.download_media && pol.forward_telegram && _isResiTgt) || (pol.download_media && !pol.forward_telegram && _prevResiSet.has(jid))) {
         wa_resi_groups.push(jid);
       }
@@ -2045,24 +2045,42 @@ window.saveUnifiedWaGroups = async function() {
     window.latestAllowedGroups = allowed_groups;
     window.latestWaResiGroups = wa_resi_groups;
     window.__activeGroupIdsLockedByUser = true;
-    const botId = ugGetBotId();
     const payload = JSON.stringify({
       bot_id: botId,
       group_policies_json: JSON.stringify(group_policies),
       allowed_groups,
       wa_resi_groups
     });
-    const data = typeof window.apiFetch === 'function'
+    console.log('[UnifiedGroups] Menyimpan', activeSet.size, 'grup ke bot_id:', botId);
+    const rawRes = typeof window.apiFetch === 'function'
       ? await window.apiFetch('/api/config', { method: 'POST', body: payload })
-      : await (await fetch('/api/config', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: payload })).json().catch(() => ({}));
-    if (data && data.ok !== false) {
+      : await fetch('/api/config', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: payload });
+    const data = (rawRes && typeof rawRes.json === 'function')
+      ? await rawRes.json().catch(() => ({}))
+      : (rawRes || {});
+    const ok = Boolean(data && data.ok !== false);
+    if (ok) {
+      const savedCfg = data.botConfig || data.config || null;
+      const savedBotId = String((savedCfg && (savedCfg.id || savedCfg.bot_id)) || botId).trim() || botId;
       window.__ugUserDirty = false;
       window.__ugSavedAt = Date.now();
+      window.__ugLastBotId = savedBotId;
       window.__ugLastConfigSig = ugCalcSig(group_policies, allowed_groups, wa_resi_groups);
+      if (window.AppState && (!window.AppState.ACTIVE_BOT_ID || window.AppState.ACTIVE_BOT_ID === savedBotId)) {
+        const mergedCfg = Object.assign({}, window.AppState.config || {}, savedCfg || {}, {
+          id: savedBotId,
+          group_policies,
+          group_policies_json: JSON.stringify(group_policies),
+          allowed_groups,
+          wa_resi_groups
+        });
+        window.AppState.config = mergedCfg;
+        window.AppState.latestBotConfig = mergedCfg;
+      }
     }
     ugUpdateBadge();
     window.renderUnifiedWaGroupsTable();
-    alert(data && data.ok !== false ? 'Pengaturan grup WA tersimpan.' : 'Gagal menyimpan pengaturan grup WA.');
+    alert(ok ? ('Pengaturan grup WA tersimpan untuk akun: ' + botId) : ('Gagal menyimpan pengaturan grup WA untuk ' + botId + '.'));
   } catch (err) {
     alert('Gagal menyimpan pengaturan grup WA: ' + String(err && err.message ? err.message : err));
   }
@@ -3095,13 +3113,25 @@ window.saveUnifiedWaGroups = async function() {
   <script>
     async function openGroupMediaArchiveFolder() {
       try {
-        const res = await fetch('/api/group-media-archive/open', { method: 'POST' });
-        const data = await res.json().catch(() => ({}));
-        if (!res.ok || !data.ok) {
-          alert('Gagal membuka folder: ' + (data.error || ('HTTP ' + res.status)));
+        const endpoint = '/api/group-media-archive/open';
+        const res = typeof window.apiFetch === 'function'
+          ? await window.apiFetch(endpoint, { method: 'POST' })
+          : await fetch('/api/group-media-archive/open', { method: 'POST' });
+        let ok = false;
+        let errMsg = '';
+        if (res && typeof res.json === 'function') {
+          const data = await res.json().catch(() => ({}));
+          ok = Boolean(res.ok && data && data.ok !== false);
+          if (!ok) errMsg = (data && data.error) || ('HTTP ' + res.status);
+        } else {
+          ok = Boolean(res && res.ok !== false);
+          if (!ok) errMsg = (res && res.error) || 'Respons server tidak valid';
+        }
+        if (!ok) {
+          alert('Gagal membuka folder: ' + errMsg);
         }
       } catch (e) {
-        alert('Gagal menghubungi server lokal: ' + (e && e.message ? e.message : e));
+        alert('Gagal membuka folder: ' + (e && e.message ? e.message : e));
       }
     }
   </script>
