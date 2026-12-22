@@ -2135,3 +2135,95 @@ if (document.readyState === 'loading') {
 } else {
   setTimeout(installUnifiedGroupsStrictGuard, 150);
 }
+
+
+// === STRICT ACTIVE-ONLY GROUPS FILTER (V3 - CARD/DIV SAFE) ===
+function findGroupRowsInCard(card) {
+  if (!card) return [];
+  const all = Array.from(card.querySelectorAll('tbody tr, .wa-group-row, .group-policy-row, [data-group-jid], div, li'));
+  const rows = all.filter(el => {
+    if (!el || el.closest('#addGroupModalOverlay')) return false;
+    if (el.id === 'unifiedGroupSettingsCard' || el.id === 'unifiedActiveGroupsEmptyNotice') return false;
+    // Hindari container pembungkus besar yang memuat banyak baris
+    const nestedMatches = Array.from(el.querySelectorAll('select')).length;
+    if (nestedMatches > 2) return false;
+    const hasSelect = el.querySelector('select') !== null;
+    const hasCheck = el.querySelector('input[type="checkbox"]') !== null;
+    const hasJidText = /@g\.us/.test(el.textContent || '');
+    return hasJidText && (hasSelect || hasCheck);
+  });
+  // Buang elemen yang menjadi ancestor elemen lain di dalam hasil
+  return rows.filter(el => !rows.some(other => other !== el && el.contains(other)));
+}
+
+function isRowElementActiveV3(rowEl) {
+  if (!rowEl) return false;
+  const cbs = Array.from(rowEl.querySelectorAll('input[type="checkbox"]'));
+  if (cbs.some(cb => cb.checked)) return true;
+
+  const text = rowEl.textContent || '';
+  const m = text.match(/[0-9]+@g\.us/);
+  const jid = rowEl.getAttribute('data-jid') || rowEl.dataset?.jid || (m ? m[0] : '');
+
+  if (jid && window.__selectedActiveGroupIds && window.__selectedActiveGroupIds.has(jid)) {
+    return true;
+  }
+  const pol = jid && window.currentGroupPolicies ? window.currentGroupPolicies[jid] : null;
+  if (pol && (pol.enabled === true || pol.active === true || pol.download_media === true || pol.telegram_forward === true)) {
+    return true;
+  }
+  return false;
+}
+
+window.enforceActiveOnlyGroupsDom = function enforceActiveOnlyGroupsDom() {
+  if (window.__forceShowAllInMainTable) return;
+  const card = document.getElementById('unifiedGroupSettingsCard');
+  if (!card) return;
+
+  const rows = findGroupRowsInCard(card);
+  let visibleCount = 0;
+
+  rows.forEach(row => {
+    const active = isRowElementActiveV3(row);
+    row.style.setProperty('display', active ? '' : 'none', 'important');
+    if (active) visibleCount++;
+  });
+
+  let emptyNotice = document.getElementById('unifiedActiveGroupsEmptyNotice');
+  if (rows.length > 0 && visibleCount === 0) {
+    if (!emptyNotice) {
+      emptyNotice = document.createElement('div');
+      emptyNotice.id = 'unifiedActiveGroupsEmptyNotice';
+      emptyNotice.style.cssText = 'padding:14px;margin-top:8px;border:1px dashed #cbd5e1;border-radius:10px;color:#475569;font-size:13px;display:flex;align-items:center;justify-content:space-between;gap:12px;';
+      emptyNotice.innerHTML = '<span>Belum ada grup aktif yang ditampilkan.</span><button type="button" onclick="openAddGroupModal()" style="padding:6px 12px;border:none;border-radius:8px;background:#16a34a;color:#fff;font-weight:600;cursor:pointer;">+ Tambah Grup</button>';
+      card.appendChild(emptyNotice);
+    }
+    emptyNotice.style.display = 'flex';
+  } else if (emptyNotice) {
+    emptyNotice.style.display = 'none';
+  }
+};
+
+// Fallback buka folder media bila endpoint /api/... mengembalikan 404
+if (typeof window.openGroupMediaArchiveFolder === 'function' && !window.openGroupMediaArchiveFolder.__v3Wrapped) {
+  const origOpenFolder = window.openGroupMediaArchiveFolder;
+  window.openGroupMediaArchiveFolder = async function (...args) {
+    try {
+      return await origOpenFolder.apply(this, args);
+    } catch (err) {
+      const msg = String(err?.message || err || '');
+      if (msg.includes('404')) {
+        alert('Endpoint buka folder media belum tersedia di server (HTTP 404). Path arsip lokal: C:\\muflih-wa-dashboard-v2\\uploads\\group-media-archive');
+        return;
+      }
+      throw err;
+    }
+  };
+  window.openGroupMediaArchiveFolder.__v3Wrapped = true;
+}
+
+setInterval(() => {
+  if (document.getElementById('unifiedGroupSettingsCard')) {
+    window.enforceActiveOnlyGroupsDom();
+  }
+}, 800);
