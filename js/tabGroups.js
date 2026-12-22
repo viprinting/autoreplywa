@@ -2044,3 +2044,94 @@ function applySelectedGroupsFromModal() {
     window.renderUnifiedWaGroupsTable();
   }
 }
+
+
+// === STRICT ACTIVE-ONLY GROUPS FILTER (V2) ===
+window.__forceShowAllInMainTable = false;
+
+function isRowElementActive(rowEl) {
+  if (!rowEl) return false;
+  const cbs = Array.from(rowEl.querySelectorAll('input[type="checkbox"]'));
+  if (cbs.some(cb => cb.checked)) return true;
+
+  const jidAttr = rowEl.getAttribute('data-jid') || rowEl.dataset?.jid || '';
+  const text = rowEl.textContent || '';
+  const jidMatch = jidAttr || (text.match(/[0-9]+@g\.us/) ? text.match(/[0-9]+@g\.us/)[0] : '');
+
+  if (jidMatch && window.__selectedActiveGroupIds && window.__selectedActiveGroupIds.has(jidMatch)) {
+    return true;
+  }
+  const pol = jidMatch && window.currentGroupPolicies ? window.currentGroupPolicies[jidMatch] : null;
+  if (pol && (pol.enabled === true || pol.active === true || pol.download_media === true || pol.telegram_forward === true)) {
+    return true;
+  }
+  return false;
+}
+
+function enforceActiveOnlyGroupsDom() {
+  if (window.__forceShowAllInMainTable) return;
+  const card = document.getElementById('unifiedGroupSettingsCard');
+  if (!card) return;
+
+  // Target baris/item grup di dalam kartu (hindari menyentuh modal)
+  const candidates = Array.from(card.querySelectorAll('tbody tr, [data-group-jid], .wa-group-row, .group-policy-row'));
+  const rows = candidates.filter(el => {
+    if (el.closest('#addGroupModalOverlay')) return false;
+    return el.querySelector('input[type="checkbox"], select');
+  });
+
+  let visibleCount = 0;
+  rows.forEach(row => {
+    const active = isRowElementActive(row);
+    row.style.setProperty('display', active ? '' : 'none', 'important');
+    if (active) visibleCount++;
+  });
+
+  let emptyNotice = document.getElementById('unifiedActiveGroupsEmptyNotice');
+  if (rows.length > 0 && visibleCount === 0) {
+    if (!emptyNotice) {
+      emptyNotice = document.createElement('div');
+      emptyNotice.id = 'unifiedActiveGroupsEmptyNotice';
+      emptyNotice.style.cssText = 'padding:14px;margin-top:8px;border:1px dashed #cbd5e1;border-radius:10px;color:#475569;font-size:13px;display:flex;align-items:center;justify-content:space-between;gap:12px;';
+      emptyNotice.innerHTML = '<span>Belum ada grup aktif yang ditampilkan.</span><button type="button" onclick="openAddGroupModal()" style="padding:6px 12px;border:none;border-radius:8px;background:#16a34a;color:#fff;font-weight:600;cursor:pointer;">+ Tambah Grup</button>';
+      card.appendChild(emptyNotice);
+    }
+    emptyNotice.style.display = 'flex';
+  } else if (emptyNotice) {
+    emptyNotice.style.display = 'none';
+  }
+}
+
+function installUnifiedGroupsStrictGuard() {
+  if (typeof window.renderUnifiedWaGroupsTable === 'function' && !window.renderUnifiedWaGroupsTable.__strictWrapped) {
+    const origRender = window.renderUnifiedWaGroupsTable;
+    const wrapped = function (...args) {
+      const res = origRender.apply(this, args);
+      setTimeout(enforceActiveOnlyGroupsDom, 0);
+      return res;
+    };
+    wrapped.__strictWrapped = true;
+    window.renderUnifiedWaGroupsTable = wrapped;
+  }
+
+  const card = document.getElementById('unifiedGroupSettingsCard');
+  if (card && !card.__strictObserverAttached) {
+    card.__strictObserverAttached = true;
+    const obs = new MutationObserver(() => {
+      enforceActiveOnlyGroupsDom();
+    });
+    obs.observe(card, { childList: true, subtree: true, attributes: true, attributeFilter: ['checked'] });
+    card.addEventListener('change', (e) => {
+      if (e.target && e.target.matches('input[type="checkbox"]')) {
+        enforceActiveOnlyGroupsDom();
+      }
+    });
+  }
+  enforceActiveOnlyGroupsDom();
+}
+
+if (document.readyState === 'loading') {
+  document.addEventListener('DOMContentLoaded', () => setTimeout(installUnifiedGroupsStrictGuard, 150));
+} else {
+  setTimeout(installUnifiedGroupsStrictGuard, 150);
+}
